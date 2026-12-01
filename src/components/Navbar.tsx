@@ -10,8 +10,9 @@ import { NotificationBell } from "@/components/NotificationBell";
 import RoutineXLogo from "@/components/RoutineXLogo";
 
 const navLinks = [
-  { label: "Spotlight", href: "/spotlight" },
   { label: "How it works", href: "/#how-it-works" },
+  { label: "Sample report", href: "/sample-analysis" },
+  { label: "Spotlight", href: "/spotlight" },
   { label: "Pricing", href: "/#pricing" },
   { label: "FAQ", href: "/#faq" },
   { label: "For Studios", href: "/studio/signup" },

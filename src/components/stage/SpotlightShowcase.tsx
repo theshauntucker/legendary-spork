@@ -10,7 +10,7 @@ import { DEMO_FRAMES } from "@/lib/spotlight/demo";
  * Uses the public sample report when it exists, otherwise the demo frames
  * (generated photographs run through the real tracker).
  */
-export default function SpotlightShowcase() {
+export default function SpotlightShowcase({ home = false }: { home?: boolean }) {
   const { report, frames, urls } = SAMPLE;
   const moments = report ? report.moments.filter((m) => urls[m.frame]).slice(0, 6) : [];
   const cards = moments.length
@@ -21,20 +21,35 @@ export default function SpotlightShowcase() {
       <div className="st-wrap">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,22rem)_1fr] lg:gap-14">
           <div className="lg:sticky lg:top-28 lg:self-start">
-            <p className="st-runner">RoutineX Spotlight</p>
-            <h2 className="st-h2 mt-3">The breakdown, drawn on her.</h2>
-            <p className="mt-5 text-[17px] leading-relaxed text-zinc-300">
-              Every angle on these frames is measured from the figure&apos;s pose. Gold marks what is working. Pink marks what to change. The dashed line is where the line should be.
-            </p>
-            <ul className="mt-6 space-y-2 text-[15px] text-zinc-400">
-              <li>12–16 key moments, chosen from 60–80 tracked frames</li>
-              <li>The corrected limb drawn beside hers, so she sees the difference</li>
-              <li>Seven category scores and how it reads on a judge&apos;s card</li>
-              <li>Priorities with the cause, drills with sets, reps and a cue</li>
-              <li>Competition-day cues, a four-week plan, a PDF for her teacher</li>
-            </ul>
+            <p className="st-runner">{home ? "Want to go deeper? RoutineX Spotlight" : "RoutineX Spotlight"}</p>
+            <h2 className="st-h2 mt-3">{home ? "One dancer. The fix drawn right on the picture." : "The breakdown, drawn on her."}</h2>
+            {home ? (
+              <>
+                <p className="mt-5 text-[17px] leading-relaxed text-zinc-300">
+                  Spotlight freezes the key moments of one dancer&apos;s routine and draws the correction on the frame: where the leg is, and where it should be. Gold is what&apos;s working. Pink is what to change.
+                </p>
+                <ul className="mt-6 space-y-2 text-[15.5px] text-zinc-300">
+                  <li>12–16 key moments, measured on the dancer&apos;s own frames</li>
+                  <li>Drills with sets and reps, plus a four-week plan</li>
+                  <li>A PDF you can hand to the teacher</li>
+                </ul>
+              </>
+            ) : (
+              <>
+                <p className="mt-5 text-[17px] leading-relaxed text-zinc-300">
+                  Every angle on these frames is measured from the figure&apos;s pose. Gold marks what is working. Pink marks what to change. The dashed line is where the line should be.
+                </p>
+                <ul className="mt-6 space-y-2 text-[15px] text-zinc-400">
+                  <li>12–16 key moments, chosen from 60–80 tracked frames</li>
+                  <li>The corrected limb drawn beside hers, so she sees the difference</li>
+                  <li>Seven category scores and how it reads on a judge&apos;s card</li>
+                  <li>Priorities with the cause, drills with sets, reps and a cue</li>
+                  <li>Competition-day cues, a four-week plan, a PDF for her teacher</li>
+                </ul>
+              </>
+            )}
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href="/spotlight/new" className="st-btn st-btn-sunset">Get her breakdown — $14.99</Link>
+              <Link href={home ? "/spotlight" : "/spotlight/new"} className={`st-btn ${home ? "st-btn-ghost" : "st-btn-sunset"}`}>{home ? "See Spotlight — $14.99" : "Get her breakdown — $14.99"}</Link>
               {report && <Link href="/spotlight/sample" className="st-btn st-btn-ghost">Read the full sample</Link>}
             </div>
             {!report && <p className="mt-4 text-xs text-zinc-400">Demo · AI-generated figure · real pose measurements</p>}
@@ -55,7 +70,7 @@ export default function SpotlightShowcase() {
                     <span className="font-[family-name:var(--font-display)] text-lg text-zinc-100">{c.title}</span>
                     {c.time && <span className="text-zinc-500">{c.time}</span>}
                   </figcaption>
-                  <p className="mt-1 text-sm leading-relaxed text-zinc-400 line-clamp-3">{c.analysis}</p>
+                  <p className={`mt-1 text-sm leading-relaxed text-zinc-400 ${home ? "line-clamp-2" : "line-clamp-3"}`}>{c.analysis}</p>
                 </figure>
               ))}
             </div>

@@ -1,17 +1,20 @@
+/** Ordered by how often families actually ask (Bayda chats, Nov 2026). */
 export const FAQ_ITEMS: Array<{ q: string; a: string }> = [
-  { q: "What is RoutineX Spotlight?", a: "A private, in-depth AI technique breakdown of one dancer. We track 60–80 frames of her routine on your phone, pick the moments worth freezing on, measure the lines and angles on her own body, and the AI writes it up: what is working, what to change and why, drills with cues, and a four-week plan. You get it on the web and as a PDF. $14.99, one-time." },
-  { q: "How is Spotlight different from routine scoring?", a: "Routine scoring judges the whole routine the way a competition panel does — a score out of 300, an award level, timestamped notes. Spotlight is about one dancer's technique, frame by frame, with the corrections drawn directly on her frames. Most families use scoring all season and Spotlight before a big competition or when something specific needs fixing." },
-  { q: "Does it work on group routines?", a: "Yes. Upload the group video, tap your dancer on the first frame, and we follow her through the routine. Everyone else is blurred on your phone before any frame is uploaded." },
-  { q: "Are the angles real?", a: "Yes. Every number on a Spotlight report is measured from the frames with on-device pose tracking. The AI chooses what to mark; the geometry comes from her body, not from a description. Angles are measured from the camera's point of view, so trends across moments matter more than any single degree. The write-up is an AI estimate for practice, not an official score." },
-  { q: "How long does it take?", a: "Routine scoring: usually one to three minutes. Spotlight: two to three minutes, because it tracks and measures every frame before the write-up. You can close the tab — the PDF lands in your inbox." },
-  { q: "What does it cost?", a: "Your first routine analysis is 99¢. After that it is $1.99 each, or $4.99 a month for four as a Season Member. Spotlight is $14.99 per dancer per routine. Studios have their own plan with a 30-day free trial." },
+  { q: "Is RoutineX free?", a: "Creating an account is free, and you can read a full sample report without paying anything. Your first routine analysis is 99¢, one time. After that it is $1.99 each, $9.99 for five, or $4.99 a month for four as a Season Member. A credit is only used when a report actually comes back." },
+  { q: "How does it work?", a: "Film a run-through on your phone. Create your free account, choose the video, and add the routine name, age division, style and entry type. In one to three minutes you get a score out of 300, an award level, three judges' breakdowns and timestamped notes. It works in any browser or in the iPhone app." },
+  { q: "What is in the report?", a: "A total score out of 300 with an award level (Gold, High Gold, Platinum or Diamond). A breakdown from three simulated judges across Technique, Performance, Choreography and Overall Impression. Written feedback for each category, timestamped notes tied to exact moments in the routine, and an improvement roadmap with the top priorities in order." },
+  { q: "Where do I find my report afterward?", a: "On your dashboard (the Home tab in the iPhone app) under Your Routines. Tap any routine to reopen the full report. The Season Tracker groups reports by dancer so you can see score history side by side." },
+  { q: "Does it work for cheer and for group routines?", a: "Yes. Dance and cheer are scored on their own rubrics, and solos, duos, groups and full teams all work. For Spotlight on a group video, you tap your dancer on the first frame and everyone else is blurred on your phone before any frame is uploaded." },
+  { q: "How accurate is the score?", a: "It is a practice estimate on a 300-point competition-style rubric, not an official score. Every competition and every panel scores a little differently, so use RoutineX to find what to fix and to track whether the routine is improving, rather than to predict an exact number." },
   { q: "What happens to the video?", a: "It never leaves your phone. Still frames are extracted on your device and only those are sent. Scoring frames are deleted within 24 hours. Spotlight keeps the frames used in your report so you can reopen it, and you can delete the report and its frames any time." },
+  { q: "What is RoutineX Spotlight?", a: "A deeper look at one dancer's technique. Routine scoring judges the whole routine the way a competition panel does. Spotlight tracks 60–80 frames of one dancer, picks the moments worth freezing on, and draws the lines, angles and corrections on the dancer's own frames, with drills and a four-week plan. You get it on the web and as a PDF. $14.99, one-time." },
+  { q: "How long does it take?", a: "Routine scoring: usually one to three minutes. Spotlight: two to three minutes, because it tracks and measures every frame before the write-up. You can close the tab — the PDF lands in your inbox." },
   { q: "What if the report misses the mark?", a: "Email us what was off and we credit your account. The founder answers those emails himself." },
 ];
 
 export default function StageFAQ() {
   return (
-    <section id="faq" className="relative py-20 sm:py-28">
+    <section id="faq" className="relative scroll-mt-24 py-20 sm:py-28">
       <div className="st-wrap grid gap-10 lg:grid-cols-[minmax(0,20rem)_1fr] lg:gap-16">
         <div>
           <p className="st-runner">Questions</p>

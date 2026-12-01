@@ -3,7 +3,6 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import HeroMark from "@/components/HeroMark";
 import AppStoreBadge from "@/components/AppStoreBadge";
 import StageImage from "@/components/stage/StageImage";
 import { ARABESQUE_2_IMAGE, type StageAsset } from "@/lib/stage-assets";
@@ -11,7 +10,7 @@ import { ARABESQUE_2_IMAGE, type StageAsset } from "@/lib/stage-assets";
 /**
  * Hero — a dark competition stage. The generated stage photograph sits
  * behind a haze and drifts up slower than the page (parallax), the warm
- * spotlight pool tracks the scroll, and the Sunset X keeps its 3D float.
+ * spotlight pool tracks the scroll.
  * One orchestrated load: image settles from 1.06→1 while the headline rises.
  */
 export default function StageHero({ image }: { image?: StageAsset }) {
@@ -34,29 +33,32 @@ export default function StageHero({ image }: { image?: StageAsset }) {
         )}
       </motion.div>
       {/* Haze + vignette so type always sits on black */}
-      <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(9,9,11,0.45)_0%,rgba(9,9,11,0.05)_22%,rgba(9,9,11,0.55)_40%,rgba(9,9,11,0.94)_53%,#09090B_59%)] lg:bg-[linear-gradient(180deg,rgba(9,9,11,0.45)_0%,rgba(9,9,11,0.08)_35%,rgba(9,9,11,0.78)_80%,#09090B_100%)]" />
+      <div className="absolute inset-x-0 top-0 -z-10 h-[58svh] bg-[linear-gradient(180deg,rgba(9,9,11,0.45)_0%,rgba(9,9,11,0.05)_26%,rgba(9,9,11,0.5)_52%,rgba(9,9,11,0.92)_70%,#09090B_86%)] lg:hidden" />
+      <div className="absolute inset-0 -z-10 hidden bg-[linear-gradient(180deg,rgba(9,9,11,0.45)_0%,rgba(9,9,11,0.08)_35%,rgba(9,9,11,0.78)_80%,#09090B_100%)] lg:block" />
       <div className="absolute inset-0 -z-10 hidden bg-[linear-gradient(90deg,rgba(9,9,11,0.8)_0%,rgba(9,9,11,0.28)_42%,rgba(9,9,11,0)_70%)] lg:block" />
       <motion.div style={{ y: poolY, opacity: fade }} className="st-pool -z-10 left-[55%] top-[5%] h-[60vh] w-[60vw] bg-[radial-gradient(closest-side,rgba(251,191,36,0.22),rgba(249,115,22,0.1),transparent)]" />
 
-      <div className="st-wrap relative flex min-h-[100svh] flex-col pt-24 pb-14 sm:pt-28">
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, delay: 0.2 }} className="hidden w-fit origin-left scale-75 lg:block">
-          <HeroMark />
-        </motion.div>
-
-        <motion.div style={{ opacity: fade }} initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.35, ease: [0.16, 1, 0.3, 1] }} className="mt-auto max-w-[44rem]">
-          <p className="st-runner">AI video analysis for competitive dance and cheer</p>
-          <h1 className="st-display mt-4 text-[2.9rem] sm:text-6xl lg:text-[4.9rem]">
-            See exactly what the judges see.
+      <div className="st-wrap relative flex min-h-[100svh] flex-col pt-[28svh] pb-14 lg:pt-28">
+        <motion.div style={{ opacity: fade }} initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, delay: 0.35, ease: [0.16, 1, 0.3, 1] }} className="mt-auto max-w-[54rem]">
+          <p className="st-runner hidden sm:block">For competitive dance and cheer families</p>
+          <h1 className="st-display text-[2.3rem] sm:mt-4 sm:text-6xl lg:text-[4.6rem]">
+            Find out what&apos;s costing your dancer points.
           </h1>
-          <p className="st-lede mt-6">
-            Upload a routine from your phone. RoutineX scores it like a competition panel in minutes — and Spotlight breaks one dancer down frame by frame, with the corrections drawn on her.
+          <p className="st-lede mt-5 !text-zinc-200 sm:mt-6">
+            RoutineX is the app that scores a routine the way a competition panel does. Upload a phone video and in about two minutes you get a score out of 300 and the exact moments to fix.
           </p>
-          <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Link href="/spotlight" className="st-btn st-btn-sunset">See a Spotlight breakdown</Link>
-            <Link href="/signup" className="st-btn st-btn-ghost">Score a routine — first one is 99¢</Link>
+          <div className="mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center">
+            <Link href="/signup" className="st-btn st-btn-sunset justify-center">Score a routine — first one is 99¢</Link>
+            <Link href="/sample-analysis" className="st-btn st-btn-ghost justify-center">See a sample report</Link>
           </div>
-          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-zinc-400">
+          <dl className="mt-9 grid max-w-xl grid-cols-3 gap-4 border-t border-white/10 pt-6">
+            <div className="flex flex-col-reverse gap-1"><dt className="text-xs leading-snug text-zinc-400 sm:text-sm">Score and award level</dt><dd className="st-display text-2xl text-white sm:text-3xl">Out of 300</dd></div>
+            <div className="flex flex-col-reverse gap-1"><dt className="text-xs leading-snug text-zinc-400 sm:text-sm">From upload to report</dt><dd className="st-display text-2xl text-white sm:text-3xl">1–3 min</dd></div>
+            <div className="flex flex-col-reverse gap-1"><dt className="text-xs leading-snug text-zinc-400 sm:text-sm">Your first routine</dt><dd className="st-display text-2xl text-white sm:text-3xl">99¢</dd></div>
+          </dl>
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-zinc-400">
             <span className="inline-flex items-center gap-2"><span aria-hidden className="text-amber-300">★★★★★</span> 5.0 on the App Store</span>
+            <span>Dance and cheer</span>
             <span>Your video never leaves your phone</span>
             <AppStoreBadge variant="white" height={36} />
           </div>
