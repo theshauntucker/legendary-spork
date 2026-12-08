@@ -15,16 +15,15 @@ import {
   notifyPayment,
   notifySubscriptionCanceled,
   notifyWebhookError,
-  sendWelcomeEmail,
-  notifyWelcomeSent,
 } from "@/lib/notifications";
+import { sendWelcomeOnce } from "@/lib/welcome";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * Fire the VIP welcome email if this is the customer's FIRST completed
- * payment. Counts rows in the payments table — relies on the calling path
- * having already inserted its payments row before invoking this helper.
- * Fire-and-forget: email failure never rolls back credits.
+ * Welcome email on a customer's first completed payment. The once-only rule
+ * and the "is this a new customer" rule live in lib/welcome.ts so the Stripe
+ * and App Store paths behave the same. Relies on the calling path having
+ * already inserted its payments row. Never rolls back credits.
  */
 async function maybeSendWelcomeEmail(
   serviceClient: SupabaseClient,
@@ -32,39 +31,7 @@ async function maybeSendWelcomeEmail(
   customerEmail: string,
   paymentType: string
 ) {
-  try {
-    const { count, error } = await serviceClient
-      .from("payments")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", userId)
-      .eq("status", "completed");
-
-    if (error) {
-      console.error("Welcome email: payment count query failed:", error);
-      return;
-    }
-
-    // Only fire on the very first completed payment. Later purchases shouldn't
-    // re-trigger the welcome (they'll get upgrade/thank-you flows instead).
-    if (count === 1) {
-      if (!customerEmail || customerEmail === userId || !customerEmail.includes("@")) {
-        // Fallback: look up the user's email via auth admin
-        const { data: userRecord } = await serviceClient.auth.admin.getUserById(userId);
-        customerEmail = userRecord.user?.email || "";
-      }
-
-      if (!customerEmail || !customerEmail.includes("@")) {
-        console.error("Welcome email: could not resolve customer email for user", userId);
-        return;
-      }
-
-      await sendWelcomeEmail(customerEmail, null, paymentType);
-      notifyWelcomeSent(customerEmail, paymentType).catch(() => {});
-      console.log(`Welcome email sent to ${customerEmail} (first payment: ${paymentType})`);
-    }
-  } catch (err) {
-    console.error("Welcome email: maybeSendWelcomeEmail failed:", err);
-  }
+  await sendWelcomeOnce(serviceClient, userId, paymentType, customerEmail);
 }
 
 export const dynamic = "force-dynamic";

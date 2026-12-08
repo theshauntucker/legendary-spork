@@ -9,6 +9,7 @@ import {
   SUBSCRIPTION_CREDITS,
 } from "@/lib/credits";
 import { notifyPayment } from "@/lib/notifications";
+import { sendWelcomeOnce } from "@/lib/welcome";
 import { fulfillReferralOnPayment } from "@/lib/referral-fulfillment";
 
 export const dynamic = "force-dynamic";
@@ -409,6 +410,11 @@ export async function POST(request: NextRequest) {
     } catch (err) {
       console.error("validate-receipt: owner payment notification failed", err);
     }
+
+    // Welcome email on the customer's first purchase — the App Store paths
+    // never sent one before Dec 8 2026. Awaited so the function isn't frozen
+    // mid-send; sendWelcomeOnce never throws and sends at most once.
+    await sendWelcomeOnce(serviceClient, user.id, product.paymentType, user.email);
 
     return NextResponse.json(
       {

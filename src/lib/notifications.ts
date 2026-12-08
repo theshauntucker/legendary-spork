@@ -393,7 +393,7 @@ async function sendCustomerEmail(
   subject: string,
   html: string,
   opts?: { fromName?: string; replyTo?: string; useFounderFrom?: boolean; from?: string }
-) {
+): Promise<boolean> {
   const resend = getResend();
   if (!resend) {
     console.warn(
@@ -401,7 +401,7 @@ async function sendCustomerEmail(
       subject,
       to
     );
-    return;
+    return false;
   }
 
   // Every branch resolves to the verified routinex.org domain. A custom
@@ -439,42 +439,58 @@ async function sendCustomerEmail(
         to,
         JSON.stringify(result.error)
       );
-      return;
+      return false;
     }
     console.log("Customer email sent:", subject, "to:", to, "id:", result.data?.id);
+    return true;
   } catch (err) {
     console.error("Failed to send customer email:", subject, "to:", to, err);
+    return false;
   }
 }
 
 /**
- * VIP welcome email — sent on a customer's FIRST successful payment.
- * Clean professional Team voice. Signed "The RoutineX Team". Support routes
- * into Bayda (in-app AI) — never promises reply-to-email at paid-ad scale.
+ * Welcome email — sent on a customer's FIRST successful payment, web (Stripe)
+ * or iPhone (App Store). Call it through sendWelcomeOnce() in lib/welcome.ts,
+ * which makes sure each customer gets it exactly once.
+ *
+ * Copy last brought up to date Dec 8 2026: Season Member is 4 analyses a
+ * month (it said 10), the Coda block is gone (Coda was removed Aug 24), the
+ * Season Tracker and Spotlight are in, and a reply reaches us.
+ *
+ * Returns true when Resend accepted the message.
  */
 export async function sendWelcomeEmail(
   customerEmail: string,
   firstName: string | null,
   paymentType: string
-) {
+): Promise<boolean> {
   const firstNameClean = firstName && firstName.trim().length > 0
     ? firstName.split(" ")[0]
     : null;
 
+  // payment_type values in use: intro (99¢, 1), single ($1.99, 1), bogo
+  // ($2.99, 2), video_analysis ($9.99 Competition Pack, 5), subscription
+  // ($4.99/mo Season Member, 4 a month). Keep these in step with
+  // src/lib/iap-products.ts and src/app/api/checkout/route.ts.
   const planLine =
     paymentType === "subscription"
-      ? "You're a <strong>Season Member</strong> — 10 full analyses every month, reset automatically."
+      ? "You're a <strong>Season Member</strong> — 4 full analyses every month, refreshed automatically, with Practice Plans included."
       : paymentType === "video_analysis"
       ? "You grabbed the <strong>Competition Pack</strong> — 5 full analyses ready to use."
-      : paymentType === "single"
+      : paymentType === "bogo"
       ? "You grabbed the <strong>BOGO</strong> — 2 analyses ready when you are."
+      : paymentType === "intro" || paymentType === "single"
+      ? "Your analysis credit is on your account and ready to use."
       : paymentType === "beta_access"
       ? "You're in as a <strong>Legacy Beta</strong> member. Thank you for being here early."
       : "Your credits are loaded and ready to use.";
 
+  const safeFirstName = firstNameClean ? escapeHtml(firstNameClean) : null;
+
   const subject = firstNameClean
-    ? `Welcome to RoutineX, ${firstNameClean} — your credits are ready`
-    : "Welcome to RoutineX — your credits are ready";
+    ? `Welcome to RoutineX, ${firstNameClean} — you're ready to score a routine`
+    : "Welcome to RoutineX — you're ready to score a routine";
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -484,7 +500,7 @@ export async function sendWelcomeEmail(
 <title>Welcome to RoutineX</title>
 </head>
 <body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
-  <div style="display:none;max-height:0;overflow:hidden;">Your RoutineX credits are ready. Here's how to run your first analysis.</div>
+  <div style="display:none;max-height:0;overflow:hidden;">You're set up. Here's how to score a routine and what comes back.</div>
 
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 0;">
     <tr>
@@ -497,19 +513,19 @@ export async function sendWelcomeEmail(
               <!-- Sunset X mark -->
               <div style="display:inline-block;width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);box-shadow:0 12px 40px -8px rgba(236,72,153,0.6);line-height:72px;text-align:center;font-size:40px;font-weight:800;color:#0a0118;letter-spacing:-2px;">X</div>
               <h1 style="margin:24px 0 8px 0;font-size:32px;font-weight:800;letter-spacing:-0.5px;background:linear-gradient(to right,#C084FC,#F472B6,#FBBF24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;color:#F472B6;">Welcome to RoutineX</h1>
-              <p style="margin:0;font-size:16px;color:#d1d5db;">The AI judge for dancers and cheerleaders.</p>
+              <p style="margin:0;font-size:16px;color:#d1d5db;">Competition-style scoring for dancers and cheerleaders.</p>
             </td>
           </tr>
 
           <!-- OPENER -->
           <tr>
             <td style="padding:32px 40px 8px 40px;">
-              <p style="margin:0 0 16px 0;font-size:17px;line-height:1.6;color:#f3f4f6;">${firstNameClean ? `Welcome, ${firstNameClean}.` : "Welcome."}</p>
+              <p style="margin:0 0 16px 0;font-size:17px;line-height:1.6;color:#f3f4f6;">${safeFirstName ? `Welcome, ${safeFirstName}.` : "Welcome."}</p>
               <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
                 ${planLine}
               </p>
               <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
-                RoutineX is built for competitive dancers and cheerleaders who want real, objective feedback on their routines. Below is exactly what you get and how to use it.
+                RoutineX scores a routine the way a competition panel does, at practice, while a fix can still change the score. Below is exactly what you get and how to use it.
               </p>
             </td>
           </tr>
@@ -525,7 +541,7 @@ export async function sendWelcomeEmail(
                   </td>
                   <td style="padding:14px 0 14px 16px;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
                     <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Upload any routine video</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Solo, duet, group, cheer, lyrical, hip-hop, jazz — up to 10 minutes. Phone video works fine.</div>
+                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Solo, duet, group, cheer, lyrical, hip-hop, jazz. Phone video works fine, and the video itself never leaves your device — only still frames are analyzed.</div>
                   </td>
                 </tr>
                 <tr>
@@ -534,7 +550,7 @@ export async function sendWelcomeEmail(
                   </td>
                   <td style="padding:14px 0 14px 16px;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
                     <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Competition-style scoring</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Three AI judges grade Technique, Performance, Choreography, and Overall Impression. You get a real score and an award level: Gold, High Gold, Platinum, or Diamond.</div>
+                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Three simulated judges score Technique, Performance, Choreography, and Overall Impression. You get a score out of 300 and an award level: Gold, High Gold, Platinum, or Diamond.</div>
                   </td>
                 </tr>
                 <tr>
@@ -569,8 +585,17 @@ export async function sendWelcomeEmail(
                     <span style="display:inline-block;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#9333EA,#DB2777,#F472B6);line-height:32px;text-align:center;font-size:16px;">🏆</span>
                   </td>
                   <td style="padding:14px 0 14px 16px;vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Trophy Wall + Coda community</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Save your best routines to your Trophy Wall, follow other dancers and cheerleaders, and celebrate scores together. No photos — just auras and results.</div>
+                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Season Tracker</div>
+                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Work on the notes, film the routine again, and tap <strong style="color:#ffffff;">Submit Improved Routine</strong> on the report. The two runs line up side by side so you can see what moved.</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:14px 0;border-top:1px solid rgba(255,255,255,0.08);vertical-align:top;">
+                    <span style="display:inline-block;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#FCD34D,#F59E0B,#D97706);line-height:32px;text-align:center;font-size:16px;">🔦</span>
+                  </td>
+                  <td style="padding:14px 0 14px 16px;border-top:1px solid rgba(255,255,255,0.08);vertical-align:top;">
+                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Spotlight — go deeper on one dancer</div>
+                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">$14.99 for one dancer: lines and measured angles drawn on frames from the routine, the cause behind each priority, drills, and a four-week plan as a PDF to hand a teacher. <a href="https://routinex.org/spotlight" style="color:#F472B6;text-decoration:none;font-weight:600;">See a sample</a></div>
                   </td>
                 </tr>
               </table>
@@ -580,7 +605,7 @@ export async function sendWelcomeEmail(
           <!-- HOW TO GET STARTED -->
           <tr>
             <td style="padding:32px 40px 8px 40px;">
-              <h2 style="margin:0 0 16px 0;font-size:20px;font-weight:700;color:#ffffff;">How to run your first analysis</h2>
+              <h2 style="margin:0 0 16px 0;font-size:20px;font-weight:700;color:#ffffff;">How to score a routine</h2>
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="padding:10px 0;vertical-align:top;width:40px;">
@@ -592,7 +617,7 @@ export async function sendWelcomeEmail(
                   <td style="padding:10px 0;vertical-align:top;">
                     <span style="display:inline-block;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#F97316,#FBBF24);line-height:28px;text-align:center;font-weight:800;color:#0a0118;font-size:14px;">2</span>
                   </td>
-                  <td style="padding:10px 0;color:#e5e7eb;font-size:15px;line-height:1.6;">Go to <a href="https://routinex.org/upload" style="color:#F472B6;text-decoration:none;font-weight:600;">routinex.org/upload</a> and drop the file in.</td>
+                  <td style="padding:10px 0;color:#e5e7eb;font-size:15px;line-height:1.6;">In the iPhone app, tap <strong style="color:#ffffff;">Analyze</strong>. On the web, go to <a href="https://routinex.org/upload" style="color:#F472B6;text-decoration:none;font-weight:600;">routinex.org/upload</a>. Choose the video.</td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;vertical-align:top;">
@@ -604,7 +629,7 @@ export async function sendWelcomeEmail(
                   <td style="padding:10px 0;vertical-align:top;">
                     <span style="display:inline-block;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#9333EA,#DB2777);line-height:28px;text-align:center;font-weight:800;color:#0a0118;font-size:14px;">4</span>
                   </td>
-                  <td style="padding:10px 0;color:#e5e7eb;font-size:15px;line-height:1.6;">Let the judges run — usually 2-3 minutes. You'll get an email when it's done.</td>
+                  <td style="padding:10px 0;color:#e5e7eb;font-size:15px;line-height:1.6;">Let the judges run — usually 1–3 minutes. You'll get an email when it's done, and every report stays on your dashboard under Your Routines.</td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;vertical-align:top;">
@@ -619,7 +644,7 @@ export async function sendWelcomeEmail(
           <!-- CTA -->
           <tr>
             <td style="padding:32px 40px;text-align:center;">
-              <a href="https://routinex.org/upload" style="display:inline-block;padding:16px 36px;border-radius:14px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);color:#0a0118;text-decoration:none;font-weight:800;font-size:16px;letter-spacing:0.2px;box-shadow:0 16px 40px -12px rgba(236,72,153,0.5);">Upload your first routine →</a>
+              <a href="https://routinex.org/upload" style="display:inline-block;padding:16px 36px;border-radius:14px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);color:#0a0118;text-decoration:none;font-weight:800;font-size:16px;letter-spacing:0.2px;box-shadow:0 16px 40px -12px rgba(236,72,153,0.5);">Score a routine →</a>
             </td>
           </tr>
 
@@ -627,7 +652,7 @@ export async function sendWelcomeEmail(
           <tr>
             <td style="padding:8px 40px 40px 40px;">
               <p style="margin:0 0 12px 0;font-size:15px;line-height:1.7;color:#d1d5db;">
-                Questions along the way? Tap <strong style="color:#F472B6;">Bayda</strong>, the AI assistant in the bottom-right of every page on RoutineX. She can walk you through the app, 24/7.
+                Questions along the way? Tap <strong style="color:#F472B6;">Bayda</strong>, the assistant in the bottom-right of every page, any time. Or just reply to this email — it comes straight to us.
               </p>
               <p style="margin:16px 0 0 0;font-size:16px;line-height:1.7;color:#ffffff;font-weight:700;">— The RoutineX Team</p>
             </td>
@@ -652,7 +677,7 @@ export async function sendWelcomeEmail(
 </body>
 </html>`;
 
-  await sendCustomerEmail(customerEmail, subject, html, {
+  return sendCustomerEmail(customerEmail, subject, html, {
     useFounderFrom: true,
   });
 }

@@ -8,7 +8,7 @@ import {
 } from "@/lib/credits";
 import { fulfillReferralOnPayment } from "@/lib/referral-fulfillment";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { sendWelcomeEmail, notifyWelcomeSent } from "@/lib/notifications";
+import { sendWelcomeOnce } from "@/lib/welcome";
 
 export const dynamic = "force-dynamic";
 
@@ -191,21 +191,9 @@ export async function POST(request: NextRequest) {
 
     // VIP welcome email — only fires on the user's first completed payment.
     // Fire-and-forget so email failures never block the API response.
-    (async () => {
-      try {
-        const { count } = await serviceClient
-          .from("payments")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", user.id)
-          .eq("status", "completed");
-        if (count === 1 && user.email) {
-          await sendWelcomeEmail(user.email, null, paymentType);
-          notifyWelcomeSent(user.email, paymentType).catch(() => {});
-        }
-      } catch (err) {
-        console.error("Verify-payment: welcome email failed:", err);
-      }
-    })().catch(() => {});
+    sendWelcomeOnce(serviceClient, user.id, paymentType, user.email).catch((err) =>
+      console.error("Verify-payment: welcome email failed:", err)
+    );
 
     return NextResponse.json({ verified: true, credits_granted: creditsToGrant });
   } catch (err) {
