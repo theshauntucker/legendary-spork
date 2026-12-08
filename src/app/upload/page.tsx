@@ -673,7 +673,7 @@ function UploadPageInner() {
                 {/* Upload anyway — for testing or admin re-runs */}
                 <div className="mt-3 pt-3 border-t border-white/5">
                   <p className="text-xs text-surface-200/50 mb-2">
-                    ⚠️ Uploading the same video twice uses a credit and may produce an identical score. Only do this for testing purposes.
+                    Not the same video? Go ahead. Uploading the same video twice uses a credit and may give the same score.
                   </p>
                   <button
                     type="button"
@@ -683,7 +683,7 @@ function UploadPageInner() {
                     }}
                     className="w-full py-2 rounded-xl border border-white/10 bg-white/3 text-surface-200/60 text-xs hover:bg-white/8 hover:text-surface-200 transition-colors"
                   >
-                    Upload Anyway (testing only)
+                    This is a different video — upload it
                   </button>
                 </div>
               </motion.div>

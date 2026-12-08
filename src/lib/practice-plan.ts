@@ -41,6 +41,7 @@ export interface PracticePlanContent {
 
 export async function isSeasonMember(serviceClient: any, userId: string): Promise<boolean> {
   try {
+    // Web (Stripe) members have a row in `subscriptions`.
     const { data } = await serviceClient
       .from("subscriptions")
       .select("status")
@@ -48,7 +49,23 @@ export async function isSeasonMember(serviceClient: any, userId: string): Promis
       .in("status", ["active", "trialing"])
       .limit(1)
       .maybeSingle();
-    return Boolean(data);
+    if (data) return true;
+
+    // iPhone (App Store) members never get a `subscriptions` row — their
+    // membership lives on user_credits as credit_source = "subscription"
+    // with a paid-through date. Before Dec 8 2026 only the table above was
+    // checked, so App Store Season Members were asked to pay $4.99 for the
+    // Practice Plan their membership includes.
+    const { data: credits } = await serviceClient
+      .from("user_credits")
+      .select("credit_source, expires_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    return Boolean(
+      credits?.credit_source === "subscription" &&
+        credits.expires_at &&
+        new Date(credits.expires_at).getTime() > Date.now()
+    );
   } catch {
     return false;
   }

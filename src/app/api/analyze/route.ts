@@ -72,10 +72,19 @@ export async function POST(request: NextRequest) {
     const durationStr = formatDuration(metadata.duration);
 
     // ── Duplicate frame detection ────────────────────────────────────────────
-    // Fingerprint the first 3 frames to catch re-uploads of the same video
+    // Fingerprint the first 3 frames to catch re-uploads of the same video.
+    //
+    // Dec 8 2026: this used to hash only the first 200 base64 characters of
+    // each frame. Those bytes are the JPEG header (JFIF marker + quantization
+    // tables), which is identical for every frame a given browser encodes — so
+    // every video from the same device produced the SAME fingerprint. A
+    // returning customer's second routine was rejected as "already submitted
+    // as <their first routine>" and they had to press the hidden
+    // "Upload Anyway" button to use a credit they had just paid for.
+    // Hash the whole frame so the fingerprint is about the picture.
     const fingerprintInput = frames
       .slice(0, 3)
-      .map(f => f.base64.slice(0, 200))
+      .map(f => f.base64)
       .join("|");
     const frameFingerprint = crypto
       .createHash("md5")

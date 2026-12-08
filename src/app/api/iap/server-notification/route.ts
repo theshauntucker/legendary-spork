@@ -13,6 +13,7 @@ import {
   SUBSCRIPTION_CREDITS,
 } from "@/lib/credits";
 import { notifyCritical, notifyPayment } from "@/lib/notifications";
+import { sendWelcomeOnce } from "@/lib/welcome";
 import { fulfillReferralOnPayment } from "@/lib/referral-fulfillment";
 
 export const dynamic = "force-dynamic";
@@ -311,6 +312,13 @@ async function handleNotification(
         );
       } catch (err) {
         console.warn("[iap-notification] owner notification failed:", err);
+      }
+
+      // Welcome email on a first purchase (never on a renewal). If the app's
+      // own validate-receipt call got here first it already holds the claim
+      // and this is a no-op.
+      if (!isRenewal) {
+        await sendWelcomeOnce(serviceClient, userId, product.paymentType);
       }
 
       return NextResponse.json({ ok: true, fulfilled: true }, { status: 200 });
