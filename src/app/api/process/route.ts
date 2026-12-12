@@ -16,23 +16,39 @@ import {
   type DancerHistory,
   alignScoresToVerdict,
 } from "@/lib/progression";
+import {
+  SCORING_ENGINE,
+  buildCriteria,
+  rubricPromptBlock,
+  rubricSchemaHint,
+  applyRubricScores,
+} from "@/lib/scoring/rubric";
+import { createHash } from "crypto";
 
 export const maxDuration = 300; // 5 min max for AI analysis
 
 /**
  * Scoring model.
  *
- * OUTAGE Aug 27 2026: swapping this to "claude-opus-5" broke every analysis —
- * six consecutive "Claude Vision call failed" alerts. The API key itself was
- * fine (claude-sonnet-5 answered live on /api/bayda at the same time), so the
- * failure was specific to Opus 5 on this account. Reverted to claude-opus-4-8,
- * which has 131 successful analyses behind it.
+ * OUTAGE Aug 27 2026: hardcoding "claude-opus-5" broke every analysis — that
+ * model was not available on this account. So the model is never a single
+ * hardcoded name: it is a list tried in order, and a model the account rejects
+ * falls through to the next one instead of failing the customer's report.
  *
- * Now env-overridable so the model can be changed WITHOUT a deploy: set
- * SCORING_MODEL in Vercel to try a new model, and clear it to fall straight
- * back to the known-good default. Never hardcode an unproven model again.
+ *   1. SCORING_MODEL (Vercel env) — set it to trial a model with no deploy
+ *   2. claude-opus-5-5 — current Opus; Spotlight has run on it since Oct 9 2026
+ *   3. claude-opus-4-8 — the long-standing known-good scorer
+ *
+ * The model that actually answered is saved on every analysis in
+ * score_integrity.model, so "which model scored this?" always has an answer.
  */
-const SCORING_MODEL = process.env.SCORING_MODEL || "claude-opus-4-8";
+const SCORING_MODELS: string[] = Array.from(
+  new Set([process.env.SCORING_MODEL, "claude-opus-5-5", "claude-opus-4-8"].filter(Boolean) as string[])
+);
+const SCORING_MODEL = SCORING_MODELS[0];
+
+/** SHA-256 of the one-off token that may trigger a shadow (test-only) scoring run. */
+const SHADOW_TOKEN_SHA256 = "0e225af1a63e26a923df3de393b91433df21e80291d3537ede08f32fec474b01";
 
 /**
  * Cheer calibration — added Sep 20 2026.
@@ -45,27 +61,26 @@ const SCORING_MODEL = process.env.SCORING_MODEL || "claude-opus-4-8";
  * frames usually cannot see. For cheer this block overrides that push.
  */
 const CHEER_CALIBRATION = `
-━━ CHEER CALIBRATION — OVERRIDES THE TIER GUIDANCE ABOVE FOR THIS ROUTINE ━━
+━━ CHEER — HOW TO RATE THIS ROUTINE ━━
 Cheer is not judged like a dance competition. Real cheer scoresheets pay heavily
 for DIFFICULTY (skill level of stunts, pyramids, tumbling and jumps, and how many
 athletes perform them) and then subtract DEDUCTIONS for falls, bobbles, drops,
 touch-downs, and timing breaks. Clean execution of basic skills does NOT earn a
-high score.
+high rating.
 
-1. Do NOT start at High Gold. Start at Gold and move up only for difficulty and
-   execution you can point to in a specific frame.
-2. Still frames miss most cheer deductions — a bobble, a dropped flyer or a
+1. Still frames miss most cheer deductions — a bobble, a dropped flyer or a
    touch-down happens between frames. If you cannot see a landing, a cradle, or a
-   tumbling pass complete, give NO credit for it. Say plainly in the feedback
-   what you could not verify.
-3. Judge difficulty against the division. Senior-division cheer is scored
+   tumbling pass complete, give NO credit for it: rate that criterion on what is
+   verifiably shown (usually 2, never above 3) and say plainly in the evidence
+   and the feedback what you could not verify.
+2. Rate Difficulty (TD) against the division. Senior-division cheer is scored
    against advanced skills: extended stunts with transitions, twisting
    dismounts, multi-level pyramids, standing and running tumbling (layouts,
    fulls). A routine built on preps, elevators, basic pyramid builds and little
-   or no visible tumbling is Gold-level difficulty for Senior, however clean.
-4. Never call a cheer routine "competition-ready" or "upper-middle of its
+   or no visible tumbling is a 2 for Senior difficulty, however clean.
+3. Never call a cheer routine "competition-ready" or "upper-middle of its
    division" unless the frames show division-level difficulty executed cleanly.
-5. In improvementPriorities include at least one concrete difficulty
+4. In improvementPriorities include at least one concrete difficulty
    progression (the next skill to add) and at least one about eliminating the
    deductions most likely to cost points.
 `;
@@ -111,6 +126,9 @@ function classifyAiError(msg: string): { retryable: boolean; diagnosis: string }
   if (/401|403|authentication|invalid x-api-key|api key/i.test(msg)) {
     return { retryable: true, diagnosis: "ANTHROPIC_API_KEY rejected. Check the key in Vercel env vars. Queued for retry so it resumes as soon as the key is fixed." };
   }
+  if (/Invalid analysis structure|Could not parse JSON|Empty response/i.test(msg)) {
+    return { retryable: true, diagnosis: "The judge returned an incomplete sheet. Queued for automatic retry every 10 minutes — no action needed unless it keeps failing." };
+  }
   if (/model|not found|404/i.test(msg)) {
     return { retryable: true, diagnosis: `Model "${SCORING_MODEL}" rejected. Check SCORING_MODEL in Vercel. Queued for retry so it resumes once fixed.` };
   }
@@ -118,24 +136,61 @@ function classifyAiError(msg: string): { retryable: boolean; diagnosis: string }
 }
 
 export async function POST(request: NextRequest) {
+  // SECURITY: this route burns a paid credit and spends Anthropic money on
+  // every call. It is invoked only server-to-server (/api/analyze,
+  // /api/videos/[id]/retry, /api/videos/[id]/status), so it requires the
+  // internal shared secret. Before this gate it accepted {videoId, userId}
+  // from anyone on the internet.
+  if (!isInternalRequest(request)) {
+    console.warn("Rejected unauthenticated /api/process call");
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const body = await request.json().catch(() => ({}));
+  return runProcess({
+    videoId: body.videoId,
+    userId: body.userId,
+    parentVideoId: body.parentVideoId || null,
+    shadow: body.shadow === true,
+  });
+}
+
+/**
+ * SHADOW RUN — test-only. Re-scores a video whose frames are still stored and
+ * writes the result to scoring_shadow_runs. It never touches the customer's
+ * report, credits, video status or inbox. Used to prove a scoring change on
+ * real routines before (and after) it goes live.
+ *
+ *   GET /api/process?shadow=<videoId>&t=<token>
+ */
+export async function GET(request: NextRequest) {
+  const url = new URL(request.url);
+  const shadowVideoId = url.searchParams.get("shadow");
+  const token = url.searchParams.get("t") || "";
+  const tokenOk =
+    token.length >= 32 && createHash("sha256").update(token).digest("hex") === SHADOW_TOKEN_SHA256;
+  if (!shadowVideoId || !tokenOk) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const serviceClient = await createServiceClient();
+  const { data: v } = await serviceClient.from("videos").select("user_id").eq("id", shadowVideoId).maybeSingle();
+  if (!v?.user_id) return NextResponse.json({ error: "Video not found" }, { status: 404 });
+  return runProcess({ videoId: shadowVideoId, userId: v.user_id, parentVideoId: null, shadow: true });
+}
+
+async function runProcess(args: {
+  videoId?: string;
+  userId?: string;
+  parentVideoId: string | null;
+  shadow: boolean;
+}) {
   let videoId: string | undefined;
   let userId: string | undefined;
+  const shadow = args.shadow;
 
   try {
-    // SECURITY: this route burns a paid credit and spends Anthropic money on
-    // every call. It is invoked only server-to-server (/api/analyze,
-    // /api/videos/[id]/retry, /api/videos/[id]/status), so it requires the
-    // internal shared secret. Before this gate it accepted {videoId, userId}
-    // from anyone on the internet.
-    if (!isInternalRequest(request)) {
-      console.warn("Rejected unauthenticated /api/process call");
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = await request.json();
-    videoId = body.videoId;
-    userId = body.userId;
-    const parentVideoId: string | null = body.parentVideoId || null;
+    videoId = args.videoId;
+    userId = args.userId;
+    const parentVideoId: string | null = args.parentVideoId;
 
     if (!videoId || !userId) {
       return NextResponse.json({ error: "Missing videoId or userId" }, { status: 400 });
@@ -150,7 +205,7 @@ export async function POST(request: NextRequest) {
       .eq("video_id", videoId)
       .maybeSingle();
 
-    if (existingAnalysis) {
+    if (existingAnalysis && !shadow) {
       return NextResponse.json({ success: true, analysisId: existingAnalysis.id });
     }
 
@@ -169,6 +224,7 @@ export async function POST(request: NextRequest) {
     const meta = video.preprocessing_metadata as PreprocessingMetadata | null;
     if (!meta?.frames || meta.frames.length === 0) {
       console.error("No frames in preprocessing_metadata for video:", videoId);
+      if (shadow) return NextResponse.json({ error: "No frames available (shadow)" }, { status: 400 });
       await markVideoError(serviceClient, videoId);
       return NextResponse.json({ error: "No frames available" }, { status: 400 });
     }
@@ -179,7 +235,7 @@ export async function POST(request: NextRequest) {
     // Routine", which meant ~95% of analyses were scored with no memory of the
     // dancer at all. Season tracking is only valuable if it is always on.
     let dancerId: string | null = video.dancer_id ?? null;
-    if (!dancerId) {
+    if (!dancerId && !shadow) {
       dancerId = await resolveDancerId(serviceClient, {
         userId,
         dancerName: video.dancer_name,
@@ -196,13 +252,41 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const history: DancerHistory | null = await loadDancerHistory(serviceClient, {
+    const loadedHistory: DancerHistory | null = await loadDancerHistory(serviceClient, {
       userId,
       dancerId,
       dancerName: video.dancer_name,
       routineName: video.routine_name || "",
       excludeVideoId: videoId,
     });
+
+    // ── ENGINE CHANGE: never compare across scoring engines ───────────────────
+    // Reports before Dec 2026 were scored by the old engine, whose numbers
+    // bunched at 270-271. Measuring a new report against one of those would show
+    // a "gain" or "drop" that is only the engine changing — exactly the kind of
+    // manufactured delta the Season Tracker must never show. So a baseline from
+    // the old engine is not used: this report becomes the dancer's new baseline
+    // and every later one is compared against it.
+    let history: DancerHistory | null = loadedHistory;
+    if (loadedHistory?.baseline) {
+      let baselineEngine: string | null = null;
+      try {
+        const { data: baseRow } = await serviceClient
+          .from("analyses")
+          .select("score_integrity")
+          .eq("id", loadedHistory.baseline.analysisId)
+          .maybeSingle();
+        baselineEngine = (baseRow?.score_integrity as { engine?: string } | null)?.engine ?? null;
+      } catch (engineErr) {
+        console.warn("Could not read baseline scoring engine:", engineErr);
+      }
+      if (baselineEngine !== SCORING_ENGINE) {
+        console.log(
+          `Season baseline ${loadedHistory.baseline.analysisId} was scored by ${baselineEngine ?? "the previous engine"} — re-baselining under ${SCORING_ENGINE}.`
+        );
+        history = null;
+      }
+    }
 
     if (history) {
       console.log(
@@ -215,6 +299,7 @@ export async function POST(request: NextRequest) {
 
     if (frames.length === 0) {
       console.error("All frame downloads failed for video:", videoId);
+      if (shadow) return NextResponse.json({ error: "Failed to download frames (shadow)" }, { status: 500 });
       await markVideoError(serviceClient, videoId);
       return NextResponse.json({ error: "Failed to download frames" }, { status: 500 });
     }
@@ -246,6 +331,12 @@ export async function POST(request: NextRequest) {
     // means a silent config mistake would ship invented scores to a paying
     // parent and they'd never know. A simulated result is a FAILED run: mark it
     // an error, keep the credit, and page the admin. Fail loud, not fake.
+    if (!usedAI && shadow) {
+      await serviceClient.from("scoring_shadow_runs").insert({
+        video_id: videoId, engine: SCORING_ENGINE, ok: false, error: (aiError || "unknown").slice(0, 500),
+      });
+      return NextResponse.json({ shadow: true, ok: false, error: aiError }, { status: 502 });
+    }
     if (!usedAI) {
       const errMsg = aiError || "unknown";
       const { retryable, diagnosis } = classifyAiError(errMsg);
@@ -320,7 +411,7 @@ export async function POST(request: NextRequest) {
       }
       analysis.totalScore = reconciled.totalScore;
       analysis.awardLevel = reconciled.awardLevel;
-      analysis.scoreIntegrity = reconciled.integrity;
+      analysis.scoreIntegrity = { ...reconciled.integrity, ...(analysis.scoringMeta ?? {}) };
       if (analysis.competitionComparison) {
         analysis.competitionComparison.yourScore = reconciled.totalScore;
       }
@@ -371,6 +462,7 @@ export async function POST(request: NextRequest) {
             second.analysis.awardLevel = r2.awardLevel;
             second.analysis.scoreIntegrity = {
               ...r2.integrity,
+              ...(second.analysis.scoringMeta ?? {}),
               secondLook: {
                 applied: true,
                 reason: direction === "drop" ? "unexplained drop" : "unexplained gain",
@@ -405,6 +497,32 @@ export async function POST(request: NextRequest) {
       );
     }
     // ─────────────────────────────────────────────────────────────────────────
+
+    // ── SHADOW RUN: record the result and stop. Nothing customer-facing below
+    // this line runs — no status change, no saved report, no credit, no email.
+    if (shadow) {
+      const shadowRow = {
+        video_id: videoId,
+        engine: SCORING_ENGINE,
+        model: analysis?.scoringMeta?.model ?? null,
+        ok: true,
+        total_score: analysis.totalScore,
+        award_level: analysis.awardLevel,
+        detail: {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          sheet: (analysis.judgeScores ?? []).map((c: any) => ({ category: c.category, judges: c.judges, avg: c.avg, feedback: c.feedback })),
+          integrity: analysis.scoreIntegrity ?? null,
+          trackedAgainst: progression.isTracked ? progression.baselineScore : null,
+          timelineNotes: Array.isArray(analysis.timelineNotes) ? analysis.timelineNotes.length : 0,
+          priorities: Array.isArray(analysis.improvementPriorities) ? analysis.improvementPriorities.length : 0,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          feedbackChars: (analysis.judgeScores ?? []).map((c: any) => String(c.feedback ?? "").length),
+        },
+      };
+      const { error: shadowErr } = await serviceClient.from("scoring_shadow_runs").insert(shadowRow);
+      if (shadowErr) console.error("Shadow insert failed:", shadowErr);
+      return NextResponse.json({ shadow: true, ok: true, totalScore: analysis.totalScore, awardLevel: analysis.awardLevel });
+    }
 
     // ── P-PRE-1: Once Claude Vision returns a valid score, flip video status
     // to "analyzed" as the FIRST post-analysis DB write. Downstream failures
@@ -564,6 +682,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, analysisId });
   } catch (err) {
     console.error("Process route error:", err);
+    if (shadow) {
+      return NextResponse.json({ shadow: true, ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
+    }
 
     notifyAnalysisError(
       "unknown",
@@ -649,7 +770,23 @@ function formatDuration(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+/**
+ * One retry when the judge returns a sheet we cannot use (missing ratings, no
+ * feedback for a category, unparseable JSON). A second attempt almost always
+ * comes back whole, and the customer never sees the first one.
+ */
 async function analyzeWithClaude(
+  ...args: Parameters<typeof analyzeWithClaudeOnce>
+): ReturnType<typeof analyzeWithClaudeOnce> {
+  const first = await analyzeWithClaudeOnce(...args);
+  if (first.usedAI || !/Invalid analysis structure|Could not parse JSON|Empty response/i.test(first.aiError || "")) {
+    return first;
+  }
+  console.warn(`[scoring] unusable judge sheet (${first.aiError}) — asking once more.`);
+  return analyzeWithClaudeOnce(...args);
+}
+
+async function analyzeWithClaudeOnce(
   frames: FrameData[],
   metadata: {
     routineName: string;
@@ -687,6 +824,7 @@ async function analyzeWithClaude(
   const entryTypeCriteria = ENTRY_TYPE_CRITERIA[metadata.entryType] || ENTRY_TYPE_CRITERIA["Solo"];
   const competitionContext = getCompetitionContext(metadata.ageGroup, metadata.style, metadata.entryType);
   const isGroupEntry = entryTypeCriteria.additionalMetrics.length > 0;
+  const criteria = buildCriteria(metadata.style, metadata.entryType);
 
   // ── Season history: same rubric, more context. Never a thumb on the scale. ──
   const routineHistorySection = history && history.baseline ? buildHistoryPrompt(history) : "";
@@ -724,7 +862,12 @@ ${entryTypeCriteria.scoringNotes}
 ` : `
 ENTRY TYPE NOTE: ${entryTypeCriteria.scoringNotes}
 `}
-${routineHistorySection}
+${routineHistorySection}${routineHistorySection ? `
+NOTE ON NUMBERS: you no longer set any numbers yourself. Wherever the history
+instructions above say to raise, hold or lower a category, do that by rating
+today's frames honestly in the rubric and by filling in "vsLast" truthfully.
+Skip the "final check" arithmetic — the sheet is computed from your ratings.
+` : ""}
 You will be shown ${selectedFrames.length} frames extracted from this routine at specific timestamps. Analyze each frame carefully for:
 - Technique: ${styleCriteria.techniqueEmphasis.slice(0, 3).join(", ")}
 - Performance quality: ${styleCriteria.performanceEmphasis.slice(0, 3).join(", ")}
@@ -757,55 +900,34 @@ Here are the frames:`,
 Now provide your complete analysis as a JSON object with EXACTLY this structure. Be specific and accurate — reference only what you actually see in the frames. Use the REAL timestamps from the frames shown above.
 
 {
+  ${rubricSchemaHint(criteria)},${parentContext?.sameRoutine ? `
   "verdict": {
-    "tier": "<Gold|High Gold|Platinum|Diamond — the tier this routine belongs in, decided BEFORE you pick numbers>",
-    "why": "<one sentence: the single biggest reason it sits in that tier and not the one above or below>",
-    "categoryTiers": {
-      "Technique": "<Gold|High Gold|Platinum|Diamond>",
-      "Performance": "<Gold|High Gold|Platinum|Diamond>",
-      "Choreography": "<Gold|High Gold|Platinum|Diamond>",
-      "Overall Impression": "<Gold|High Gold|Platinum|Diamond>"
-    }${parentContext?.sameRoutine ? `,
     "vsLast": {
       "Technique": { "direction": "<up|same|down>", "evidence": "<timestamp + what you see that is better/worse than last time, or 'no visible change'>" },
       "Performance": { "direction": "<up|same|down>", "evidence": "<...>" },
       "Choreography": { "direction": "<up|same|down>", "evidence": "<...>" },
       "Overall Impression": { "direction": "<up|same|down>", "evidence": "<...>" }
-    }` : ""}
-  },
-  "totalScore": <number 260-300>,
-  "awardLevel": "<Gold|High Gold|Platinum|Diamond>",
+    }
+  },` : ""}
   "judgeScores": [
     {
       "category": "Technique",
-      "max": 35,
-      "judges": [<judge1 score>, <judge2 score>, <judge3 score>],
-      "avg": <average>,
       "feedback": "<4-6 sentences about what you specifically observe in the technique — reference specific frames/moments, name exact body positions, and compare to competition standards${parentContext ? ". Also compare to their previous submission and note what has improved." : ""}>",
       "styleNotes": "<2-3 sentences of ${metadata.style}-specific technique observations using proper style vocabulary>"
     },
     {
       "category": "Performance",
-      "max": 35,
-      "judges": [<j1>, <j2>, <j3>],
-      "avg": <avg>,
       "feedback": "<4-6 sentences about performance quality — discuss energy arc, facial expression, stage presence${parentContext ? ". Reference progression from previous submission." : ""}>",
       "styleNotes": "<2-3 sentences of ${metadata.style}-specific performance observations>"
     },
     {
       "category": "Choreography",
-      "max": 20,
-      "judges": [<j1>, <j2>, <j3>],
-      "avg": <avg>,
       "feedback": "<4-6 sentences about choreographic elements — structure, musicality, use of space${parentContext ? ". Note any improvements in choreographic execution since last submission." : ""}>",
       "styleNotes": "<2-3 sentences of ${metadata.style}-specific choreography observations>"
     },
     {
       "category": "Overall Impression",
-      "max": 10,
-      "judges": [<j1>, <j2>, <j3>],
-      "avg": <avg>,
-      "feedback": "<3-4 sentences overall assessment${parentContext ? `. Acknowledge this is a re-submission and speak to their growth arc — previous score was ${parentContext.totalScore}/300.` : ""}>",
+      "feedback": "<3-4 sentences overall assessment${parentContext ? `. Acknowledge this is a re-submission and speak to their growth arc.` : ""}>",
       "styleNotes": "<2 sentences on overall ${metadata.style} quality and where this dancer sits relative to their age division>"
     }
   ],
@@ -826,10 +948,9 @@ Now provide your complete analysis as a JSON object with EXACTLY this structure.
     }
   ],
   "competitionComparison": {
-    "yourScore": <same as totalScore>,
-    "avgRegional": <estimated regional average for this age/style>,
-    "top10Threshold": <estimated top 10% threshold>,
-    "top5Threshold": <estimated top 5% threshold>,
+    "avgRegional": <estimated regional average for this age/style, on the 260-300 scale>,
+    "top10Threshold": <estimated top 10% threshold, 260-300 scale>,
+    "top5Threshold": <estimated top 5% threshold, 260-300 scale>,
     "benchmarkContext": "${competitionContext.benchmarkContext}",
     "ageStyleNote": "${competitionContext.ageStyleNote}"
   }${parentContext ? `,
@@ -849,96 +970,19 @@ Now provide your complete analysis as a JSON object with EXACTLY this structure.
   }` : ""}
 }
 
-CRITICAL — TOTAL SCORE ARITHMETIC:
-"totalScore" MUST equal the sum of the four category averages, multiplied by 3
-(the panel size). One judge scores 100 points across the four categories; three
-judges score 300. Example: category averages 30.6 + 31.7 + 18.3 + 9.2 = 89.8,
-so totalScore = 89.8 × 3 = 269. Do NOT return a single judge's 100-point total.
-The judge sheet and the headline number must agree — a parent will add them up.
-
 SCORING PHILOSOPHY:
 You are the fair judge on the panel — warm in how you write, exacting in how you
-score. Your written feedback should encourage; your NUMBER must be accurate.
-
-The test every score has to pass: this parent is going to hold your sheet next to
-the real score their dancer receives at their next competition. Be neither
-generous nor harsh — be RIGHT.
-
-━━ READ THIS BEFORE YOU PICK A SINGLE NUMBER ━━
-This is the most common way judges get this rubric wrong, so internalize it.
-
-RoutineX reports on a 260-300 scale. Three judges, 100 points each. That means
-the ENTIRE reportable range lives between 86.7 and 100 points per judge. A score
-that "feels like a B+" on a normal 100-point sheet — 86, 87, 88 — is NOT a middle
-score here. It is the absolute BOTTOM of our scale.
-
-Do NOT score with ordinary percentage instincts. On a normal test, 31/35 (88%)
-feels solid and 16/20 (80%) feels acceptable. On THIS rubric, that sheet totals
-86.6 per judge and produces 260/300 — the literal floor, which we show the family
-as the lowest possible result. A routine has to be genuinely troubled to deserve
-that. Almost none are.
-
-Calibrate to these PER-JUDGE totals (out of 100):
-  Gold        86.7 – 89.9   → real, visible problems: incomplete skills, breaks
-                              in control, sections that fall apart
-  High Gold   90.0 – 93.2   → solid, trained, competent work with clear room to
-                              grow. THIS IS WHERE THE TYPICAL COMPETITIVE
-                              ROUTINE LANDS.
-  Platinum    93.3 – 96.6   → strong and competition-ready, few real flaws
-  Diamond     96.7 – 100    → exceptional, would place at a national level
-
-And these PER-CATEGORY bands. Note that every band is high — that is correct and
-intentional, because the reportable window is narrow:
-  Technique (35)    Gold 30.0-31.4 · High Gold 31.5-32.6 · Platinum 32.7-33.8 · Diamond 33.9-35
-  Performance (35)  Gold 30.0-31.4 · High Gold 31.5-32.6 · Platinum 32.7-33.8 · Diamond 33.9-35
-  Choreography (20) Gold 17.0-17.9 · High Gold 18.0-18.6 · Platinum 18.7-19.3 · Diamond 19.4-20
-  Overall (10)      Gold  8.4-8.9  · High Gold  9.0-9.3  · Platinum  9.4-9.6  · Diamond  9.7-10
-
-Before you finalize, ADD UP your four category averages. If the total is under
-87, you are saying this routine is the worst thing we will report on all season.
-Go back and check that the frames actually justify that. If they do not — and
-usually they do not — raise the categories into the band that matches what you
-genuinely see.
-
-Sanity check the other way too: if a routine has clean technique, committed
-performance, and thoughtful choreography, it belongs at 90+ per judge (270+),
-not at 87. Competent work is HIGH GOLD, not Gold. Gold is reserved for routines
-with real, nameable breakdowns you can point to in a frame.
-
-DECIDE THE TIER FIRST, THEN THE NUMBERS. Fill in "verdict" before "judgeScores":
-name the tier for the routine and for each category, then choose judge numbers
-INSIDE those bands. If your feedback text says "solid", "trained", "mid-pack",
-"competition-ready" or "High Gold potential", the tier is High Gold or above and
-the numbers must be too. A sheet that says Gold under a paragraph that says
-"mid-pack" is a contradiction, and we treat it as a scoring error.
-${parentContext?.sameRoutine ? `
+rate. The test every rating has to pass: this parent is going to hold your sheet
+next to the real score their dancer receives at their next competition. Be
+neither generous nor harsh — be RIGHT. Under-rating a good routine is exactly as
+damaging as inflating a weak one. Never move a rating for effort, loyalty, or
+how much you want to encourage them; encouragement lives in the words.
+${rubricPromptBlock(criteria, selectedFrames.length, metadata.ageGroup)}${parentContext?.sameRoutine ? `
 SAME ROUTINE, RE-JUDGED: fill in "vsLast" honestly for every category. "up" means
 you can point to a timestamp that is better than the last report; "down" means
-you can point to one that is worse; otherwise "same". Then make the number match:
-an "up" category scores at least half a point above its baseline, a "down"
-category at least half a point below, a "same" category within about half a
-point. Never write "improved" in the feedback and hand back the same number.
+you can point to one that is worse; otherwise "same". Your rubric ratings must
+tell the same story. Never write "improved" in the feedback next to "same".
 ` : ""}
-The single most valuable thing you can do for this dancer is put them in the
-RIGHT tier. Under-scoring a good routine is exactly as damaging as inflating a
-weak one — it destroys trust the moment they compare it to a real judge sheet,
-and it tells a hardworking kid she is at the bottom when she is not.
-
-Never adjust a score for effort, loyalty, or how much you want to encourage them.
-Encouragement lives in the words. But equally: never withhold points a routine has
-genuinely earned in order to seem rigorous. Accuracy runs in both directions.
-
-SCORING GUIDELINES (total, 3-judge panel):
-- Gold: 260-269 (real, visible problems — the exception, not the default)
-- High Gold: 270-279 (solid trained work with room to grow — the common result)
-- Platinum: 280-289 (strong, competition-ready routine)
-- Diamond: 290-300 (exceptional, top-tier performance)
-
-- Technique (max 35): ${styleCriteria.techniqueEmphasis.join(", ")}
-- Performance (max 35): ${styleCriteria.performanceEmphasis.join(", ")}
-- Choreography (max 20): ${styleCriteria.choreographyEmphasis.join(", ")}
-- Overall Impression (max 10): Polish, professionalism, memorability, competition readiness
-
 ${metadata.style === "Cheer" ? CHEER_CALIBRATION : ""}
 Provide 10-15 timeline notes using ONLY timestamps from the frames shown. Each note MUST reference a DIFFERENT frame — never reuse the same timestamp.
 
@@ -952,35 +996,53 @@ Return ONLY the JSON object, no other text.`,
   }
 
   try {
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: SCORING_MODEL,
-        max_tokens: 8192,
-        // NOTE: do not send `temperature` — the current scoring model rejects it
-        // with a 400 ("temperature is deprecated for this model"), which took
-        // every analysis down on 2026-09-10. Re-judge consistency is enforced
-        // after the fact by alignScoresToVerdict instead.
-        messages: [{ role: "user", content }],
-      }),
-    });
+    // Try each candidate model in order. A model this account cannot use falls
+    // through to the next one; any other failure is a real failure.
+    let text: string | undefined;
+    let modelUsed = SCORING_MODELS[0];
+    let lastModelError = "";
+    for (const model of SCORING_MODELS) {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 10000,
+          // NOTE: do not send `temperature` — the scoring models reject it with
+          // a 400 ("temperature is deprecated for this model"), which took
+          // every analysis down on 2026-09-10.
+          messages: [{ role: "user", content }],
+        }),
+      });
 
-    if (!response.ok) {
-      const errorData = await response.text();
-      console.error("Claude API error:", response.status, errorData);
-      throw new Error(`Claude API returned ${response.status}: ${errorData.slice(0, 300)}`);
+      if (!response.ok) {
+        const errorData = await response.text();
+        console.error(`Claude API error (${model}):`, response.status, errorData);
+        const modelRejected =
+          response.status === 404 ||
+          (response.status === 400 && /model/i.test(errorData)) ||
+          (response.status === 403 && /model/i.test(errorData));
+        lastModelError = `Claude API returned ${response.status}: ${errorData.slice(0, 300)}`;
+        if (modelRejected && model !== SCORING_MODELS[SCORING_MODELS.length - 1]) {
+          console.warn(`[scoring] model "${model}" rejected — trying the next candidate.`);
+          continue;
+        }
+        throw new Error(lastModelError);
+      }
+
+      const data = await response.json();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      text = (data.content ?? []).filter((b: any) => b?.type === "text").map((b: any) => b.text).join("");
+      modelUsed = data.model || model;
+      break;
     }
 
-    const data = await response.json();
-    const text = data.content?.[0]?.text;
-
     if (!text) {
-      throw new Error("Empty response from Claude");
+      throw new Error(lastModelError || "Empty response from Claude");
     }
 
     const jsonMatch = text.match(/\{[\s\S]*\}/);
@@ -1016,13 +1078,27 @@ Return ONLY the JSON object, no other text.`,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const analysis = deAnonymize(rawAnalysis) as any;
 
-    if (
-      typeof analysis.totalScore !== "number" ||
-      !analysis.judgeScores ||
-      !analysis.timelineNotes
-    ) {
+    if (!Array.isArray(analysis.judgeScores) || !analysis.timelineNotes) {
       throw new Error("Invalid analysis structure from Claude");
     }
+
+    // The judge sheet is COMPUTED from the rubric ratings — the model never
+    // picks a number. Unusable ratings fail the run (no credit charged) rather
+    // than shipping a sheet nobody observed.
+    const rubric = applyRubricScores(analysis, criteria);
+    if (!rubric.ok) {
+      throw new Error(`Invalid analysis structure from Claude — ${rubric.reason}`);
+    }
+    analysis.scoringMeta = {
+      engine: SCORING_ENGINE,
+      model: modelUsed,
+      rubric: rubric.ratings,
+      criteria: criteria.map((c) => ({ id: c.id, category: c.category, label: c.label })),
+      categoryStrength: rubric.categoryStrength,
+      levelCounts: rubric.levelCounts,
+      missingCriteria: rubric.missing,
+    };
+    delete analysis.rubric;
 
     if (analysis.competitionComparison) {
       analysis.competitionComparison.yourScore = analysis.totalScore;
