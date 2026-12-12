@@ -102,7 +102,7 @@ export function buildCriteria(style: string, entryType: string): RubricCriterion
 }
 
 /** The instruction block that replaces every "pick a number / pick a tier" instruction. */
-export function rubricPromptBlock(criteria: RubricCriterion[], frameCount: number): string {
+export function rubricPromptBlock(criteria: RubricCriterion[], frameCount: number, ageGroup: string): string {
   const lines = RUBRIC_CATEGORIES.map((cat) => {
     const rows = criteria
       .filter((c) => c.category === cat)
@@ -121,17 +121,27 @@ Rate EVERY criterion in this list:
 
 ${lines}
 
+THE STANDARD: rate against a well-trained competitive dancer in the ${ageGroup}
+division at a regional competition — the standard a real judge at that table
+uses. A "fault" is something a judge would mark for a dancer of THIS age and
+level, not the distance between this dancer and a professional or an older
+division. A ${ageGroup} dancer is not faulted for lacking a Senior's extension,
+power or maturity. Do not fault the setting either: a studio rehearsal, practice
+clothes, no costume, no audience and no stage lighting are not faults, and they
+are not evidence of a weak performance. Judge the dancing.
+
 For each criterion return:
   "level"  — a whole number 1-5 from this ladder:
        1 = breaks down or is not shown: the element is missing, or falls apart
            when attempted
-       2 = developing: attempted, but a visible fault shows in most frames where
-           it appears (bent knees, sickled feet, dropped chest, blank face,
-           broken unison, unfinished shapes)
-       3 = solid: correct in most frames, with a fault that comes back more
-           than once
-       4 = strong: clean in nearly every frame where it appears; at most one
-           small, isolated fault
+       2 = developing: below what this division's judges expect — a fault they
+           would mark shows in most frames where the element appears (bent
+           knees, sickled feet, dropped chest, blank face, broken unison,
+           unfinished shapes)
+       3 = solid: what a trained dancer in this division normally shows —
+           correct in most frames, with a fault that comes back more than once
+       4 = strong: above the division norm — clean in nearly every frame where
+           it appears; at most one small, isolated fault
        5 = exceptional: clean in every frame AND clearly beyond what this age
            division normally shows — the thing a judge would circle on the sheet
   "clean"  — how many of the ${frameCount} frames show this criterion done cleanly
@@ -324,6 +334,23 @@ export function applyRubricScores(analysis: any, criteria: RubricCriterion[]): R
   }
 
   if (!Array.isArray(analysis.judgeScores)) analysis.judgeScores = [];
+  // The model sometimes shortens a category name ("Overall"). Map it back so
+  // its written feedback stays attached to the right row of the sheet.
+  for (const c of analysis.judgeScores) {
+    if (!c || typeof c.category !== "string") continue;
+    const k = c.category.trim().toLowerCase();
+    const match = RUBRIC_CATEGORIES.find((cat) => cat.toLowerCase() === k || cat.toLowerCase().split(" ")[0] === k.split(" ")[0]);
+    if (match) c.category = match;
+  }
+  // Every category must come with written feedback — a number with no words
+  // under it is not a report.
+  for (const cat of RUBRIC_CATEGORIES) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const entry = analysis.judgeScores.find((c: any) => c && c.category === cat);
+    if (!entry || String(entry.feedback ?? "").trim().length < 40) {
+      return { ...base, reason: `no written feedback for ${cat}` };
+    }
+  }
   const levelCounts: Record<string, number> = {};
   for (const r of ratings) levelCounts[String(r.level)] = (levelCounts[String(r.level)] ?? 0) + 1;
 
@@ -344,10 +371,7 @@ export function applyRubricScores(analysis: any, criteria: RubricCriterion[]): R
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let entry = analysis.judgeScores.find((c: any) => c && c.category === cat);
-    if (!entry) {
-      entry = { category: cat, feedback: "", styleNotes: "" };
-      analysis.judgeScores.push(entry);
-    }
+    if (!entry) continue; // unreachable — feedback check above guarantees it
     entry.max = max;
     entry.judges = judges;
     entry.avg = avg;

@@ -1,14 +1,16 @@
 import { describe, it, expect } from "vitest";
 import { buildCriteria, applyRubricScores, criterionStrength, strengthToPercent, readRatings } from "./rubric";
 
+const FB = "Specific written feedback about what the frames show at each timestamp.";
+
 function sheet(style: string, entry: string, rate: (id: string, i: number) => { level: number; clean: number; faults: number }) {
   const criteria = buildCriteria(style, entry);
   const analysis: any = {
     judgeScores: [
-      { category: "Technique", feedback: "t" },
-      { category: "Performance", feedback: "p" },
-      { category: "Choreography", feedback: "c" },
-      { category: "Overall Impression", feedback: "o" },
+      { category: "Technique", feedback: FB },
+      { category: "Performance", feedback: FB },
+      { category: "Choreography", feedback: FB },
+      { category: "Overall", feedback: FB },
     ],
     rubric: criteria.map((c, i) => ({ id: c.id, ...rate(c.id, i) })),
   };
@@ -90,6 +92,11 @@ describe("rubric-v2 scoring", () => {
     const analysis: any = { judgeScores: [], rubric: criteria.slice(0, 5).map((c) => ({ id: c.id, level: 3, clean: 1, faults: 1 })) };
     expect(applyRubricScores(analysis, criteria).ok).toBe(false);
     expect(applyRubricScores({ judgeScores: [] }, criteria).ok).toBe(false);
+    const noWords: any = {
+      judgeScores: [{ category: "Technique", feedback: FB }, { category: "Performance", feedback: FB }, { category: "Choreography", feedback: FB }],
+      rubric: criteria.map((c) => ({ id: c.id, level: 3, clean: 1, faults: 1 })),
+    };
+    expect(applyRubricScores(noWords, criteria).reason).toMatch(/Overall Impression/);
   });
 
   it("reads ratings returned as an object map and ignores junk", () => {

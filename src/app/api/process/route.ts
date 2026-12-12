@@ -510,7 +510,7 @@ async function runProcess(args: {
         award_level: analysis.awardLevel,
         detail: {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          sheet: (analysis.judgeScores ?? []).map((c: any) => ({ category: c.category, judges: c.judges, avg: c.avg })),
+          sheet: (analysis.judgeScores ?? []).map((c: any) => ({ category: c.category, judges: c.judges, avg: c.avg, feedback: c.feedback })),
           integrity: analysis.scoreIntegrity ?? null,
           trackedAgainst: progression.isTracked ? progression.baselineScore : null,
           timelineNotes: Array.isArray(analysis.timelineNotes) ? analysis.timelineNotes.length : 0,
@@ -770,7 +770,23 @@ function formatDuration(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+/**
+ * One retry when the judge returns a sheet we cannot use (missing ratings, no
+ * feedback for a category, unparseable JSON). A second attempt almost always
+ * comes back whole, and the customer never sees the first one.
+ */
 async function analyzeWithClaude(
+  ...args: Parameters<typeof analyzeWithClaudeOnce>
+): ReturnType<typeof analyzeWithClaudeOnce> {
+  const first = await analyzeWithClaudeOnce(...args);
+  if (first.usedAI || !/Invalid analysis structure|Could not parse JSON|Empty response/i.test(first.aiError || "")) {
+    return first;
+  }
+  console.warn(`[scoring] unusable judge sheet (${first.aiError}) — asking once more.`);
+  return analyzeWithClaudeOnce(...args);
+}
+
+async function analyzeWithClaudeOnce(
   frames: FrameData[],
   metadata: {
     routineName: string;
@@ -961,7 +977,7 @@ next to the real score their dancer receives at their next competition. Be
 neither generous nor harsh — be RIGHT. Under-rating a good routine is exactly as
 damaging as inflating a weak one. Never move a rating for effort, loyalty, or
 how much you want to encourage them; encouragement lives in the words.
-${rubricPromptBlock(criteria, selectedFrames.length)}${parentContext?.sameRoutine ? `
+${rubricPromptBlock(criteria, selectedFrames.length, metadata.ageGroup)}${parentContext?.sameRoutine ? `
 SAME ROUTINE, RE-JUDGED: fill in "vsLast" honestly for every category. "up" means
 you can point to a timestamp that is better than the last report; "down" means
 you can point to one that is worse; otherwise "same". Your rubric ratings must
