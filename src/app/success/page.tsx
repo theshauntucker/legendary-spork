@@ -5,6 +5,7 @@ import {
   grantSubscriptionCycle,
   BETA_CREDITS,
   SUBSCRIPTION_CREDITS,
+  unlockSampleReport,
 } from "@/lib/credits";
 import { fulfillReferralOnPayment } from "@/lib/referral-fulfillment";
 import { getStripe } from "@/lib/stripe";
@@ -219,6 +220,24 @@ export default async function SuccessPage({
         userId: user.id,
       });
     }
+  }
+
+  // Bought from a locked sample report → open that report with the credit that
+  // was just granted and land the customer back on it, fully readable.
+  const unlockId = typeof params.unlock === "string" ? params.unlock : "";
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(unlockId)) {
+    let opened = false;
+    try {
+      const serviceClient = await createServiceClient();
+      const result = await unlockSampleReport(serviceClient, user.id, unlockId, user.email);
+      opened = result.ok;
+      if (!result.ok) console.error("Success page: unlock after purchase failed:", result.message);
+    } catch (err) {
+      console.error("Success page: unlock after purchase threw:", err);
+    }
+    // Even if the unlock did not go through here, the report page retries it
+    // (the credit is on the account) — so always send them back to the report.
+    redirect(`/analysis/${unlockId}?${opened ? "unlocked=1" : "retry=1"}`);
   }
 
   return <SuccessClient sessionId={sessionId} />;

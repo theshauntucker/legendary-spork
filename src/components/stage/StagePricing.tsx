@@ -5,18 +5,23 @@ import Link from "next/link";
 import { startCheckout, type CheckoutType } from "@/lib/checkout";
 
 /**
- * Pricing as a short menu, not a card wall. The 99¢ first routine is the
- * headline; the rest of the ladder reads underneath it in one line each, and
- * Spotlight sits beside it as the deeper option.
+ * Pricing as a short menu, not a card wall. Free first routine is the
+ * headline; the three ways to get full reports read underneath it in one
+ * line each, and Spotlight sits beside it as the deeper option.
  */
+const LADDER: Array<[string, string, string, CheckoutType]> = [
+  ["One full report", "$1.99", "Unlock your sample, or score any routine in full. Credits never expire.", "single"],
+  ["Season Member", "$4.99/mo", "Four full reports every month, practice plans and the Season Tracker. Cancel any time.", "subscription"],
+  ["Five full reports", "$9.99", "The Competition Pack. No subscription. Credits never expire.", "pack"],
+];
+
 export default function StagePricing() {
   const [busy, setBusy] = useState<CheckoutType | null>(null);
   const [err, setErr] = useState("");
   const buy = async (type: CheckoutType) => {
     setBusy(type); setErr("");
     const r = await startCheckout(type);
-    if (!r.ok && !r.cancelled && type === "intro" && (r.error === "Not authenticated" || /401/.test(r.error))) { window.location.href = "/signup"; return; }
-    if (!r.ok) { if (!r.cancelled) setErr(r.error === "Not authenticated" || /401/.test(r.error) ? "Sign in or create an account first." : r.error); setBusy(null); return; }
+    if (!r.ok) { if (!r.cancelled) setErr(r.error === "Not authenticated" || /401/.test(r.error) ? "Create your free account first — your first routine is free." : r.error); setBusy(null); return; }
     if (!r.redirected) window.location.href = type === "spotlight" ? "/spotlight/new" : "/dashboard?from=iap";
   };
 
@@ -24,36 +29,33 @@ export default function StagePricing() {
     <section id="pricing" className="relative scroll-mt-24 py-20 sm:py-28">
       <div className="st-wrap">
         <p className="st-runner">Pricing</p>
-        <h2 className="st-h2 mt-3">Simple prices. No subscription required.</h2>
+        <h2 className="st-h2 mt-3">Free to start. $1.99 for a full report.</h2>
+        <p className="st-lede mt-5">No card to start, no subscription required. Pay only when you want the whole report.</p>
 
         <div className="mt-12 grid gap-8 lg:grid-cols-2 lg:gap-10">
           <div className="relative overflow-hidden rounded-3xl border border-pink-400/25 bg-[linear-gradient(160deg,rgba(147,51,234,0.12),rgba(236,72,153,0.08)_50%,transparent)] p-7 sm:p-9">
             <div className="st-pool -right-10 -top-10 h-56 w-56 bg-[radial-gradient(closest-side,rgba(236,72,153,0.25),transparent)]" />
             <p className="text-sm text-pink-200/90">Routine scoring · start here</p>
             <div className="mt-2 flex items-baseline gap-3">
-              <span className="st-display text-6xl">99¢</span>
+              <span className="st-display text-6xl">Free</span>
               <span className="text-zinc-300">your first routine</span>
             </div>
             <ul className="mt-6 space-y-2 text-[15.5px] text-zinc-200">
               <li>Score out of 300 with an award level</li>
-              <li>Three judges across four categories</li>
-              <li>Timestamped notes and a fix-first list</li>
+              <li>All three judges across four categories</li>
+              <li>Every timestamp and circled frame, one note in full</li>
               <li>Solos, duos, groups and teams. Dance and cheer.</li>
             </ul>
-            <button onClick={() => buy("intro")} disabled={busy !== null} className="st-btn st-btn-sunset mt-8 disabled:opacity-60">{busy === "intro" ? "Opening checkout…" : "Score a routine — 99¢"}</button>
-            <p className="mt-6 text-sm text-zinc-500">After your first one</p>
+            <Link href="/signup" className="st-btn st-btn-sunset mt-8">Score my first routine free</Link>
+            <p className="mt-6 text-sm text-zinc-500">Full reports — every note, the ranked fixes, a drill for each, the PDF</p>
             <ul className="mt-1 divide-y divide-white/10">
-              {[
-                ["One more routine", "$1.99", "Any routine, any time. Credits never expire.", "single"],
-                ["Five routines", "$9.99", "The Competition Pack. Credits never expire.", "pack"],
-                ["Four every month", "$4.99/mo", "Season Member: season tracker and practice plans included. Cancel anytime.", "subscription"],
-              ].map(([name, price, body, type]) => (
+              {LADDER.map(([name, price, body, type]) => (
                 <li key={name} className="flex items-start justify-between gap-6 py-4">
                   <div>
                     <p className="font-semibold">{name}</p>
                     <p className="mt-1 text-sm text-zinc-400">{body}</p>
                   </div>
-                  <button onClick={() => buy(type as CheckoutType)} disabled={busy !== null} className="shrink-0 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/5 disabled:opacity-60">{busy === type ? "…" : price}</button>
+                  <button onClick={() => buy(type)} disabled={busy !== null} className="shrink-0 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold hover:bg-white/5 disabled:opacity-60">{busy === type ? "…" : price}</button>
                 </li>
               ))}
             </ul>

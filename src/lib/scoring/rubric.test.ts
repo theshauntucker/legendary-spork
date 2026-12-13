@@ -18,7 +18,7 @@ function sheet(style: string, entry: string, rate: (id: string, i: number) => { 
   return { analysis, res, criteria };
 }
 
-describe("rubric-v2 scoring", () => {
+describe("rubric scoring (v3 scale)", () => {
   it("builds style-specific criteria covering every category", () => {
     const jazz = buildCriteria("Jazz", "Solo");
     const cheer = buildCriteria("Cheer", "Large Group");
@@ -33,16 +33,23 @@ describe("rubric-v2 scoring", () => {
     expect(jazz.some((c) => c.id === "TG")).toBe(false);
   });
 
-  it("maps each level to the published award band", () => {
+  it("keeps every sheet above 270 and uses the whole window up to Diamond", () => {
     const at = (level: number) => sheet("Jazz", "Solo", () => ({ level, clean: 5, faults: 5 })).analysis.totalScore;
-    expect(at(2)).toBeGreaterThanOrEqual(260);
-    expect(at(2)).toBeLessThan(270); // developing → Gold
-    expect(at(3)).toBeGreaterThanOrEqual(270);
-    expect(at(3)).toBeLessThan(280); // solid → High Gold
-    expect(at(4)).toBeGreaterThanOrEqual(280);
-    expect(at(4)).toBeLessThan(290); // strong → Platinum
-    expect(at(5)).toBeGreaterThanOrEqual(290); // exceptional → Diamond
+    // Worst possible sheet: every criterion level 1 with a fault in every frame.
+    const worst = sheet("Jazz", "Solo", () => ({ level: 1, clean: 0, faults: 12 })).analysis.totalScore;
+    expect(worst).toBeGreaterThan(270);
+    expect(at(1)).toBeGreaterThan(270);
+    expect(at(2)).toBeGreaterThan(270);
+    expect(at(2)).toBeLessThan(280); // developing → High Gold
+    expect(at(3)).toBeGreaterThanOrEqual(280);
+    expect(at(3)).toBeLessThan(286); // solid → low Platinum
+    expect(at(4)).toBeGreaterThanOrEqual(286);
+    expect(at(4)).toBeLessThan(293); // strong → top of Platinum
+    expect(at(5)).toBeGreaterThanOrEqual(294); // exceptional → Diamond
     expect(at(5)).toBeLessThanOrEqual(300);
+    // A mostly-strong routine with a couple of exceptional elements reaches the 290s.
+    const strong = sheet("Jazz", "Solo", (_id, i) => ({ level: i % 3 === 0 ? 5 : 4, clean: 9, faults: 1 })).analysis.totalScore;
+    expect(strong).toBeGreaterThanOrEqual(290);
   });
 
   it("is monotonic: better observations never lower the score", () => {
@@ -68,7 +75,7 @@ describe("rubric-v2 scoring", () => {
       totals.add(analysis.totalScore);
       sheets.add(JSON.stringify(analysis.judgeScores.map((c: any) => c.judges)));
     }
-    expect(totals.size).toBeGreaterThanOrEqual(8);
+    expect(totals.size).toBeGreaterThanOrEqual(6); // the v3 window is 271-300, narrower than v2 by design
     expect(sheets.size).toBeGreaterThanOrEqual(30);
   });
 
@@ -109,6 +116,6 @@ describe("rubric-v2 scoring", () => {
   it("uses frame counts inside a level", () => {
     expect(criterionStrength({ level: 3, clean: 9, faults: 1 })).toBeGreaterThan(criterionStrength({ level: 3, clean: 2, faults: 8 }));
     expect(strengthToPercent(5.4)).toBe(100);
-    expect(strengthToPercent(1)).toBe(84);
+    expect(strengthToPercent(1)).toBe(90.3);
   });
 });

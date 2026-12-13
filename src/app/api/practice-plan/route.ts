@@ -1,3 +1,4 @@
+import { isLockedSample } from "@/lib/sample-report";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
@@ -61,6 +62,18 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (!video) return NextResponse.json({ error: "Routine not found" }, { status: 404 });
+    {
+      const { data: sampleRow } = await serviceClient
+        .from("analyses")
+        .select("is_sample, unlocked_at")
+        .eq("video_id", videoId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (isLockedSample(sampleRow)) {
+        return NextResponse.json({ error: "Unlock the full report first — the plan is built from it." }, { status: 402 });
+      }
+    }
     if (video.status !== "analyzed") {
       return NextResponse.json({ error: "Analysis not finished yet" }, { status: 400 });
     }

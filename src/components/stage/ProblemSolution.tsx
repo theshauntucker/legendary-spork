@@ -9,7 +9,7 @@ import { STAGE_1_IMAGE } from "@/lib/stage-assets";
 const ANSWERS = [
   {
     q: "What’s costing us points?",
-    a: "Timestamped notes on the exact moment it happens — like the arm that drops in the pirouette at 1:23, or the section where the energy dips.",
+    a: "Timestamped notes on the exact moment it happens, circled on the frame — like the arm that drops in the pirouette at 1:23, or the section where the energy dips.",
   },
   {
     q: "Is the technique clean?",
@@ -17,7 +17,7 @@ const ANSWERS = [
   },
   {
     q: "Are we competition-ready?",
-    a: "A score out of 300 and an award level — Gold, High Gold, Platinum or Diamond — while there is still time to do something about it.",
+    a: "A score out of 300 and an award level — High Gold, Platinum or Diamond — while there is still time to do something about it.",
   },
 ];
 

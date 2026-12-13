@@ -43,7 +43,7 @@ export type CheckoutResult =
 
 export async function startCheckout(
   type: CheckoutType,
-  options?: { referralCode?: string }
+  options?: { referralCode?: string; /** Locked sample report to open with this purchase. */ unlockVideoId?: string }
 ): Promise<CheckoutResult> {
   // ── iOS native path ──────────────────────────────────────────────────────
   if (isIosShell()) {
@@ -72,6 +72,21 @@ export async function startCheckout(
     // Credits are persisted. Clear the pending queue and tell StoreKit
     // the transaction is consumed so Apple stops re-delivering it.
     await markPurchaseFulfilled(purchase.transactionId);
+
+    // Bought from a locked sample report — open it with the new credit. If
+    // this call fails the credit is still on the account and the report page
+    // offers a one-tap "Unlock with 1 credit", so the purchase is never lost.
+    if (options?.unlockVideoId) {
+      try {
+        await fetch("/api/unlock-report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ videoId: options.unlockVideoId }),
+        });
+      } catch {
+        /* report page retries */
+      }
+    }
     return { ok: true, redirected: false };
   }
 
@@ -83,6 +98,7 @@ export async function startCheckout(
       body: JSON.stringify({
         type,
         ...(options?.referralCode ? { referralCode: options.referralCode } : {}),
+        ...(options?.unlockVideoId ? { unlockVideoId: options.unlockVideoId } : {}),
       }),
     });
     const data = await res.json();

@@ -22,10 +22,10 @@ const NOTES: Array<[string, string, boolean]> = [
   ["2:15", "Floor work: creative and well executed — standout moment", true],
 ];
 const POINTS = [
-  ["A score out of 300 and an award level", "Gold, High Gold, Platinum or Diamond — the same kind of award levels you see at competitions."],
+  ["A score out of 300 and an award level", "High Gold, Platinum or Diamond — the same kind of award levels you see at competitions."],
   ["Three judges, four categories", "Technique, Performance, Choreography and Overall Impression, each with written feedback."],
-  ["Timestamped notes", "The exact second something worked or cost points, so practice goes straight to it."],
-  ["A fix-first list", "The top priorities in order, with how long each one usually takes to clean up."],
+  ["Timestamped notes, circled on the frame", "The exact second something worked or cost points, and where on the dancer to look."],
+  ["A fix-first list with drills", "The top priorities in order, how long each usually takes to clean up, and a drill for each."],
 ];
 const TOTAL = 278;
 
@@ -37,11 +37,11 @@ export default function ReportPreview() {
   const rotateX = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : 18, 0]);
   const scale = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0.92, 1]);
   const glow = useTransform(scrollYProgress, [0, 1], [0.25, 1]);
-  const [score, setScore] = useState(reduce ? TOTAL : 260);
+  const [score, setScore] = useState(reduce ? TOTAL : 270);
 
   useEffect(() => {
     if (!inView || reduce) return;
-    const c = animate(260, TOTAL, { duration: 1.4, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => setScore(Math.round(v)) });
+    const c = animate(270, TOTAL, { duration: 1.4, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => setScore(Math.round(v)) });
     return () => c.stop();
   }, [inView, reduce]);
 
@@ -66,7 +66,7 @@ export default function ReportPreview() {
           </ul>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Link href="/sample-analysis" className="st-btn st-btn-ghost justify-center">Read the full sample report</Link>
-            <Link href="/signup" className="st-btn st-btn-sunset justify-center">Score a routine — 99¢</Link>
+            <Link href="/signup" className="st-btn st-btn-sunset justify-center">Score my first routine free</Link>
           </div>
         </div>
 
@@ -88,7 +88,7 @@ export default function ReportPreview() {
               <div className="mt-5 flex items-center gap-3">
                 <span className="rounded-full bg-amber-300 px-3 py-1 text-xs font-bold text-black">High Gold</span>
                 <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-black/35">
-                  <motion.div initial={{ width: 0 }} animate={inView ? { width: `${((TOTAL - 260) / 40) * 100}%` } : {}} transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }} className="h-full rounded-full bg-[linear-gradient(90deg,#F472B6,#FBBF24)]" />
+                  <motion.div initial={{ width: 0 }} animate={inView ? { width: `${((TOTAL - 270) / 30) * 100}%` } : {}} transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }} className="h-full rounded-full bg-[linear-gradient(90deg,#F472B6,#FBBF24)]" />
                 </div>
                 <span className="text-[11px] text-zinc-200/70">Diamond 290</span>
               </div>

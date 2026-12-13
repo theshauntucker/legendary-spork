@@ -389,7 +389,7 @@ export default function SampleAnalysis() {
               href="/signup"
               className="btn-sunset inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-bold"
             >
-              Score your routine — first one is 99¢
+              Score my first routine free
               <ChevronRight className="h-4 w-4" />
             </a>
           </div>

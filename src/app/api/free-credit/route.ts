@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   // Oct 2026: the first analysis is 99¢, not free. The route stays so old
   // clients don't 404, but it grants nothing unless explicitly re-enabled.
-  if (process.env.FREE_FIRST_ANALYSIS !== "1") {
+  if (process.env.FREE_FIRST_ANALYSIS === "0") {
     return NextResponse.json({ success: true, granted: 0, alreadyGranted: true, disabled: true });
   }
   try {

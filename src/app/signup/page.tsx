@@ -84,8 +84,14 @@ function SignupForm() {
       }
     }
 
-    // First analysis is 99¢ (Oct 2026). No free credit is granted here —
-    // the upload page opens straight into the one-time 99¢ welcome price.
+    // First routine is free (Dec 2026): grant the sample credit before we
+    // leave this page so the upload screen opens ready to go. Awaited, but a
+    // failure never blocks signup — the dashboard and upload page grant it too.
+    try {
+      await fetch("/api/free-credit", { method: "POST" });
+    } catch {
+      /* safety nets cover it */
+    }
     setSuccess(true);
 
     // Notify admin of new signup immediately (fire and forget)
@@ -105,10 +111,10 @@ function SignupForm() {
     }
 
     // Straight to the upload screen — the fastest path to a paying customer
-    // is a finished report, and the first one is 99¢.
+    // is a finished sample report with their own dancer's score on it.
     setLoading(false);
     setTimeout(() => {
-      router.push("/upload?welcome=1");
+      router.push("/upload?welcome=free");
       router.refresh();
     }, 900);
   };
@@ -151,7 +157,7 @@ function SignupForm() {
             <CheckCircle className="mx-auto h-12 w-12 text-green-400 mb-4" />
             <h2 className="text-xl font-bold">Account Created!</h2>
             <p className="mt-2 text-surface-200 text-sm">
-              Your first analysis is 99¢. Taking you to the upload screen...
+              Your first routine is free. Taking you to the upload screen...
             </p>
             <p className="mt-3 text-xs text-emerald-300/90 leading-relaxed">
               Email us what was off and we credit your account.

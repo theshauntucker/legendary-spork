@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { isInternalRequest, escapeHtml } from "@/lib/internal-auth";
-import { useCredit } from "@/lib/credits";
+import { useCredit, isSampleRun, clearSamplePending } from "@/lib/credits";
 import { STYLE_CRITERIA, ENTRY_TYPE_CRITERIA, getCompetitionContext } from "@/lib/dance-criteria";
 import { notifyAnalysisComplete, notifyAnalysisError, sendReportReadyEmail } from "@/lib/notifications";
 import {
@@ -36,14 +36,17 @@ export const maxDuration = 300; // 5 min max for AI analysis
  * falls through to the next one instead of failing the customer's report.
  *
  *   1. SCORING_MODEL (Vercel env) — set it to trial a model with no deploy
- *   2. claude-opus-5-5 — current Opus; Spotlight has run on it since Oct 9 2026
- *   3. claude-opus-4-8 — the long-standing known-good scorer
+ *   2. claude-fable-5-2 — Fable vision, the strongest eye available (Dec 13 2026).
+ *      If this account cannot use it the API rejects the model and the chain
+ *      drops to Opus in the same request — no report is lost to the upgrade.
+ *   3. claude-opus-5-5 — current Opus; Spotlight has run on it since Oct 9 2026
+ *   4. claude-opus-4-8 — the long-standing known-good scorer
  *
  * The model that actually answered is saved on every analysis in
  * score_integrity.model, so "which model scored this?" always has an answer.
  */
 const SCORING_MODELS: string[] = Array.from(
-  new Set([process.env.SCORING_MODEL, "claude-opus-5-5", "claude-opus-4-8"].filter(Boolean) as string[])
+  new Set([process.env.SCORING_MODEL, "claude-fable-5-2", "claude-opus-5-5", "claude-opus-4-8"].filter(Boolean) as string[])
 );
 const SCORING_MODEL = SCORING_MODELS[0];
 
@@ -558,6 +561,14 @@ async function runProcess(args: {
       console.error("Failed to flip status to analyzed (continuing):", statusErr);
     }
 
+    // Free sample report? (a new account's first run, before any purchase).
+    // Scored exactly like a paid run — only what the report page shows differs.
+    let sampleEmail: string | undefined;
+    try {
+      sampleEmail = (await serviceClient.auth.admin.getUserById(userId)).data.user?.email || undefined;
+    } catch { /* email only matters for the admin check */ }
+    const isSample = usedAI ? await isSampleRun(serviceClient, userId, sampleEmail) : false;
+
     // Save analysis to database — isolated so insert failure doesn't flip status
     let analysisId: string | null = null;
     try {
@@ -576,6 +587,7 @@ async function runProcess(args: {
             ? { ...progression, seasonReport: analysis.seasonReport ?? null }
             : null,
           score_integrity: analysis.scoreIntegrity ?? null,
+          is_sample: isSample,
         })
         .select("id")
         .single();
@@ -628,6 +640,8 @@ async function runProcess(args: {
       } catch (creditErr) {
         console.error("Failed to deduct credit (analysis still saved):", creditErr);
       }
+      // The first run is done — whatever it was, the sample credit is spent.
+      await clearSamplePending(serviceClient, userId);
     } else {
       console.error(
         `No analysis row saved for video ${videoId} — deliberately NOT charging a credit.`
@@ -656,10 +670,15 @@ async function runProcess(args: {
           style: video.style || null,
           totalScore: analysis.totalScore,
           awardLevel: analysis.awardLevel,
-          nextFocus:
-            analysis.seasonReport?.nextFocus ||
-            analysis.improvementPriorities?.[0]?.item ||
-            null,
+          isSample,
+          noteCount: Array.isArray(analysis.timelineNotes) ? analysis.timelineNotes.length : 0,
+          fixCount: Array.isArray(analysis.improvementPriorities) ? analysis.improvementPriorities.length : 0,
+          // A sample email never gives away the #1 fix — that is what unlocks.
+          nextFocus: isSample
+            ? null
+            : analysis.seasonReport?.nextFocus ||
+              analysis.improvementPriorities?.[0]?.item ||
+              null,
           progression: progression.isTracked
             ? {
                 totalDelta: progression.totalDelta,
@@ -935,7 +954,8 @@ Now provide your complete analysis as a JSON object with EXACTLY this structure.
     {
       "time": "<REAL timestamp from the frames>",
       "note": "<specific observation about what you see at this moment>",
-      "type": "<positive|improvement>"
+      "type": "<positive|improvement>",
+      "focus": { "x": <0-100>, "y": <0-100>, "label": "<2-4 words: the body part or spot, e.g. 'left supporting knee'>" }
     }
   ],
   "improvementPriorities": [
@@ -948,9 +968,9 @@ Now provide your complete analysis as a JSON object with EXACTLY this structure.
     }
   ],
   "competitionComparison": {
-    "avgRegional": <estimated regional average for this age/style, on the 260-300 scale>,
-    "top10Threshold": <estimated top 10% threshold, 260-300 scale>,
-    "top5Threshold": <estimated top 5% threshold, 260-300 scale>,
+    "avgRegional": <estimated regional average for this age/style, on the 270-300 scale>,
+    "top10Threshold": <estimated top 10% threshold, 270-300 scale>,
+    "top5Threshold": <estimated top 5% threshold, 270-300 scale>,
     "benchmarkContext": "${competitionContext.benchmarkContext}",
     "ageStyleNote": "${competitionContext.ageStyleNote}"
   }${parentContext ? `,
@@ -985,6 +1005,8 @@ tell the same story. Never write "improved" in the feedback next to "same".
 ` : ""}
 ${metadata.style === "Cheer" ? CHEER_CALIBRATION : ""}
 Provide 10-15 timeline notes using ONLY timestamps from the frames shown. Each note MUST reference a DIFFERENT frame — never reuse the same timestamp.
+
+For each timeline note, "focus" marks the exact spot on THAT frame a judge would circle with a pen: "x" is the percent across the frame from the LEFT edge, "y" is the percent down from the TOP edge, pointing at the center of the body part or spot the note is about (in a group, the dancer the note is about). Be precise — the report draws a circle there on the frame. If the note is about the whole picture (formation, spacing, staging), leave "focus" out rather than guess.
 
 Provide 5-7 improvement priorities based on what you actually observe. Even exceptional routines have room to grow.
 
@@ -1022,13 +1044,14 @@ Return ONLY the JSON object, no other text.`,
       if (!response.ok) {
         const errorData = await response.text();
         console.error(`Claude API error (${model}):`, response.status, errorData);
-        const modelRejected =
-          response.status === 404 ||
-          (response.status === 400 && /model/i.test(errorData)) ||
-          (response.status === 403 && /model/i.test(errorData));
         lastModelError = `Claude API returned ${response.status}: ${errorData.slice(0, 300)}`;
-        if (modelRejected && model !== SCORING_MODELS[SCORING_MODELS.length - 1]) {
-          console.warn(`[scoring] model "${model}" rejected — trying the next candidate.`);
+        // ANY failure from a model that still has a fallback behind it drops to
+        // the next candidate — not only "model not found". A new first-choice
+        // model must never be able to take scoring down on its own (that is
+        // exactly what happened on Aug 27 2026). Only the last model's error
+        // is a real failure.
+        if (model !== SCORING_MODELS[SCORING_MODELS.length - 1]) {
+          console.warn(`[scoring] model "${model}" failed (${response.status}) — trying the next candidate.`);
           continue;
         }
         throw new Error(lastModelError);
@@ -1036,7 +1059,15 @@ Return ONLY the JSON object, no other text.`,
 
       const data = await response.json();
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      text = (data.content ?? []).filter((b: any) => b?.type === "text").map((b: any) => b.text).join("");
+      const candidate: string = (data.content ?? []).filter((b: any) => b?.type === "text").map((b: any) => b.text).join("");
+      // A reply with no judge sheet in it (empty, declined, cut off) is treated
+      // the same way: hand the routine to the next model rather than fail it.
+      if (!/\{[\s\S]*\}/.test(candidate) && model !== SCORING_MODELS[SCORING_MODELS.length - 1]) {
+        lastModelError = `Model "${model}" returned no judge sheet (stop_reason: ${data.stop_reason ?? "unknown"})`;
+        console.warn(`[scoring] ${lastModelError} — trying the next candidate.`);
+        continue;
+      }
+      text = candidate;
       modelUsed = data.model || model;
       break;
     }
@@ -1080,6 +1111,26 @@ Return ONLY the JSON object, no other text.`,
 
     if (!Array.isArray(analysis.judgeScores) || !analysis.timelineNotes) {
       throw new Error("Invalid analysis structure from Claude");
+    }
+
+    // Focus points: the spot on the frame the report circles. Keep only clean
+    // 0-100 coordinates — a circle in the wrong place is worse than no circle.
+    if (Array.isArray(analysis.timelineNotes)) {
+      for (const n of analysis.timelineNotes) {
+        if (!n || typeof n !== "object") continue;
+        const f = n.focus;
+        const x = Number(f?.x);
+        const y = Number(f?.y);
+        if (f && Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 100 && y >= 0 && y <= 100) {
+          n.focus = {
+            x: Math.round(x * 10) / 10,
+            y: Math.round(y * 10) / 10,
+            label: typeof f.label === "string" ? f.label.slice(0, 40) : undefined,
+          };
+        } else {
+          delete n.focus;
+        }
+      }
     }
 
     // The judge sheet is COMPUTED from the rubric ratings — the model never

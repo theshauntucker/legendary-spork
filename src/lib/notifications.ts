@@ -1255,6 +1255,10 @@ interface ReportReadyPayload {
   totalScore: number;
   awardLevel: string;
   nextFocus?: string | null;
+  /** Free sample report (first run on a new account, not yet unlocked). */
+  isSample?: boolean;
+  noteCount?: number;
+  fixCount?: number;
   progression?: {
     totalDelta: number;
     baselineScore: number;
@@ -1299,6 +1303,13 @@ export async function sendReportReadyEmail(
     ? `${who} new personal best: ${p.totalScore}/300 — ${p.awardLevel}`
     : `${who} score is in: ${p.totalScore}/300 — ${p.awardLevel}`;
 
+  if (p.isSample) {
+    await sendCustomerEmail(customerEmail, subject, sampleReportEmailHtml(p, who, awardColor, reportUrl), {
+      useFounderFrom: true,
+    });
+    return;
+  }
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Your RoutineX report is ready</title></head>
@@ -1337,6 +1348,142 @@ export async function sendReportReadyEmail(
 </html>`;
 
   await sendCustomerEmail(customerEmail, subject, html, { useFounderFrom: true });
+}
+
+/**
+ * The free sample report email. Same payoff as the paid one — the score is in
+ * the subject line — and one job after that: get them back to the report
+ * while the frames are still there (they are deleted within 24 hours).
+ * It never reveals a fix; the fixes are what unlocking is for.
+ */
+function sampleReportEmailHtml(
+  p: ReportReadyPayload,
+  who: string,
+  awardColor: string,
+  reportUrl: string
+): string {
+  const routine = escapeHtml(p.routineName);
+  const notes = p.noteCount && p.noteCount > 1 ? p.noteCount : null;
+  const fixes = p.fixCount && p.fixCount > 0 ? p.fixCount : null;
+  const row = (label: string, value: string, locked: boolean) => `<tr>
+              <td style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:14px;color:#E4E4E7;">${label}</td>
+              <td align="right" style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06);font-size:13px;font-weight:700;color:${locked ? "#FBBF24" : "#34d399"};white-space:nowrap;">${value}</td>
+            </tr>`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Your RoutineX sample report is ready</title></head>
+<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+  <div style="display:none;max-height:0;overflow:hidden;">${who} score for "${routine}" is in. Open the sample report to see the judge sheet.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181B;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
+        <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>
+        <tr><td style="padding:34px 34px 6px 34px;">
+          <div style="font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;">RoutineX &middot; Free Sample Report</div>
+          <h1 style="margin:12px 0 0 0;font-family:Georgia,'Times New Roman',serif;font-weight:800;font-size:28px;line-height:1.2;color:#FFFFFF;">The judges are done with &ldquo;${routine}&rdquo;.</h1>
+        </td></tr>
+        <tr><td align="center" style="padding:26px 34px 4px 34px;">
+          <div style="font-size:56px;font-weight:800;color:#FFFFFF;line-height:1;">${p.totalScore}<span style="font-size:22px;color:#71717A;font-weight:600;">/300</span></div>
+          <div style="margin-top:8px;font-size:18px;font-weight:800;color:${awardColor};text-transform:uppercase;letter-spacing:2px;">${p.awardLevel}</div>
+        </td></tr>
+        <tr><td style="padding:24px 34px 0 34px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            ${row("Score and award level", "In your sample", false)}
+            ${row("All three judges, category by category", "In your sample", false)}
+            ${row("Your first timestamped note, on the frame", "In your sample", false)}
+            ${row(`${notes ? `${notes - 1} more timestamped notes` : "Every other timestamped note"}, circled on the frame`, "Unlock", true)}
+            ${row(`${fixes ? `${fixes} fixes` : "The fixes"}, ranked by how many points they are worth`, "Unlock", true)}
+            ${row("Written feedback for all four categories", "Unlock", true)}
+          </table>
+        </td></tr>
+        <tr><td align="center" style="padding:28px 34px 6px 34px;">
+          <a href="${reportUrl}" style="display:inline-block;background:linear-gradient(135deg,#9333EA,#EC4899,#F59E0B);color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;padding:15px 40px;border-radius:999px;">Open Your Sample Report &rarr;</a>
+        </td></tr>
+        <tr><td style="padding:18px 34px 8px 34px;font-size:14px;line-height:1.65;color:#A1A1AA;" align="center">
+          The full report unlocks from $1.99. Open it today &mdash; the frames from your video are deleted within 24 hours for privacy, and the circled moments go with them.
+        </td></tr>
+        <tr><td style="padding:8px 34px 28px 34px;font-size:13px;line-height:1.6;color:#71717A;" align="center">
+          Questions? Reply to this email. It comes to me.<br />Shaun, Founder
+        </td></tr>
+        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; Your dancer&rsquo;s secret weapon</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+}
+
+/**
+ * Signup welcome — sent once, the moment a new account gets its free sample
+ * credit. One job: get the first routine uploaded. Question, answer, three
+ * exact steps, what comes back, what it costs after. No offer, no upsell —
+ * the ask comes later, on the report itself.
+ */
+export async function sendSampleWelcomeEmail(
+  customerEmail: string,
+  firstName: string | null
+): Promise<boolean> {
+  const first = firstName && firstName.trim() ? firstName.trim().split(" ")[0] : null;
+  const safeFirst = first ? escapeHtml(first) : null;
+  const subject = first
+    ? `${first}, your first routine is free — here's how`
+    : "Your first routine is free — here's how";
+  const step = (n: number, title: string, body: string) => `<tr>
+            <td valign="top" style="padding:12px 14px 12px 0;width:36px;">
+              <div style="width:34px;height:34px;border-radius:17px;background:linear-gradient(135deg,#9333EA,#EC4899,#F59E0B);color:#FFFFFF;font-size:15px;font-weight:800;line-height:34px;text-align:center;">${n}</div>
+            </td>
+            <td valign="top" style="padding:12px 0;">
+              <div style="font-size:16px;font-weight:700;color:#FFFFFF;">${title}</div>
+              <div style="margin-top:4px;font-size:14px;line-height:1.6;color:#A1A1AA;">${body}</div>
+            </td>
+          </tr>`;
+  const qa = (q: string, a: string) => `<div style="margin:0 0 14px 0;">
+            <div style="font-size:14px;font-weight:700;color:#FFFFFF;">${q}</div>
+            <div style="margin-top:3px;font-size:14px;line-height:1.6;color:#A1A1AA;">${a}</div>
+          </div>`;
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Welcome to RoutineX</title></head>
+<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+  <div style="display:none;max-height:0;overflow:hidden;">Three steps, about two minutes, and you'll know what's costing your dancer points.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 12px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181B;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
+        <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>
+        <tr><td style="padding:34px 34px 0 34px;">
+          <div style="font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;">Welcome to RoutineX</div>
+          <h1 style="margin:12px 0 0 0;font-family:Georgia,'Times New Roman',serif;font-weight:800;font-size:28px;line-height:1.2;color:#FFFFFF;">${safeFirst ? `${safeFirst}, your` : "Your"} first routine is on us.</h1>
+          <p style="margin:16px 0 0 0;font-size:16px;line-height:1.65;color:#E4E4E7;">A score sheet gives you a number after the competition is over. RoutineX gives you the number <em>and the reasons</em> at practice, while there is still time to fix them.</p>
+        </td></tr>
+        <tr><td style="padding:22px 34px 0 34px;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;margin-bottom:4px;">How to do it</div>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+            ${step(1, "Film the routine on your phone", "One full run-through, whole body in the shot, phone held sideways. Studio, practice clothes and no costume are all fine.")}
+            ${step(2, "Open RoutineX and tap Score a Routine", "Pick the video, then choose the style, age division and solo or group. That tells the judges what to look for.")}
+            ${step(3, "Read the sample report", "About two minutes later you get a score out of 300, the award level, all three judges, and the first moment circled on the frame.")}
+          </table>
+        </td></tr>
+        <tr><td align="center" style="padding:24px 34px 6px 34px;">
+          <a href="https://routinex.org/upload?welcome=free" style="display:inline-block;background:linear-gradient(135deg,#9333EA,#EC4899,#F59E0B);color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;padding:15px 40px;border-radius:999px;">Score My First Routine &mdash; Free &rarr;</a>
+        </td></tr>
+        <tr><td style="padding:26px 34px 0 34px;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;margin-bottom:10px;">Questions people ask first</div>
+          ${qa("Is it really free?", "Yes. Your first routine is scored free, no card. You see the score, the judge sheet and one full note. The rest of the report unlocks from $1.99.")}
+          ${qa("Does my video get uploaded?", "No. The video stays on your phone. Only still frames are analyzed, and they are deleted within 24 hours.")}
+          ${qa("What does it cost after that?", "One report is $1.99. Five are $9.99. Season Member is $4.99 a month for 4 reports plus practice plans. Cancel any time.")}
+          ${qa("Is the score the same as a competition score?", "It is a practice estimate scored the way a competition panel scores, so you know what to work on before the real one.")}
+        </td></tr>
+        <tr><td style="padding:14px 34px 28px 34px;font-size:14px;line-height:1.6;color:#A1A1AA;">
+          Stuck on anything? Reply to this email. It comes straight to me.<br /><br />
+          Shaun Tucker<br />Founder, RoutineX
+        </td></tr>
+        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; Your dancer&rsquo;s secret weapon</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>`;
+  return sendCustomerEmail(customerEmail, subject, html, { useFounderFrom: true });
 }
 
 /**

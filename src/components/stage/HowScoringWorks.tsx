@@ -8,18 +8,18 @@ import AppStoreBadge from "@/components/AppStoreBadge";
 const STEPS = [
   {
     n: "1",
-    title: "Film a run-through",
-    body: "Use your phone. A studio rehearsal, a living-room take or last weekend's competition all work. Solos, duos, groups and full teams.",
+    title: "Film one full run-through",
+    body: "Use your phone, held sideways, whole body in the shot. A studio rehearsal, a living-room take or last weekend's competition all work. Solos, duos, groups and full teams.",
   },
   {
     n: "2",
-    title: "Upload it",
-    body: "Create your free account, choose the video, and add the routine name, age division, style and entry type. The video stays on your phone — only still frames are sent.",
+    title: "Tap Score a Routine",
+    body: "Create your free account, choose the video, and pick the style, age division and solo or group. No card. The video stays on your phone — only still frames are sent.",
   },
   {
     n: "3",
-    title: "Read your report",
-    body: "In one to three minutes you have the score, the judges' breakdown and a fix-first list. It is saved under Your Routines, so you can pull it up at the next practice.",
+    title: "Read your free sample report",
+    body: "In one to three minutes you have the score, the award level, all three judges and the first moment circled on the frame. Unlock the rest from $1.99: every note, the ranked fixes and a drill for each.",
   },
 ];
 
@@ -39,7 +39,7 @@ export default function HowScoringWorks() {
           ))}
         </ol>
         <div className="mt-12 flex flex-col gap-4 sm:flex-row sm:items-center">
-          <Link href="/signup" className="st-btn st-btn-sunset justify-center">Score a routine — first one is 99¢</Link>
+          <Link href="/signup" className="st-btn st-btn-sunset justify-center">Score my first routine free</Link>
           <AppStoreBadge variant="white" height={44} />
         </div>
         <p className="mt-4 text-sm text-zinc-500">Works in any phone or computer browser, or in the iPhone app.</p>

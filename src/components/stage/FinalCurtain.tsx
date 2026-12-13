@@ -13,13 +13,13 @@ export default function FinalCurtain({ lead = "spotlight" }: { lead?: "spotlight
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
             {lead === "scoring" ? (
               <>
-                <Link href="/signup" className="st-btn st-btn-sunset">Score a routine — first one is 99¢</Link>
+                <Link href="/signup" className="st-btn st-btn-sunset">Score my first routine free</Link>
                 <Link href="/sample-analysis" className="st-btn st-btn-ghost">See a sample report</Link>
               </>
             ) : (
               <>
                 <Link href="/spotlight" className="st-btn st-btn-sunset">Get a Spotlight breakdown</Link>
-                <Link href="/signup" className="st-btn st-btn-ghost">Score a routine — 99¢</Link>
+                <Link href="/signup" className="st-btn st-btn-ghost">Score a routine free</Link>
               </>
             )}
           </div>

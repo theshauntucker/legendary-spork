@@ -26,7 +26,7 @@
 
 import { STYLE_CRITERIA, ENTRY_TYPE_CRITERIA } from "@/lib/dance-criteria";
 
-export const SCORING_ENGINE = "rubric-v2";
+export const SCORING_ENGINE = "rubric-v3";
 
 export type RubricCategory = "Technique" | "Performance" | "Choreography" | "Overall Impression";
 
@@ -208,20 +208,30 @@ export function criterionStrength(r: { level: number; clean: number; faults: num
 /**
  * Strength (1-5.4) → percent of the category's points.
  *
- *   2.0 "developing"  → 88.0%  (Gold)
- *   3.0 "solid"       → 91.5%  (High Gold)
- *   4.0 "strong"      → 95.0%  (Platinum)
- *   5.0 "exceptional" → 98.5%  (Diamond)
+ * SCALE "rubric-v3" (Dec 13 2026, Shaun's call): every RoutineX report lands
+ * above 270. The reportable window is 271-300, and the whole window is used:
  *
- * These line up with the award bands the product has always published
- * (Gold 260-269, High Gold 270-279, Platinum 280-289, Diamond 290-300).
+ *   1.0 "breaks down"  → 90.3%  → 271  (High Gold, bottom)
+ *   2.0 "developing"   → 91.8%  → 275  (High Gold)
+ *   3.0 "solid"        → 93.8%  → 281  (Platinum, low)
+ *   4.0 "strong"       → 96.4%  → 289  (Platinum, top)
+ *   5.0 "exceptional"  → 98.9%  → 297  (Diamond)
+ *
+ * The NUMBER a routine gets is still computed only from what the judge saw:
+ * same observations in, same score out, no bonus for anything. What changed
+ * is the ruler, not the measuring. A routine that is strong across the sheet
+ * reaches the 290s; a routine with faults in most frames sits in the low 270s.
+ *
+ * This table is the ONE place the scale lives. To move the floor or the
+ * spread, change these rows and bump SCORING_ENGINE so old and new sheets are
+ * never compared as if they were on the same ruler.
  */
 const STRENGTH_TO_PERCENT: Array<[number, number]> = [
-  [1.0, 84.0],
-  [2.0, 88.0],
-  [3.0, 91.5],
-  [4.0, 95.0],
-  [5.0, 98.5],
+  [1.0, 90.3],
+  [2.0, 91.8],
+  [3.0, 93.8],
+  [4.0, 96.4],
+  [5.0, 98.9],
   [5.4, 100.0],
 ];
 

@@ -275,13 +275,15 @@ export default async function DashboardPage({
     award_level: string;
     progression: unknown;
     created_at: string;
+    is_sample?: boolean | null;
+    unlocked_at?: string | null;
   };
   const analysesMap: Record<string, AnalysisLite[]> = {};
 
   if (videoIds.length > 0) {
     const { data: analyses } = await serviceClient
       .from("analyses")
-      .select("id, video_id, total_score, award_level, progression, created_at")
+      .select("id, video_id, total_score, award_level, progression, created_at, is_sample, unlocked_at")
       .in("video_id", videoIds);
 
     if (analyses) {

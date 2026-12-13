@@ -1,3 +1,4 @@
+import { isLockedSample } from "@/lib/sample-report";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -196,7 +197,9 @@ export default async function DancerSeasonPage({
         judge_scores,
         improvement_priorities,
         progression,
-        created_at
+        created_at,
+        is_sample,
+        unlocked_at
       )
     `)
     .eq("user_id", user.id)
@@ -235,6 +238,7 @@ export default async function DancerSeasonPage({
       id: string; total_score: number; award_level: string;
       judge_scores: unknown; improvement_priorities: unknown;
       progression: unknown; created_at: string;
+      is_sample?: boolean | null; unlocked_at?: string | null;
     }>;
     const analysis = analyses[0];
     if (!analysis) continue;
@@ -250,7 +254,8 @@ export default async function DancerSeasonPage({
       score: analysis.total_score ?? 0,
       award: analysis.award_level ?? "—",
       judgeScores: analysis.judge_scores as Entry["judgeScores"],
-      improvementPriorities: analysis.improvement_priorities,
+      // A locked sample report shows its score here, never its fixes.
+      improvementPriorities: isLockedSample(analysis) ? [] : analysis.improvement_priorities,
       progression: (analysis.progression as Entry["progression"]) ?? null,
     });
   }

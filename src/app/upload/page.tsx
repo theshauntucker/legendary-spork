@@ -407,9 +407,9 @@ function UploadPageInner() {
               initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.15 }}
               className="mt-6 mx-auto max-w-md rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4 text-left"
             >
-              <p className="text-sm font-bold text-white">✨ You have an analysis ready to use.</p>
+              <p className="text-sm font-bold text-white">✨ Your first routine is free.</p>
               <p className="mt-1 text-xs text-emerald-200/80 leading-relaxed">
-                A credit is on your account. Pick a routine, hit analyze, and the full judge sheet is yours in a couple of minutes.
+                Pick one full run-through and hit analyze. In a couple of minutes you get the score, the judge sheet and the first circled moment. No card needed.
               </p>
             </motion.div>
           )}

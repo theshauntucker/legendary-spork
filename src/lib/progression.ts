@@ -28,7 +28,7 @@ export const JUDGE_COUNT = 3;
 export const MIN_SCORE = 200;
 /** Lowest number we will ever show a family. The product advertises a 260-300
  *  scale, so anything under 260 is off-scale and must never render. */
-export const MIN_REPORTABLE_SCORE = 260;
+export const MIN_REPORTABLE_SCORE = 270;
 export const MAX_SCORE = 300;
 
 export interface CategoryScore {

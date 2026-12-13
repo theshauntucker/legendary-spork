@@ -1,4 +1,5 @@
 import { redirect, notFound } from "next/navigation";
+import { isLockedSample } from "@/lib/sample-report";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { isSeasonMember } from "@/lib/practice-plan";
 import PracticePlanClient from "./PracticePlanClient";
@@ -32,6 +33,17 @@ export default async function PracticePlanPage({
     .single();
 
   if (!video || video.status !== "analyzed") notFound();
+
+  // A practice plan is built from the fixes in the report. While the report
+  // is still a locked sample, send them back to unlock it first.
+  const { data: sampleRow } = await serviceClient
+    .from("analyses")
+    .select("is_sample, unlocked_at")
+    .eq("video_id", videoId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (isLockedSample(sampleRow)) redirect(`/analysis/${videoId}`);
 
   const { data: plan } = await serviceClient
     .from("practice_plans")

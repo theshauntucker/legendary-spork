@@ -30,10 +30,10 @@ export default function StickyBottomCTA() {
           <div className="mx-auto max-w-lg rounded-2xl border border-white/10 bg-[#121214]/90 px-4 py-3 flex items-center justify-between gap-3 backdrop-blur-xl shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)]">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold text-white truncate">
-                First routine 99¢
+                First routine free
               </p>
               <p className="text-xs text-zinc-400 truncate">
-                Report in 1–3 minutes
+                Score in 1–3 minutes · no card
               </p>
             </div>
             <a

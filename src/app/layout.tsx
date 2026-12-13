@@ -48,7 +48,7 @@ export const metadata: Metadata = {
     template: "%s | RoutineX",
   },
   description:
-    "Film a routine on your phone and get a competition-style score out of 300 in minutes, with timestamped notes on exactly what to fix. For competitive dance and cheer. First routine 99¢.",
+    "Film a routine on your phone and get a competition-style score out of 300 in minutes, with timestamped notes on exactly what to fix. For competitive dance and cheer. First routine free.",
   keywords: [
     "dance competition",
     "cheer competition",
@@ -78,7 +78,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "RoutineX — Find out what\u2019s costing your dancer points",
     description:
-      "Film a routine on your phone. Get a competition-style score out of 300 and the exact moments to fix, in minutes. Dance and cheer. First routine 99¢.",
+      "Film a routine on your phone. Get a competition-style score out of 300 and the exact moments to fix, in minutes. Dance and cheer. First routine free.",
     type: "website",
     siteName: "RoutineX",
     url: BASE_URL,
@@ -144,10 +144,10 @@ const jsonLd = {
       offers: [
         {
           "@type": "Offer",
-          name: "First Analysis",
-          price: "0.99",
+          name: "First Routine — Free Sample Report",
+          price: "0",
           priceCurrency: "USD",
-          description: "Your first AI practice score for a dance or cheer routine — one-time welcome price",
+          description: "Your first routine scored free: score out of 300, award level, three judges and one full note",
         },
         {
           "@type": "Offer",

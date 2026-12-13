@@ -28,7 +28,7 @@ function baydaSessionKey(): string {
 
 /* ── Conversion buttons Bayda can attach to a reply ─────────────────────── */
 const CTAS: Record<CtaKey, { label: string; href: string }> = {
-  signup: { label: "Get my first analysis — 99¢ →", href: "/signup?utm_source=bayda" },
+  signup: { label: "Score my first routine free →", href: "/signup?utm_source=bayda" },
   spotlight: { label: "Get the Spotlight breakdown — $14.99 →", href: "/spotlight?utm_source=bayda" },
   sample: { label: "See a sample report →", href: "/sample-analysis" },
   pricing: { label: "See plans & pricing →", href: "/pricing" },
@@ -46,7 +46,7 @@ const WELCOMES: Message[] = [
   {
     role: "assistant",
     content:
-      "Hi, I'm Bayda ✨ I can walk you through RoutineX, explain how your competition scores, or help with anything in the app.\n\nAnd **your first analysis is 99¢.** What are you working on?",
+      "Hi, I'm Bayda ✨ I can walk you through RoutineX, explain how your competition scores, or help with anything in the app.\n\nAnd **your first routine is scored free.** What are you working on?",
     chips: ["How does RoutineX work?", "What is Spotlight?", "We have a comp coming up"],
   },
   {
@@ -71,7 +71,7 @@ const LOADING_LINES = [
 ];
 
 const TEASERS = [
-  "Your first analysis is 99¢ — want the quick tour?",
+  "Your first routine is scored free — want the quick tour?",
   "Comp coming up? Ask me anything ✨",
   "Curious what a $14.99 Spotlight breakdown includes? Ask me.",
   "Need help with the app? I'm right here.",
