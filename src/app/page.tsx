@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import StageHero from "@/components/stage/StageHero";
 import ReviewStrip from "@/components/stage/ReviewStrip";
-import TwoWays from "@/components/stage/TwoWays";
+import ProblemSolution from "@/components/stage/ProblemSolution";
+import HowScoringWorks from "@/components/stage/HowScoringWorks";
+import ReportPreview from "@/components/stage/ReportPreview";
 import SpotlightShowcase from "@/components/stage/SpotlightShowcase";
-import HowSpotlightWorks from "@/components/stage/HowSpotlightWorks";
 import StagePricing from "@/components/stage/StagePricing";
 import PrivacyStage from "@/components/stage/PrivacyStage";
 import StageFAQ, { FAQ_ITEMS } from "@/components/stage/StageFAQ";
@@ -21,19 +22,25 @@ const faqJsonLd = {
   mainEntity: FAQ_ITEMS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 };
 
+/**
+ * Homepage, in the order a parent decides: the problem, what RoutineX is,
+ * exactly how to use it, what comes back, the deeper option, the price.
+ * One primary action throughout — score a routine, first one 99¢.
+ */
 export default function Home() {
   return (
     <div data-stage-page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       <StageHero image={HERO_IMAGE} />
       <ReviewStrip />
-      <TwoWays />
-      <SpotlightShowcase />
-      <HowSpotlightWorks />
+      <ProblemSolution />
+      <HowScoringWorks />
+      <ReportPreview />
+      <SpotlightShowcase home />
       <StagePricing />
       <PrivacyStage />
       <StageFAQ />
-      <FinalCurtain />
+      <FinalCurtain lead="scoring" />
       <StickyBottomCTA />
     </div>
   );

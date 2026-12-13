@@ -44,11 +44,11 @@ export const metadata: Metadata = {
     appId: "6763345348",
   },
   title: {
-    default: "RoutineX — AI Dance & Cheer Video Analysis and Spotlight Technique Breakdowns",
+    default: "RoutineX — Score Your Dance or Cheer Routine Like a Competition Judge",
     template: "%s | RoutineX",
   },
   description:
-    "AI video analysis for competitive dance and cheer. Upload a routine, get a competition-style score in minutes — or a Spotlight breakdown of one dancer with the corrections drawn on her frames.",
+    "Film a routine on your phone and get a competition-style score out of 300 in minutes, with timestamped notes on exactly what to fix. For competitive dance and cheer. First routine 99¢.",
   keywords: [
     "dance competition",
     "cheer competition",
@@ -76,9 +76,9 @@ export const metadata: Metadata = {
   ],
   alternates: {},
   openGraph: {
-    title: "RoutineX — See exactly what the judges see",
+    title: "RoutineX — Find out what\u2019s costing your dancer points",
     description:
-      "Competition-style scoring for every routine, and Spotlight: a frame-by-frame technique breakdown of one dancer with the corrections drawn on her. From your phone, in minutes.",
+      "Film a routine on your phone. Get a competition-style score out of 300 and the exact moments to fix, in minutes. Dance and cheer. First routine 99¢.",
     type: "website",
     siteName: "RoutineX",
     url: BASE_URL,

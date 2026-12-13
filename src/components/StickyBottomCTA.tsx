@@ -25,22 +25,22 @@ export default function StickyBottomCTA() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="fixed bottom-0 left-0 right-0 z-50 p-3 sm:p-4"
+          className="fixed bottom-0 left-0 right-0 z-50 p-3 pr-[4.9rem] sm:p-4"
         >
           <div className="mx-auto max-w-lg rounded-2xl border border-white/10 bg-[#121214]/90 px-4 py-3 flex items-center justify-between gap-3 backdrop-blur-xl shadow-[0_20px_60px_-20px_rgba(0,0,0,0.8)]">
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold text-white truncate">
-                Spotlight — one dancer, every frame, $14.99
+                First routine 99¢
               </p>
               <p className="text-xs text-zinc-400 truncate">
-                Or score a routine — first one is 99¢.
+                Report in 1–3 minutes
               </p>
             </div>
             <a
-              href="/spotlight"
+              href="/signup"
               className="st-btn st-btn-sunset shrink-0 !px-4 !py-2 !text-sm"
             >
-              See it
+              Start
               <ArrowRight className="h-3.5 w-3.5" />
             </a>
             <button

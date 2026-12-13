@@ -120,7 +120,8 @@ const awardLevels = [
 ];
 
 export default function SampleAnalysis() {
-  const totalScore = 274;
+  // Sum of the three judges below: 93.0 + 89.5 + 95.5.
+  const totalScore = 278;
   const awardLevel = "High Gold";
 
   return (
@@ -135,9 +136,9 @@ export default function SampleAnalysis() {
           className="text-center mb-12"
         >
           <p className="eyebrow text-[#B0356B] mb-4">Sample report</p>
-          <h2 className="text-4xl sm:text-5xl font-semibold tracking-tight font-[family-name:var(--font-display)] text-[#221A29]">
+          <h1 className="text-4xl sm:text-5xl font-semibold tracking-tight font-[family-name:var(--font-display)] text-[#221A29]">
             What a RoutineX analysis looks like.
-          </h2>
+          </h1>
           <p className="mt-5 text-lg text-[#5D5565] max-w-xl mx-auto">
             This is a sample, not a real dancer&apos;s score. The same kind of
             report every routine receives: three AI judges, category notes, and
@@ -388,7 +389,7 @@ export default function SampleAnalysis() {
               href="/signup"
               className="btn-sunset inline-flex items-center gap-2 rounded-full px-7 py-3.5 font-bold"
             >
-              Analyze your routine
+              Score your routine — first one is 99¢
               <ChevronRight className="h-4 w-4" />
             </a>
           </div>
