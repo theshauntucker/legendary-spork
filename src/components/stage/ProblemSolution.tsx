@@ -13,7 +13,7 @@ const ANSWERS = [
   },
   {
     q: "Is the technique clean?",
-    a: "Three judges score Technique, Performance, Choreography and Overall Impression, and each number comes with the reason behind it.",
+    a: "Three AI judges score Technique, Performance, Choreography and Overall Impression, and each number comes with the reason behind it.",
   },
   {
     q: "Are we competition-ready?",

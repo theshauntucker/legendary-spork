@@ -113,7 +113,6 @@ const improvementPriorities = [
 ];
 
 const awardLevels = [
-  { label: "Gold", min: 260, max: 269, color: "bg-yellow-600" },
   { label: "High Gold", min: 270, max: 279, color: "bg-yellow-500" },
   { label: "Platinum", min: 280, max: 289, color: "bg-primary-400" },
   { label: "Diamond", min: 290, max: 300, color: "bg-gold-400" },
@@ -188,7 +187,7 @@ export default function SampleAnalysis() {
               <div className="flex gap-1 h-3 rounded-full overflow-hidden">
                 {awardLevels.map((level) => {
                   const width =
-                    ((level.max - level.min) / 40) * 100;
+                    ((level.max - level.min) / 30) * 100;
                   return (
                     <div
                       key={level.label}

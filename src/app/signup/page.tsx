@@ -263,7 +263,7 @@ function SignupForm() {
               By signing up, you agree to our{" "}
               <a href="/terms" className="text-primary-400 hover:underline">Terms of Service</a>{" "}
               and{" "}
-              <a href="/privacy" className="text-primary-400 hover:underline">Privacy Policy</a>. Your full video stays on your device — analysis data is automatically deleted within 24 hours and is never sold, shared publicly, or used to train AI. Built by dance parents.
+              <a href="/privacy" className="text-primary-400 hover:underline">Privacy Policy</a>. Your full video stays on your device. Scoring frames are deleted within 24 hours and are never sold, shared publicly, or used to train AI. Your reports stay in your account until you delete them. Built by dance parents.
             </p>
           </form>
         )}

@@ -11,7 +11,7 @@ import { startCheckout, type CheckoutType } from "@/lib/checkout";
  */
 const LADDER: Array<[string, string, string, CheckoutType]> = [
   ["One full report", "$1.99", "Unlock your sample, or score any routine in full. Credits never expire.", "single"],
-  ["Season Member", "$4.99/mo", "Four full reports every month, practice plans and the Season Tracker. Cancel any time.", "subscription"],
+  ["Season Member", "$4.99/mo", "Four full reports every month, practice plans and the Season Tracker. Renews monthly until you cancel. Cancel any time from your dashboard.", "subscription"],
   ["Five full reports", "$9.99", "The Competition Pack. No subscription. Credits never expire.", "pack"],
 ];
 

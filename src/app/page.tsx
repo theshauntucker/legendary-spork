@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import StageHero from "@/components/stage/StageHero";
-import ReviewStrip from "@/components/stage/ReviewStrip";
 import SampleMoments from "@/components/stage/SampleMoments";
 import ProblemSolution from "@/components/stage/ProblemSolution";
 import HowScoringWorks from "@/components/stage/HowScoringWorks";
@@ -41,7 +40,6 @@ export default function Home() {
     <div data-stage-page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       <StageHero image={HERO_IMAGE} />
-      <ReviewStrip />
       <SampleMoments />
       <ProblemSolution />
       <HowScoringWorks />

@@ -19,7 +19,7 @@ const steps = [
     n: "03",
     title: "Get the score",
     description:
-      "A 300-point scorecard from three AI judges, timestamped notes, and a prioritized fix list — in under 5 minutes.",
+      "A 300-point scorecard from three AI judges, timestamped notes, and a prioritized fix list — in about two minutes.",
   },
 ];
 
