@@ -43,6 +43,17 @@ const CTAS: Record<CtaKey, { label: string; href: string }> = {
   },
 };
 
+/**
+ * On a locked sample report, every buying button (unlock, Season Member,
+ * plans) jumps to the prices ON that report — buying there opens the report
+ * in the same step. Sending them to /pricing would cost two extra taps.
+ */
+function jumpsToUnlock(cta: CtaKey | null | undefined): boolean {
+  if (!cta || typeof document === "undefined") return false;
+  if (cta !== "unlock" && cta !== "season" && cta !== "pricing") return false;
+  return !!document.querySelector('[data-rx-stage="sample-locked"]') && !!document.getElementById("unlock");
+}
+
 /* ── Openers — a different vibe every visit ─────────────────────────────── */
 const WELCOMES: Message[] = [
   {
@@ -496,16 +507,11 @@ export default function BaydaWidget() {
                   <>
                     {msg.cta && CTAS[msg.cta] && (
                       <a
-                        href={
-                          // On a report, "unlock" jumps straight to that report's prices.
-                          msg.cta === "unlock" && typeof window !== "undefined" && window.location.pathname.startsWith("/analysis/")
-                            ? "#unlock"
-                            : CTAS[msg.cta].href
-                        }
+                        href={jumpsToUnlock(msg.cta) ? "#unlock" : CTAS[msg.cta].href}
                         onClick={() => {
                           trackCta(msg.cta as string);
                           // Same-page jump: get the chat out of the way so they see the prices.
-                          if (msg.cta === "unlock" && window.location.pathname.startsWith("/analysis/")) setIsOpen(false);
+                          if (jumpsToUnlock(msg.cta)) setIsOpen(false);
                         }}
                         className="flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
                         style={{ background: "linear-gradient(135deg, #9333EA, #EC4899, #F59E0B)" }}
