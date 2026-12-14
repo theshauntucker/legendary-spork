@@ -58,6 +58,7 @@ export default function StageHero({ image }: { image?: StageAsset }) {
             <div className="flex flex-col-reverse gap-1"><dt className="text-xs leading-snug text-zinc-400 sm:text-sm">Your first routine</dt><dd className="st-display text-2xl text-white sm:text-3xl">Free</dd></div>
           </dl>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-zinc-400">
+            <span className="inline-flex items-center gap-2"><span aria-hidden className="text-amber-300">★★★★★</span> 5.0 on the App Store</span>
             <span>Dance and cheer</span>
             <span>No card to start</span>
             <span>Your video never leaves your phone</span>
