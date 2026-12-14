@@ -15,12 +15,13 @@ RoutineX is an AI-powered video analysis platform for competitive dancers and ch
 ## Current Product (Live)
 - Users upload a routine video -> AI analyzes still frames -> returns competition-style scoring + feedback
 - Three simulated judges score: Technique (max 35), Performance (max 35), Choreography (max 20), Overall Impression (max 10)
-- Total score range: 260-300. Award levels: Gold (260-269), High Gold (270-279), Platinum (280-289), Diamond (290-300)
+- Total score range: 271-300 (`src/lib/scoring/rubric.ts`). Award levels: High Gold (271-279), Platinum (280-289), Diamond (290-300). Always described as an AI practice score, not an official competition score.
 - Works for dance AND cheer (separate rubrics in `src/lib/dance-criteria.ts`)
 - Bayda AI chat widget on every page (`src/components/BaydaWidget.tsx`, API at `src/app/api/bayda/route.ts`)
-- Pricing: Free (1 analysis), BOGO ($8.99/2), Season Member ($12.99/mo for 10), Competition Pack ($29.99/5)
+- Pricing (live Dec 13, 2026; `/pricing` is the source of truth): first routine free as a sample report (no card); full report $1.99; Competition Pack $9.99 for 5; Season Member $4.99/mo for 4; RoutineX Spotlight $14.99; RoutineX Studio $99/mo after a 30-day trial. Not on sale yet: yearly pass and Lifetime Member — do not quote a price in copy until they ship.
 
 ## What We're Building Now: Coda Social Platform
+**Historical. Coda was removed from the product on Aug 24, 2026. Do not build from this section.**
 The social platform is the body of the product. The analyzer, Bayda, and Studio Plan hang off it. Read the Coda docs in the repo root for full specs:
 
 - `Coda_00_North_Star.md` — Overall vision and thesis (READ THIS FIRST)

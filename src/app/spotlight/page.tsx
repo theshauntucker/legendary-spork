@@ -4,7 +4,6 @@ import SpotlightShowcase from "@/components/stage/SpotlightShowcase";
 import HowSpotlightWorks from "@/components/stage/HowSpotlightWorks";
 import PrivacyStage from "@/components/stage/PrivacyStage";
 import FinalCurtain from "@/components/stage/FinalCurtain";
-import ReviewStrip from "@/components/stage/ReviewStrip";
 import { ARABESQUE_IMAGE, SPOTLIGHT_IMAGE } from "@/lib/stage-assets";
 import StageImage from "@/components/stage/StageImage";
 import { SAMPLE } from "@/lib/spotlight/sample";
@@ -76,7 +75,6 @@ export default function SpotlightPage() {
       </section>
 
       <HowSpotlightWorks />
-      <ReviewStrip />
       <PrivacyStage />
 
       <section className="relative py-20 sm:py-28">

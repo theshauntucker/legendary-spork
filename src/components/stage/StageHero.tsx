@@ -51,13 +51,13 @@ export default function StageHero({ image }: { image?: StageAsset }) {
             <Link href="/signup" className="st-btn st-btn-sunset justify-center">Score my first routine free</Link>
             <Link href="#sample" className="st-btn st-btn-ghost justify-center">See what you get</Link>
           </div>
+          <p className="mt-3 text-xs text-zinc-400">AI practice score, not an official competition score.</p>
           <dl className="mt-9 grid max-w-xl grid-cols-3 gap-4 border-t border-white/10 pt-6">
             <div className="flex flex-col-reverse gap-1"><dt className="text-xs leading-snug text-zinc-400 sm:text-sm">Score and award level</dt><dd className="st-display text-2xl text-white sm:text-3xl">Out of 300</dd></div>
             <div className="flex flex-col-reverse gap-1"><dt className="text-xs leading-snug text-zinc-400 sm:text-sm">From upload to report</dt><dd className="st-display text-2xl text-white sm:text-3xl">1–3 min</dd></div>
             <div className="flex flex-col-reverse gap-1"><dt className="text-xs leading-snug text-zinc-400 sm:text-sm">Your first routine</dt><dd className="st-display text-2xl text-white sm:text-3xl">Free</dd></div>
           </dl>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-zinc-400">
-            <span className="inline-flex items-center gap-2"><span aria-hidden className="text-amber-300">★★★★★</span> 5.0 on the App Store</span>
             <span>Dance and cheer</span>
             <span>No card to start</span>
             <span>Your video never leaves your phone</span>

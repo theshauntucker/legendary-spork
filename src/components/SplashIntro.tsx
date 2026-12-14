@@ -110,7 +110,7 @@ export default function SplashIntro() {
       <div className="word">
         <span className="spark">✦</span>Routine<span className="grad">X</span>
       </div>
-      <div className="tag">Your dancer&rsquo;s secret weapon</div>
+      <div className="tag">AI practice feedback for dance and cheer</div>
     </div>
   );
 }

@@ -499,10 +499,10 @@ export async function sendWelcomeEmail(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Welcome to RoutineX</title>
 </head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">You're set up. Here's how to score a routine and what comes back.</div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 0;">
     <tr>
       <td align="center">
 
@@ -511,7 +511,7 @@ export async function sendWelcomeEmail(
           <tr>
             <td style="padding:48px 40px 32px 40px;text-align:center;background:linear-gradient(135deg,rgba(168,85,247,0.15),rgba(236,72,153,0.15),rgba(251,191,36,0.15));">
               <!-- Sunset X mark -->
-              <div style="display:inline-block;width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);box-shadow:0 12px 40px -8px rgba(236,72,153,0.6);line-height:72px;text-align:center;font-size:40px;font-weight:800;color:#0a0118;letter-spacing:-2px;">X</div>
+              <img src="https://routinex.org/sunset-x-on-dark.png" width="72" height="72" alt="RoutineX" style="display:inline-block;width:72px;height:72px;border:0;" />
               <h1 style="margin:24px 0 8px 0;font-size:32px;font-weight:800;letter-spacing:-0.5px;background:linear-gradient(to right,#C084FC,#F472B6,#FBBF24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;color:#F472B6;">Welcome to RoutineX</h1>
               <p style="margin:0;font-size:16px;color:#d1d5db;">Competition-style scoring for dancers and cheerleaders.</p>
             </td>
@@ -568,7 +568,7 @@ export async function sendWelcomeEmail(
                   </td>
                   <td style="padding:14px 0 14px 16px;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
                     <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Improvement roadmap</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">The top three things to fix before your next competition — ranked by how much they'll move your score.</div>
+                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">The top three things to fix before your next competition — in priority order.</div>
                   </td>
                 </tr>
                 <tr>
@@ -663,7 +663,8 @@ export async function sendWelcomeEmail(
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;margin-top:20px;">
           <tr>
             <td style="padding:16px 40px;text-align:center;color:#6b7280;font-size:12px;line-height:1.6;">
-              RoutineX · AI scoring for dancers and cheerleaders<br />
+              RoutineX · AI practice feedback for dance and cheer<br />
+              AI practice score, not an official competition score.<br />
               <a href="https://routinex.org" style="color:#9ca3af;text-decoration:none;">routinex.org</a>
               &nbsp;·&nbsp;
               <a href="https://routinex.org/dashboard" style="color:#9ca3af;text-decoration:none;">Your dashboard</a>
@@ -738,10 +739,10 @@ export async function sendCodaLaunchEmail(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Coda is live</title>
 </head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">Coda and the Studio Center are now live on RoutineX. We added a free credit to your account so you can try them.</div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 0;">
     <tr>
       <td align="center">
 
@@ -916,10 +917,10 @@ export async function sendCodaWelcomeEmail(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Welcome to Coda</title>
 </head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">Your Coda profile is ready. Here's how to claim your aura, post your first routine, and find your community.</div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 0;">
     <tr>
       <td align="center">
 
@@ -1121,9 +1122,9 @@ export async function sendProfileCompletionNudge(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Finish your Coda profile</title>
 </head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">A few steps left to finish your Coda profile.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 0;">
     <tr>
       <td align="center">
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:linear-gradient(135deg,#1a0b2e 0%,#2d0b3e 50%,#0a0118 100%);border-radius:24px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);">
@@ -1198,8 +1199,8 @@ export async function notifyReferralSuccess(
     const subject = "A friend joined RoutineX — you both earned a credit";
     const html = `<!DOCTYPE html>
 <html>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f3f4f6;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#0a0118;padding:40px 16px;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f3f4f6;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#09090B;padding:40px 16px;">
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:18px;overflow:hidden;">
@@ -1313,9 +1314,9 @@ export async function sendReportReadyEmail(
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Your RoutineX report is ready</title></head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">${who} full judge sheet for "${p.routineName}" is ready to open.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 12px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181B;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
         <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>
@@ -1340,7 +1341,7 @@ export async function sendReportReadyEmail(
         <tr><td style="padding:20px 34px 30px 34px;font-size:13px;line-height:1.6;color:#71717A;" align="center">
           Timestamped notes, all three judges, and${p.progression ? " what changed since last submission" : " a prioritized improvement plan"} are inside.
         </td></tr>
-        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; Your dancer&rsquo;s secret weapon</td></tr>
+        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; AI practice feedback for dance and cheer<br />AI practice score, not an official competition score.</td></tr>
       </table>
     </td></tr>
   </table>
@@ -1395,9 +1396,9 @@ function sampleReportEmailHtml(
   return `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Your RoutineX sample report is ready</title></head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">${who} score for "${routine}" is in. Open the sample report to see the judge sheet.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 12px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181B;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
         <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>
@@ -1428,7 +1429,7 @@ function sampleReportEmailHtml(
         <tr><td style="padding:8px 34px 28px 34px;font-size:13px;line-height:1.6;color:#71717A;" align="center">
           Questions? Reply to this email. It comes to me.<br />Shaun, Founder
         </td></tr>
-        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; Your dancer&rsquo;s secret weapon</td></tr>
+        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; AI practice feedback for dance and cheer<br />AI practice score, not an official competition score.</td></tr>
       </table>
     </td></tr>
   </table>
@@ -1467,9 +1468,9 @@ export async function sendSampleWelcomeEmail(
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Welcome to RoutineX</title></head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">Three steps, about two minutes, and you'll know what's costing your dancer points.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 12px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181B;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
         <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>
@@ -1498,13 +1499,13 @@ export async function sendSampleWelcomeEmail(
           <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;margin-bottom:10px;">Questions people ask first</div>
           ${qa("Is it really free?", "Yes. Your first routine is scored free, no card. You see the score, the judge sheet, every circled moment and one full note. The rest of that report unlocks from $1.99.")}
           ${qa("Does my video get uploaded?", "No. The video stays on your phone. Only still frames are analyzed, and they are deleted within 24 hours.")}
-          ${qa("Is the score the same as a competition score?", "It is a practice estimate scored the way a competition panel scores, so you know what to work on before the real one.")}
+          ${qa("Is the score the same as a competition score?", "No. It is an AI practice score on a competition-style rubric, so you know what to work on before the real one. It is not an official competition score.")}
         </td></tr>
         <tr><td style="padding:14px 34px 28px 34px;font-size:14px;line-height:1.6;color:#A1A1AA;">
           Stuck on anything? Reply to this email. It comes straight to me.<br /><br />
           Shaun Tucker<br />Founder, RoutineX
         </td></tr>
-        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; Your dancer&rsquo;s secret weapon</td></tr>
+        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; AI practice feedback for dance and cheer<br />AI practice score, not an official competition score.</td></tr>
       </table>
     </td></tr>
   </table>
@@ -1535,9 +1536,9 @@ export async function sendThankYouCreditEmail(
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Thank you from RoutineX</title></head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">We added a free analysis to your RoutineX account as a thank-you. Here's what changed, and one small favor.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 12px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181B;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
         <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>
@@ -1574,7 +1575,7 @@ export async function sendThankYouCreditEmail(
           <p style="margin:0;color:#ffffff;font-weight:700;">Shaun Tucker</p>
           <p style="margin:2px 0 0 0;font-size:13px;color:#A1A1AA;">Founder, RoutineX &middot; <a href="mailto:shaun@routinex.org" style="color:#C084FC;text-decoration:none;">shaun@routinex.org</a></p>
         </td></tr>
-        <tr><td style="padding:28px 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; Your dancer&rsquo;s secret weapon<br/>You&rsquo;re receiving this because you have a RoutineX account.</td></tr>
+        <tr><td style="padding:28px 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org &middot; AI practice feedback for dance and cheer<br />AI practice score, not an official competition score.<br/>You&rsquo;re receiving this because you have a RoutineX account.</td></tr>
       </table>
     </td></tr>
   </table>
@@ -1642,9 +1643,9 @@ export async function sendSeasonRecapEmail(
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Your RoutineX season recap</title></head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
   <div style="display:none;max-height:0;overflow:hidden;">Where your dancer's season stands this week.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 12px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 12px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181B;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
         <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>
@@ -1682,8 +1683,8 @@ export async function sendPasswordResetEmail(customerEmail: string, resetUrl: st
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>${subject}</title></head>
-<body style="margin:0;padding:0;background:#0a0118;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0118;padding:24px 12px;">
+<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 12px;">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#18181B;border-radius:20px;overflow:hidden;border:1px solid rgba(255,255,255,0.08);">
         <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>

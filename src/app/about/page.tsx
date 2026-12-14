@@ -43,7 +43,7 @@ export default function AboutPage() {
             </div>
 
             <p>
-              We&apos;ve sat in hundreds of competition bleachers watching our dancer pour everything she has into a two-minute routine. We&apos;ve seen her walk off that stage not knowing if she nailed it or missed something critical. We&apos;ve watched her wait days for scores that come back as just a number — with no explanation of what the judges actually saw.
+              We&apos;ve sat in a lot of competition bleachers watching our dancer pour everything she has into a two-minute routine. We&apos;ve seen her walk off that stage not knowing if she nailed it or missed something critical. We&apos;ve watched her wait days for scores that come back as just a number — with no explanation of what the judges actually saw.
             </p>
 
             <p>
