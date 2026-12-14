@@ -1,9 +1,16 @@
 /**
- * Generated stage figures (no real dancer), rendered as faceless silhouettes
- * and run through the real on-device pose tracker. Every number printed on
- * them is measured by landmarks.ts from the detected pose, exactly as a paid
- * report is. Used on the marketing pages until — and beside — the full
- * public sample report.
+ * Generated stage photographs (AI figures, no real dancer) run through the
+ * real on-device pose tracker. Every number printed on them is measured by
+ * landmarks.ts from the detected pose, exactly as a paid report is. Used on
+ * the marketing pages until — and beside — the full public sample report.
+ *
+ * Dec 13 2026: the photographs are shown as photographs again (Shaun's call).
+ * From Oct 24 to Dec 13 they were flattened to black cut-outs. The poses in
+ * demo-poses.json were tracked on these exact files, so the lines only sit on
+ * the body if the files in /public/stage stay the originals: never re-crop,
+ * resize to another aspect, or regenerate one without re-running the tracker.
+ * Every frame carries the "Demo · AI-generated figure" label wherever it is
+ * shown. Keep that label.
  */
 import type { Pose } from "./landmarks";
 import type { Annotation } from "./types";

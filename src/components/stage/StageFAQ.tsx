@@ -17,16 +17,16 @@ export default function StageFAQ() {
   return (
     <section id="faq" className="relative scroll-mt-24 py-20 sm:py-28">
       <div className="st-wrap grid gap-10 lg:grid-cols-[minmax(0,20rem)_1fr] lg:gap-16">
-        <div>
+        <div data-reveal>
           <p className="st-runner">Questions</p>
           <h2 className="st-h2 mt-3">Things families ask before they upload.</h2>
         </div>
-        <div className="divide-y divide-white/10">
+        <div className="divide-y divide-white/10" data-reveal="fade">
           {FAQ_ITEMS.map((f) => (
             <details key={f.q} className="group py-5">
               <summary className="flex cursor-pointer list-none items-start justify-between gap-6 text-lg font-semibold marker:content-none">
                 {f.q}
-                <span aria-hidden className="mt-1 text-zinc-500 transition-transform group-open:rotate-45">+</span>
+                <span aria-hidden className="mt-1 text-zinc-500 transition-transform duration-300 group-open:rotate-45">+</span>
               </summary>
               <p className="mt-3 max-w-2xl text-[15.5px] leading-relaxed text-zinc-400">{f.a}</p>
             </details>
