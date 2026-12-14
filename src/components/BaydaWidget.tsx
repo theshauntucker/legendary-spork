@@ -36,7 +36,7 @@ const CTAS: Record<CtaKey, { label: string; href: string }> = {
   pricing: { label: "See plans & pricing →", href: "/pricing#pricing" },
   upload: { label: "Upload a routine →", href: "/upload" },
   season: { label: "Become a Season Member — $4.99/mo →", href: "/pricing#pricing" },
-  studio: { label: "Start the 30-day Studio trial →", href: "/studio/signup" },
+  studio: { label: "Talk to us about Studio →", href: "/studio/signup" },
   founder: {
     label: "Email the founder →",
     href: "mailto:danceroutinex@gmail.com?subject=Question%20from%20the%20Bayda%20chat",

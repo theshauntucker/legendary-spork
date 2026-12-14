@@ -116,8 +116,8 @@ export default function StudioDashboardClient({
                 Finish setting up your subscription
               </p>
               <p className="text-sm text-gold-100/80 mt-0.5">
-                Your credit pool stays empty until Stripe confirms your trial.
-                Takes about 30 seconds.
+                Your credit pool stays empty until our team activates your studio.
+                Email danceroutinex@gmail.com to get it switched on.
               </p>
             </div>
             <a
@@ -205,7 +205,7 @@ export default function StudioDashboardClient({
             disabled={!pool || pool.remaining === 0}
             disabledHint={
               !pool
-                ? "Activate your trial to unlock analyses"
+                ? "Email us to activate your studio"
                 : pool.remaining === 0
                 ? "Pool empty — next cycle refills it"
                 : undefined
@@ -382,7 +382,7 @@ export default function StudioDashboardClient({
                 disabled={!pool || pool.remaining === 0}
                 disabledHint={
                   !pool
-                    ? "Activate your trial first"
+                    ? "Activate your studio first"
                     : pool.remaining === 0
                     ? "Pool empty — wait for refill"
                     : undefined

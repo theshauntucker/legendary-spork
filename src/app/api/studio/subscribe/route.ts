@@ -28,6 +28,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Studio feature disabled" }, { status: 404 });
   }
 
+  // Dec 13 2026: Studio is $500/mo and set up by our team. The old self-serve
+  // checkout below ($99/mo, 30-day trial) stays off unless STUDIO_SELF_SERVE=1.
+  if (process.env.STUDIO_SELF_SERVE !== "1") {
+    return NextResponse.json(
+      {
+        error: "RoutineX Studio is set up by our team. Email danceroutinex@gmail.com to activate your studio.",
+        code: "CONTACT_US",
+      },
+      { status: 409 }
+    );
+  }
+
   try {
     const supabase = await createClient();
     const {

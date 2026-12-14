@@ -4,7 +4,7 @@ import StudioDemoClient from "./StudioDemoClient";
 export const metadata: Metadata = {
   title: "RoutineX for Studios — Live Demo",
   description:
-    "See how a real RoutineX studio roster, team board, and MRR dashboard work before you start your trial.",
+    "See how a real RoutineX studio roster, team board, and MRR dashboard work before you set up your studio.",
   alternates: { canonical: "/studio/demo" },
   openGraph: {
     title: "RoutineX for Studios — Live Demo",

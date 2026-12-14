@@ -76,6 +76,12 @@ export default function SettingsClient({
   };
 
   const subscribe = async () => {
+    // Dec 13 2026: Studio is $500/mo, activated by our team. Self-serve checkout
+    // (old $99/mo trial, Stripe and Apple) is off unless this flag is set.
+    if (process.env.NEXT_PUBLIC_STUDIO_SELF_SERVE !== "1") {
+      window.location.href = "mailto:danceroutinex@gmail.com?subject=Activate%20RoutineX%20Studio";
+      return;
+    }
     setSubscribing(true);
     setError("");
 
@@ -187,8 +193,8 @@ export default function SettingsClient({
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-surface-200">
-                No active subscription yet. Start a free 30-day trial to
-                unlock the shared credit pool, Music Hub, and team features.
+                No active subscription yet. RoutineX Studio is $500 a month.
+                Email us and our team activates your studio.
               </p>
               <button
                 onClick={subscribe}
@@ -200,7 +206,7 @@ export default function SettingsClient({
                 ) : (
                   <>
                     <Sparkles className="h-4 w-4" />
-                    Start 30-day free trial
+                    Email us to activate
                   </>
                 )}
               </button>
