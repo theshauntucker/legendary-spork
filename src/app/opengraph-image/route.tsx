@@ -2,6 +2,13 @@ import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
 
+// Official Solid X mark (Dec 13 2026), on black. Same geometry as public/logo.svg.
+const SOLID_X =
+  "data:image/svg+xml;base64," +
+  btoa(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 1000 1000"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="500" y1="295" x2="500" y2="705"><stop offset="0" stop-color="#EC4899"/><stop offset="0.5" stop-color="#F97316"/><stop offset="1" stop-color="#FBBF24"/></linearGradient></defs><rect width="1000" height="1000" fill="#000"/><g transform="translate(500 500) scale(1.3) translate(-500 -500)" fill="none" stroke="url(#g)" stroke-linecap="round"><path d="M320 320C441 346 574 477 680 680" stroke-width="60"/><path d="M320 680C426 477 559 346 680 320" stroke-width="25"/></g></svg>`
+  );
+
 export async function GET() {
   return new ImageResponse(
     (
@@ -59,22 +66,8 @@ export async function GET() {
         <div style={{ display: "flex", flexDirection: "column", padding: "80px", position: "relative" }}>
           {/* Logo */}
           <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "40px" }}>
-            <div
-              style={{
-                width: "48px",
-                height: "48px",
-                borderRadius: "10px",
-                background: "linear-gradient(135deg, #9333ea, #ec4899, #f59e0b)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "28px",
-                fontWeight: 800,
-                color: "white",
-              }}
-            >
-              R
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={SOLID_X} width={48} height={48} alt="" style={{ borderRadius: "10px" }} />
             <span style={{ fontSize: "28px", fontWeight: 700, color: "white", fontFamily: "Arial, sans-serif" }}>
               RoutineX
             </span>
