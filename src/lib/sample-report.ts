@@ -49,6 +49,16 @@ function firstSentence(text: string): string {
 
 type Obj = Record<string, unknown>;
 
+/**
+ * The numbers of a judge sheet and nothing else. Any page other than the report
+ * itself that shows a locked sample (routine history, dancer season) must pass
+ * the scores through this, or the written feedback rides along in the payload.
+ */
+export function scoresOnly(judgeScores: unknown): Obj[] {
+  const cats = Array.isArray(judgeScores) ? (judgeScores as Obj[]) : [];
+  return cats.map((c) => ({ category: c.category, avg: c.avg, max: c.max, judges: c.judges }));
+}
+
 export interface SampleSummary {
   noteCount: number;
   lockedNoteCount: number;

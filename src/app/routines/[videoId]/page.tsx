@@ -1,4 +1,4 @@
-import { isLockedSample } from "@/lib/sample-report";
+import { isLockedSample, scoresOnly } from "@/lib/sample-report";
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import RoutineProgressClient from "./RoutineProgressClient";
@@ -71,7 +71,7 @@ export default async function RoutineProgressPage({
         awardLevel: s.analysis.award_level,
         dancerName: s.video.dancer_name ?? undefined,
         studioName: s.video.studio_name ?? undefined,
-        judgeScores: s.analysis.judge_scores as Array<{ category: string; avg: number; max: number }> ?? [],
+        judgeScores: (isLockedSample(s.analysis) ? scoresOnly(s.analysis.judge_scores) : s.analysis.judge_scores) as Array<{ category: string; avg: number; max: number }> ?? [],
         // A locked sample report shows its score here, never its notes or fixes.
         improvementPriorities: isLockedSample(s.analysis) ? [] : (s.analysis.improvement_priorities as Array<{ priority: number; item: string; impact?: string; timeToFix?: string; trainingTip?: string }> ?? []),
         timelineNotes: isLockedSample(s.analysis) ? [] : (s.analysis.timeline_notes as Array<{ time: string; note: string }> ?? []),

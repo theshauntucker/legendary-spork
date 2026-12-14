@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isLockedSample, maskText, redactForSample } from "./sample-report";
+import { isLockedSample, maskText, redactForSample, scoresOnly } from "./sample-report";
 
 const REPORT = {
   judgeScores: [
@@ -81,5 +81,18 @@ describe("free sample report redaction", () => {
     const before = JSON.stringify(REPORT);
     redactForSample(REPORT);
     expect(JSON.stringify(REPORT)).toBe(before);
+  });
+});
+
+describe("scoresOnly", () => {
+  it("keeps the numbers and drops every written field", () => {
+    const out = scoresOnly([
+      { category: "Technique", avg: 32.5, max: 35, judges: [32.5, 32.5, 32.6], feedback: "secret words", styleNotes: "more secret words" },
+    ]);
+    expect(out).toEqual([{ category: "Technique", avg: 32.5, max: 35, judges: [32.5, 32.5, 32.6] }]);
+    expect(JSON.stringify(out)).not.toContain("secret");
+  });
+  it("returns an empty list for anything that is not a list", () => {
+    expect(scoresOnly(null)).toEqual([]);
   });
 });

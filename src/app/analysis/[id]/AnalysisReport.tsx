@@ -691,8 +691,9 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
             {/* Award Level Bar */}
             <div className="mt-6">
               <div className="flex gap-1 h-3 rounded-full overflow-hidden">
-                {awardLevels.map((level) => {
-                  const width = ((level.max - level.min) / 40) * 100;
+                {/* Reports on the current scale start at 271, so Gold only shows on an older report that earned it. */}
+                {(awardLevel === "Gold" ? awardLevels : awardLevels.slice(1)).map((level) => {
+                  const width = ((level.max - level.min) / (awardLevel === "Gold" ? 40 : 30)) * 100;
                   return (
                     <div
                       key={level.label}
@@ -708,7 +709,7 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
                 })}
               </div>
               <div className="flex justify-between mt-1 text-[10px] text-surface-200">
-                <span>Gold</span>
+                {awardLevel === "Gold" && <span>Gold</span>}
                 <span>High Gold</span>
                 <span>Platinum</span>
                 <span>Diamond</span>
