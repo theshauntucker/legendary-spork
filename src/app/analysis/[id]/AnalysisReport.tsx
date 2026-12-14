@@ -22,12 +22,14 @@ import {
   Trash2,
   Loader2,
   RefreshCw,
+  Lock,
 } from "lucide-react";
 import RoutineXLogo from "@/components/RoutineXLogo";
 import RateReportPrompt from "@/components/RateReportPrompt";
 import AppStoreReviewLink from "@/components/AppStoreReviewLink";
 import SpotlightUpsell from "@/components/spotlight/SpotlightUpsell";
 import MilestoneCelebration, { type Milestone } from "@/components/MilestoneCelebration";
+import SampleUnlock, { SampleUnlockBar, type SampleSummaryProps } from "@/components/SampleUnlock";
 
 interface JudgeScore {
   category: string;
@@ -36,12 +38,18 @@ interface JudgeScore {
   avg: number;
   feedback: string;
   styleNotes?: string;
+  /** Locked sample: placeholder letters shown blurred in place of the feedback. */
+  feedbackMasked?: string;
+  locked?: boolean;
 }
 
 interface TimelineNote {
   time: string;
   note: string;
   type: string;
+  /** The spot on the frame the judge circled — percent from left / top. */
+  focus?: { x: number; y: number; label?: string };
+  locked?: boolean;
 }
 
 interface ImprovementItem {
@@ -50,6 +58,7 @@ interface ImprovementItem {
   impact: string;
   timeToFix: string;
   trainingTip?: string;
+  locked?: boolean;
 }
 
 interface AnalysisFrame {
@@ -90,6 +99,21 @@ interface AnalysisData {
   progression?: ProgressionData | null;
   practicePlanStatus?: string;
   isSeasonMember?: boolean;
+  /** Free sample report that has not been unlocked yet. */
+  locked?: boolean;
+  sample?: SampleSummaryProps | null;
+  creditsRemaining?: number;
+  justUnlocked?: boolean;
+  framesExpireAt?: string | null;
+}
+
+/** Placeholder text under a blur. The real words are never sent for a locked report. */
+function Blurred({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span aria-hidden className={`blur-[5px] select-none pointer-events-none ${className}`}>
+      {children}
+    </span>
+  );
 }
 
 interface CategoryDelta {
@@ -576,6 +600,7 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
             <RoutineXLogo size="sm" />
           </a>
           <div className="flex items-center gap-2">
+            {!analysis.locked && (
             <button
               onClick={handleDownload}
               disabled={downloading}
@@ -588,6 +613,7 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
                 <Download className="h-4 w-4 text-surface-200" />
               )}
             </button>
+            )}
             <button
               onClick={handleShare}
               className="p-2 rounded-lg hover:bg-white/10 transition-colors relative"
@@ -601,6 +627,13 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
             </button>
           </div>
         </div>
+
+        {analysis.justUnlocked && (
+          <div className="mb-4 flex items-center gap-2 rounded-2xl border border-green-400/30 bg-green-500/10 px-4 py-3 text-sm font-semibold text-green-300" data-print-hide>
+            <CheckCircle className="h-4 w-4 shrink-0" />
+            Unlocked. The full report is yours — every note, every fix, and the PDF.
+          </div>
+        )}
 
         {/* Analysis Report */}
         <motion.div
@@ -617,7 +650,7 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
                 <div className="flex items-center gap-2 mb-1">
                   <Trophy className="h-5 w-5 text-gold-400" />
                   <span className="text-sm font-semibold text-gold-400 uppercase tracking-wider">
-                    RoutineX Analysis Report
+                    {analysis.locked ? "RoutineX Free Sample Report" : "RoutineX Analysis Report"}
                   </span>
                 </div>
                 <h1 className="text-2xl font-bold">{analysis.routineName}</h1>
@@ -742,6 +775,20 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
 
             </div>
 
+          {/* Free sample → the one ask, right under the judge sheet */}
+          {analysis.locked && (
+            <div className="px-6 sm:px-8 pb-6 sm:pb-8">
+              <SampleUnlock
+                id="unlock"
+                videoId={analysis.id}
+                dancerName={analysis.dancerName}
+                sample={analysis.sample ?? null}
+                creditsRemaining={analysis.creditsRemaining ?? 0}
+                framesExpireAt={analysis.framesExpireAt}
+              />
+            </div>
+          )}
+
           {/* Detailed Feedback */}
           <div className="px-6 sm:px-8 pb-6 sm:pb-8">
             <div className="flex items-center gap-2 mb-4">
@@ -762,7 +809,20 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
                       {row.avg.toFixed(1)}/{row.max}
                     </span>
                   </div>
-                  <p className="text-sm text-surface-200 leading-relaxed">{row.feedback}</p>
+                  <p className="text-sm text-surface-200 leading-relaxed">
+                    {row.feedback}
+                    {row.locked && row.feedbackMasked && (
+                      <>
+                        {row.feedback ? " " : ""}
+                        <Blurred>{row.feedbackMasked}</Blurred>
+                      </>
+                    )}
+                  </p>
+                  {row.locked && (
+                    <a href="#unlock" className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-gold-400">
+                      <Lock className="h-3 w-3" /> Unlock the panel&apos;s full {row.category.toLowerCase()} feedback
+                    </a>
+                  )}
                   {row.styleNotes && (
                     <div className="mt-2 flex items-start gap-2 text-xs text-primary-300 bg-primary-500/5 rounded-lg p-2">
                       <Sparkles className="h-3 w-3 mt-0.5 shrink-0" />
@@ -780,6 +840,11 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
               <div className="flex items-center gap-2 mb-4">
                 <Clock className="h-5 w-5 text-gold-400" />
                 <h2 className="text-lg font-bold">Timestamped Performance Notes</h2>
+                {analysis.locked && (
+                  <span className="ml-auto rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-gold-400">
+                    1 of {analysis.timelineNotes.length} open
+                  </span>
+                )}
               </div>
               <div className="space-y-3">
                 {(() => {
@@ -791,12 +856,25 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
                         <div className="flex gap-0">
                           {/* Frame thumbnail */}
                           {matchedFrame && (
-                            <div className="relative shrink-0 w-24 sm:w-36">
+                            <div className="relative shrink-0 w-28 sm:w-40 self-start">
+                              {/* Natural aspect ratio — the circle is placed by percent, so the frame must not be cropped. */}
                               <img
                                 src={matchedFrame.url}
                                 alt={`Frame at ${note.time}`}
-                                className="w-full h-full object-cover"
+                                className="block w-full h-auto"
                               />
+                              {note.focus && Math.abs(matchedFrame.timestamp - parseTimestamp(note.time)) <= 1 && (
+                                <span
+                                  className={`absolute rounded-full border-2 ${note.type === "positive" ? "border-green-400" : "border-gold-400"} shadow-[0_0_0_1.5px_rgba(0,0,0,0.55),0_0_14px_rgba(251,191,36,0.55)]`}
+                                  style={{
+                                    left: `${note.focus.x}%`,
+                                    top: `${note.focus.y}%`,
+                                    width: "30%",
+                                    aspectRatio: "1 / 1",
+                                    transform: "translate(-50%, -50%)",
+                                  }}
+                                />
+                              )}
                               <span className="absolute bottom-1 left-1 text-[9px] font-mono font-bold bg-black/70 text-white px-1.5 py-0.5 rounded">
                                 {matchedFrame.label}
                               </span>
@@ -813,8 +891,20 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
                               ) : (
                                 <AlertCircle className="shrink-0 h-4 w-4 text-gold-400" />
                               )}
+                              {note.focus?.label && (
+                                <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-surface-200">
+                                  {note.focus.label}
+                                </span>
+                              )}
+                              {note.locked && <Lock className="ml-auto shrink-0 h-3.5 w-3.5 text-gold-400" />}
                             </div>
-                            <p className="text-sm text-surface-200 leading-relaxed">{note.note}</p>
+                            {note.locked ? (
+                              <a href="#unlock" className="block text-sm leading-relaxed">
+                                <Blurred className="text-surface-200">{note.note}</Blurred>
+                              </a>
+                            ) : (
+                              <p className="text-sm text-surface-200 leading-relaxed">{note.note}</p>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -838,18 +928,24 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-500 to-accent-500 text-sm font-bold">
                       {item.priority}
                     </span>
-                    <div className="flex-1">
-                      <p className="font-medium">{item.item}</p>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium">
+                        {item.locked ? <Blurred>{item.item}</Blurred> : item.item}
+                      </p>
                       <p className="text-xs text-surface-200 mt-0.5">
                         Impact: {item.impact} &bull; Est. time: {item.timeToFix}
                       </p>
                       {item.trainingTip && (
                         <p className="text-xs text-green-300/80 mt-1">
-                          Training tip: {item.trainingTip}
+                          Training tip: {item.locked ? <Blurred>{item.trainingTip}</Blurred> : item.trainingTip}
                         </p>
                       )}
                     </div>
-                    <ChevronRight className="h-4 w-4 text-surface-200" />
+                    {item.locked ? (
+                      <a href="#unlock" aria-label="Unlock this fix"><Lock className="h-4 w-4 text-gold-400" /></a>
+                    ) : (
+                      <ChevronRight className="h-4 w-4 text-surface-200" />
+                    )}
                   </div>
                 ))}
               </div>
@@ -857,7 +953,7 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
           )}
 
           {/* Practice Plan — the natural next step after reading the roadmap */}
-          {analysis.analysisMethod !== "simulated" && (
+          {analysis.analysisMethod !== "simulated" && !analysis.locked && (
             <div className="px-6 sm:px-8 pb-8" data-print-hide>
               <div className="rounded-2xl border border-primary-500/25 bg-gradient-to-br from-primary-500/10 via-accent-500/5 to-gold-500/10 p-6 sm:p-7">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-5">
@@ -940,7 +1036,21 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
             </p>
           </div>
 
+          {/* Locked sample → repeat the ask once they have scrolled the whole report */}
+          {analysis.locked && (
+            <div className="px-6 sm:px-8 pb-28">
+              <SampleUnlock
+                videoId={analysis.id}
+                dancerName={analysis.dancerName}
+                sample={analysis.sample ?? null}
+                creditsRemaining={analysis.creditsRemaining ?? 0}
+                framesExpireAt={analysis.framesExpireAt}
+              />
+            </div>
+          )}
+
           {/* Bottom CTA — re-submission + tracker */}
+          {!analysis.locked && (
           <div className="bg-gradient-to-r from-primary-700/30 to-accent-600/30 p-6 sm:p-8" data-print-hide>
             <p className="text-center text-lg font-bold mb-1">Keep the momentum going</p>
             <p className="text-center text-sm text-surface-200 mb-5">
@@ -968,15 +1078,21 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
             </div>
           </div>
 
+          )}
+
           {/* Spotlight — go deeper on one dancer */}
+          {!analysis.locked && (
           <div className="mt-8">
             <SpotlightUpsell dancerName={analysis.dancerName} compact />
           </div>
+          )}
 
           {/* Always-visible App Store review link */}
-          <AppStoreReviewLink />
+          {!analysis.locked && <AppStoreReviewLink />}
         </motion.div>
       </div>
+
+      {analysis.locked && <SampleUnlockBar targetId="unlock" creditsRemaining={analysis.creditsRemaining ?? 0} />}
     </div>
   );
 }

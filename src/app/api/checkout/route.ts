@@ -15,6 +15,14 @@ export async function POST(request: NextRequest) {
     const body = await request.json().catch(() => ({}));
     const type = body.type || "single"; // "intro"=$0.99 (1, once), "single"=$1.99 (1), "bogo"=$2.99 (2), "pack"=$9.99 (5)
     const referralCode = body.referralCode || null;
+    // Bought from a locked sample report: come back to that report and open it.
+    const unlockVideoId =
+      typeof body.unlockVideoId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.unlockVideoId)
+        ? body.unlockVideoId
+        : null;
+    const unlockQs = unlockVideoId ? `&unlock=${unlockVideoId}` : "";
+    const cancelUrl = unlockVideoId ? `${baseUrl}/analysis/${unlockVideoId}` : `${baseUrl}/dashboard`;
 
     // Get the authenticated user — required for payment tracking
     const supabase = await createClient();
@@ -123,8 +131,8 @@ export async function POST(request: NextRequest) {
             payment_type: "subscription",
           },
         },
-        success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}&type=subscription`,
-        cancel_url: `${baseUrl}/dashboard`,
+        success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}&type=subscription${unlockQs}`,
+        cancel_url: cancelUrl,
       });
       return NextResponse.json({ url: subSession.url });
     }
@@ -181,8 +189,8 @@ export async function POST(request: NextRequest) {
           quantity: 1,
         },
       ],
-      success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${baseUrl}/dashboard`,
+      success_url: `${baseUrl}/success?session_id={CHECKOUT_SESSION_ID}${unlockQs}`,
+      cancel_url: cancelUrl,
     });
 
     return NextResponse.json({ url: session.url });

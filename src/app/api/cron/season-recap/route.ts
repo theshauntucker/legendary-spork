@@ -1,3 +1,4 @@
+import { isLockedSample } from "@/lib/sample-report";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { sendSeasonRecapEmail } from "@/lib/notifications";
@@ -69,7 +70,7 @@ export async function GET(request: NextRequest) {
       const videoIds = videos.map((v: { id: string }) => v.id);
       const { data: analyses } = await serviceClient
         .from("analyses")
-        .select("video_id, total_score, award_level, progression, improvement_priorities, created_at")
+        .select("video_id, total_score, award_level, progression, improvement_priorities, created_at, is_sample, unlocked_at")
         .in("video_id", videoIds)
         .order("created_at", { ascending: false });
       if (!analyses || analyses.length === 0) continue;
@@ -101,7 +102,7 @@ export async function GET(request: NextRequest) {
           routineName: v.routine_name || "Untitled",
           openPriority:
             (Array.isArray(prog?.carriedPriorities) && prog.carriedPriorities[0]) ||
-            (Array.isArray(a.improvement_priorities) && a.improvement_priorities[0]?.item) ||
+            (!isLockedSample(a) && Array.isArray(a.improvement_priorities) && a.improvement_priorities[0]?.item) ||
             null,
         });
       }

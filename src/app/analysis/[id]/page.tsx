@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { isSeasonMember } from "@/lib/practice-plan";
+import { getUserCredits, unlockSampleReport } from "@/lib/credits";
+import { isLockedSample, redactForSample, type SampleSummary } from "@/lib/sample-report";
 import AnalysisReport from "./AnalysisReport";
 import type { Milestone } from "@/components/MilestoneCelebration";
 
@@ -37,10 +39,13 @@ function generateFallbackAnalysis(id: string) {
 
 export default async function AnalysisPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { id } = await params;
+  const query = await searchParams;
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -75,6 +80,31 @@ export default async function AnalysisPage({
       .single();
 
     if (analysis) {
+      // ── Free sample report ────────────────────────────────────────────────
+      // Locked until one regular credit opens it. If the customer just came
+      // back from a purchase and the unlock did not land on the way here,
+      // finish it now — the credit is theirs and the report should be open.
+      const locked = isLockedSample(analysis);
+      if (locked && (query.retry === "1" || query.unlocked === "1")) {
+        const retried = await unlockSampleReport(serviceClient, user.id, video.id, user.email);
+        if (retried.ok) redirect(`/analysis/${id}?unlocked=1`);
+      }
+      let sampleSummary: SampleSummary | null = null;
+      let creditsRemaining = 0;
+      if (locked) {
+        const redacted = redactForSample({
+          judgeScores: analysis.judge_scores,
+          timelineNotes: analysis.timeline_notes,
+          improvementPriorities: analysis.improvement_priorities,
+        });
+        analysis.judge_scores = redacted.judgeScores;
+        analysis.timeline_notes = redacted.timelineNotes;
+        analysis.improvement_priorities = redacted.improvementPriorities;
+        analysis.progression = null;
+        sampleSummary = redacted.summary;
+        creditsRemaining = (await getUserCredits(serviceClient, user.id, user.email)).remaining;
+      }
+
       const preprocessMeta = video.preprocessing_metadata as Record<string, unknown> | null;
       const durationFormatted =
         (preprocessMeta?.durationFormatted as string) ||
@@ -117,6 +147,13 @@ export default async function AnalysisPage({
         progression: analysis.progression ?? null,
         analysisMethod,
         frames: frameUrls,
+        locked,
+        sample: sampleSummary,
+        creditsRemaining,
+        justUnlocked: !locked && query.unlocked === "1",
+        framesExpireAt: analysis.created_at
+          ? new Date(new Date(analysis.created_at).getTime() + 24 * 60 * 60 * 1000).toISOString()
+          : null,
       };
 
       // Practice Plan upsell state
@@ -226,6 +263,12 @@ export default async function AnalysisPage({
       // One popup per report. A celebration outranks the star prompt — the
       // review ask will still be waiting on the next report, it never expires.
       if (unseen.length) analysisData.showReviewPrompt = false;
+
+      // A locked sample has exactly one ask on it: unlock. No popups over it.
+      if (locked) {
+        analysisData.showReviewPrompt = false;
+        analysisData.milestones = [];
+      }
     } else {
       analysisData = generateFallbackAnalysis(id);
     }

@@ -81,7 +81,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
         mainEntity: [
           { "@type": "Question", name: `When is ${event.name}?`, acceptedAnswer: { "@type": "Answer", text: when ? `${event.name} typically runs ${when}. Exact city dates are posted on the official site (${event.website}) a few months out.` : `${event.name} dates vary by season; check ${event.website}.` } },
           { "@type": "Question", name: `How is ${event.name} scored?`, acceptedAnswer: { "@type": "Answer", text: cheer ? "Cheer panels score difficulty and execution per skill category (stunts, tumbling, jumps, dance), apply deductions for falls and safety violations, and the team that 'hits zero' with the highest raw score wins the division." : "A panel of three judges scores each routine on technique, performance, choreography and overall impression, usually out of 100 each for a 300-point total, and routines earn an adjudication award level (Gold, High Gold, Platinum, Diamond or the circuit's equivalent) plus overall placements." } },
-          { "@type": "Question", name: `How do I prepare my ${who} for ${event.name}?`, acceptedAnswer: { "@type": "Answer", text: `Film a full run-through two to three weeks out, get an AI practice score, and fix the top two priorities before you travel. RoutineX scores a routine in minutes (first one is 99¢) and Spotlight gives one ${who} a frame-by-frame technique breakdown for $14.99. The score is an estimate for practice, not an official result.` } },
+          { "@type": "Question", name: `How do I prepare my ${who} for ${event.name}?`, acceptedAnswer: { "@type": "Answer", text: `Film a full run-through two to three weeks out, get an AI practice score, and fix the top two priorities before you travel. RoutineX scores a routine in minutes (your first one is free) and Spotlight gives one ${who} a frame-by-frame technique breakdown for $14.99. The score is an estimate for practice, not an official result.` } },
         ],
       },
     ],
@@ -141,7 +141,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ ev
               <li className="rounded-2xl border border-white/10 p-5"><p className="text-xs uppercase tracking-[0.18em] text-zinc-500">3 · The night before</p><p className="mt-2 text-[15.5px] leading-relaxed text-zinc-300">Walk the opening eight counts and the hardest moment in the hotel room. Decide where the eyes go on the walk-on. Then stop.</p></li>
             </ol>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link href={`/signup?ref=event-${event.id}`} className="st-btn st-btn-sunset">Score a routine — first one is 99¢</Link>
+              <Link href={`/signup?ref=event-${event.id}`} className="st-btn st-btn-sunset">Score my first routine free</Link>
               <Link href="/spotlight" className="st-btn st-btn-ghost">Spotlight: one {who}, frame by frame — $14.99</Link>
             </div>
           </section>

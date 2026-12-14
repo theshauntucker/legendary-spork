@@ -4,10 +4,10 @@
  * faded at the edges, drifting — a slim window, never a billboard.
  */
 export const REAL_REVIEWS: Array<{ quote: string; who: string; stars?: number }> = [
-  { quote: "slay", who: "Dancer, after her report", stars: 5 },
   { quote: "I really love the idea of this product — something I’ve been looking for.", who: "Stephanie F., dance parent" },
   { quote: "I truly appreciate that you built this from the eye of a parent and protecting the privacy of children.", who: "Stephanie F., dance parent" },
   { quote: "Thank you so much! I am adding my review in now!", who: "Jana R., dance parent" },
+  { quote: "slay", who: "Dancer, after her report", stars: 5 },
   { quote: "5.0 on the App Store", who: "RoutineX: Dance & Cheer AI", stars: 5 },
 ];
 

@@ -49,7 +49,7 @@ export default function Pricing() {
             Simple pricing. Serious feedback.
           </h2>
           <p className="mt-5 text-lg text-[#5D5565] max-w-xl mx-auto">
-            Your first analysis is 99¢. Stay for the season.
+            Your first routine is free. Stay for the season.
           </p>
         </motion.div>
 

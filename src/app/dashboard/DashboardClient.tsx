@@ -50,7 +50,39 @@ interface VideoRecord {
     award_level: string;
     progression?: DashProgression | null;
     created_at?: string;
+    is_sample?: boolean | null;
+    unlocked_at?: string | null;
   }>;
+}
+
+/** A free sample report that has not been unlocked — the one thing to do next. */
+function SampleWaitingHero({ video }: { video: VideoRecord }) {
+  const a = video.analyses[0];
+  const who = video.dancer_name ? `${video.dancer_name}'s` : "Your";
+  return (
+    <motion.a
+      href={`/analysis/${video.id}#unlock`}
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+      className="block mb-8 rounded-3xl p-6 sm:p-8 border-2 border-gold-400/50 bg-gradient-to-br from-primary-600/20 via-accent-500/10 to-gold-500/15 hover:border-gold-400/80 transition-colors group"
+    >
+      <div className="flex flex-col sm:flex-row sm:items-center gap-6">
+        <div className="flex-1">
+          <p className="text-xs font-bold uppercase tracking-widest text-gold-400 mb-2">Free sample report</p>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white">
+            {who} score is {a?.total_score}/300. The reasons are one tap away.
+          </h2>
+          <p className="mt-2 text-surface-200 text-sm sm:text-base">
+            &ldquo;{video.routine_name || "Your routine"}&rdquo; — every note, the ranked fixes and a drill for each unlock from $1.99.
+          </p>
+        </div>
+        <div className="w-full sm:w-56 py-4 rounded-2xl font-extrabold text-lg text-center text-white bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 shadow-lg group-hover:opacity-90 transition-all">
+          Unlock the full report →
+        </div>
+      </div>
+    </motion.a>
+  );
 }
 
 const statusConfig: Record<
@@ -710,6 +742,10 @@ export default function DashboardClient({
              A parent with reports comes back for the STORY — the latest score,
              the delta, each dancer's season. The buy cards still exist, but
              below the work, not in front of it. ── */}
+        {(() => {
+          const waiting = videos.find((v) => v.analyses?.[0]?.is_sample && !v.analyses[0].unlocked_at);
+          return waiting ? <SampleWaitingHero video={waiting} /> : null;
+        })()}
         {hasAnalyzedReports ? (
           <SeasonHub videos={videos} />
         ) : credits.remaining > 0 ? (

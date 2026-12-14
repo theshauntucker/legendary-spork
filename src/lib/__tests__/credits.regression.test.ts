@@ -91,11 +91,13 @@ describe("getUserCredits — B2C regression (no studio membership)", () => {
 
     const result = await getUserCredits(client, "user-123", "dancer@example.com");
 
-    // Keys must be exactly the pre-studio set — no leaked studio fields.
-    expect(Object.keys(result).sort()).toEqual(
-      ["hasCredits", "isAdmin", "isBetaMember", "remaining", "totalCredits", "usedCredits"].sort()
-    );
-    expect(result).toEqual({
+    // No studio fields may leak into a B2C user's result. (The subscription
+    // fields — creditSource / expiresAt / billingPeriodStart — were added in
+    // Sep 2026 and are expected.)
+    expect(Object.keys(result)).not.toContain("source");
+    expect(Object.keys(result)).not.toContain("studioId");
+    expect(Object.keys(result)).not.toContain("studioSubscriptionStatus");
+    expect(result).toMatchObject({
       hasCredits: true,
       remaining: 3,
       isBetaMember: false,

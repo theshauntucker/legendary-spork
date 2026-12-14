@@ -212,12 +212,12 @@ export default async function GuidePage({
                 href="/signup"
                 className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 to-accent-500 px-6 py-3 font-semibold text-white hover:opacity-90 transition-opacity"
               >
-                Try your first analysis — 99¢
+                Score your first routine free
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
             <p className="mt-4 text-xs text-surface-200/60">
-              First analysis 99¢. Then $1.99 each, or $4.99/mo
+              First routine free. Full reports $1.99 each, or $4.99/mo
               for Season Member.
             </p>
           </div>

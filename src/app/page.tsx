@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import StageHero from "@/components/stage/StageHero";
 import ReviewStrip from "@/components/stage/ReviewStrip";
-import TwoWays from "@/components/stage/TwoWays";
+import SampleMoments from "@/components/stage/SampleMoments";
+import ProblemSolution from "@/components/stage/ProblemSolution";
+import HowScoringWorks from "@/components/stage/HowScoringWorks";
+import ReportPreview from "@/components/stage/ReportPreview";
 import SpotlightShowcase from "@/components/stage/SpotlightShowcase";
-import HowSpotlightWorks from "@/components/stage/HowSpotlightWorks";
 import StagePricing from "@/components/stage/StagePricing";
 import PrivacyStage from "@/components/stage/PrivacyStage";
 import StageFAQ, { FAQ_ITEMS } from "@/components/stage/StageFAQ";
@@ -21,19 +23,34 @@ const faqJsonLd = {
   mainEntity: FAQ_ITEMS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
 };
 
+/**
+ * Homepage — marketing first, in the order a parent decides (Dec 13 2026):
+ *   1. the problem and the offer (first routine free)
+ *   2. proof from real families
+ *   3. the SAMPLE — circled frames, what is free, what unlocks
+ *   4. the three questions families ask, answered
+ *   5. exactly how to use it, in three steps
+ *   6. the judge sheet that comes back
+ *   7. the price
+ *   8. the deeper option (Spotlight), privacy, FAQ
+ * One primary action throughout — score your first routine free. SEO copy
+ * lives in the FAQ at the bottom and on /guides, /events and /pricing.
+ */
 export default function Home() {
   return (
     <div data-stage-page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       <StageHero image={HERO_IMAGE} />
       <ReviewStrip />
-      <TwoWays />
-      <SpotlightShowcase />
-      <HowSpotlightWorks />
+      <SampleMoments />
+      <ProblemSolution />
+      <HowScoringWorks />
+      <ReportPreview />
       <StagePricing />
+      <SpotlightShowcase home />
       <PrivacyStage />
       <StageFAQ />
-      <FinalCurtain />
+      <FinalCurtain lead="scoring" />
       <StickyBottomCTA />
     </div>
   );

@@ -1,3 +1,4 @@
+import { isLockedSample } from "@/lib/sample-report";
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import RoutineProgressClient from "./RoutineProgressClient";
@@ -39,7 +40,7 @@ export default async function RoutineProgressPage({
   const videoIds = allVideos.map((v) => v.id);
   const { data: analyses } = await serviceClient
     .from("analyses")
-    .select("id, video_id, total_score, award_level, judge_scores, improvement_priorities, timeline_notes, created_at")
+    .select("id, video_id, total_score, award_level, judge_scores, improvement_priorities, timeline_notes, created_at, is_sample, unlocked_at")
     .in("video_id", videoIds)
     .order("created_at", { ascending: true });
 
@@ -71,8 +72,9 @@ export default async function RoutineProgressPage({
         dancerName: s.video.dancer_name ?? undefined,
         studioName: s.video.studio_name ?? undefined,
         judgeScores: s.analysis.judge_scores as Array<{ category: string; avg: number; max: number }> ?? [],
-        improvementPriorities: s.analysis.improvement_priorities as Array<{ priority: number; item: string; impact?: string; timeToFix?: string; trainingTip?: string }> ?? [],
-        timelineNotes: s.analysis.timeline_notes as Array<{ time: string; note: string }> ?? [],
+        // A locked sample report shows its score here, never its notes or fixes.
+        improvementPriorities: isLockedSample(s.analysis) ? [] : (s.analysis.improvement_priorities as Array<{ priority: number; item: string; impact?: string; timeToFix?: string; trainingTip?: string }> ?? []),
+        timelineNotes: isLockedSample(s.analysis) ? [] : (s.analysis.timeline_notes as Array<{ time: string; note: string }> ?? []),
       }))}
     />
   );

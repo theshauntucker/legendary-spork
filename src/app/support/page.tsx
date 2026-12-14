@@ -7,7 +7,7 @@ import RoutineXLogo from "@/components/RoutineXLogo";
 const FAQS: { q: string; a: string }[] = [
   {
     q: "What does my first analysis cost?",
-    a: "Your first complete analysis is a one-time 99¢ welcome price. After that it's $1.99 per analysis, 2 for $2.99, 5 for $9.99, or Season Member at $4.99/month for 4 analyses every month.",
+    a: "Your first routine is scored free and comes back as a sample report: the score, the award level, the judge sheet and one full note. A full report is $1.99, 5 are $9.99, or Season Member is $4.99/month for 4 full reports every month. Any of those unlocks your sample.",
   },
   {
     q: "How does the video analysis actually work?",

@@ -45,17 +45,29 @@ export async function isIntroOfferEligible(
   userId: string,
   userEmail?: string
 ): Promise<boolean> {
+  // Dec 13 2026: the offer is "first report free as a sample, unlock it at the
+  // regular price". The 99¢ intro is retired from every screen. Set
+  // INTRO_OFFER=1 in Vercel to bring it back without a deploy.
+  if (process.env.INTRO_OFFER !== "1") return false;
   if (isAdmin(userEmail)) return false;
+  return !(await hasCompletedPayment(serviceClient, userId));
+}
+
+/** True once the account has completed any purchase (Stripe or Apple). */
+export async function hasCompletedPayment(
+  serviceClient: SupabaseClient,
+  userId: string
+): Promise<boolean> {
   const { count, error } = await serviceClient
     .from("payments")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
     .eq("status", "completed");
   if (error) {
-    console.error("isIntroOfferEligible: payments lookup failed", error.message);
-    return false; // fail closed — regular pricing
+    console.error("hasCompletedPayment: payments lookup failed", error.message);
+    return true; // fail toward "paying customer" — never lock a report by mistake
   }
-  return (count ?? 0) === 0;
+  return (count ?? 0) > 0;
 }
 
 /**
@@ -259,11 +271,16 @@ export async function grantFreeCreditIfNew(
   userId: string,
   userEmail?: string
 ): Promise<boolean> {
-  // Oct 2026: the first analysis is 99¢. The gate lives HERE, not only in
-  // /api/free-credit — the dashboard, /api/credits and /api/analyze all call
-  // this as a "safety net" and were still handing every new account a free
-  // analysis. Set FREE_FIRST_ANALYSIS=1 in Vercel to bring the free one back.
-  if (process.env.FREE_FIRST_ANALYSIS !== "1") return false;
+  // Dec 13 2026: the first analysis is FREE again — as a sample report. The
+  // account's first run is scored in full; the report opens with the score,
+  // the judge sheet and one full note, and the rest unlocks with any regular
+  // purchase (see isSampleRun / unlockSampleReport below). The free months of
+  // Sep-Oct converted 0% because the whole report was free; the 99¢ month
+  // lost 17 of 23 signups at the pay screen. This keeps the free door and
+  // moves the ask to the moment they are looking at their own dancer's score.
+  // The gate lives HERE so every safety-net caller agrees. Set
+  // FREE_FIRST_ANALYSIS=0 in Vercel to switch the free sample off.
+  if (process.env.FREE_FIRST_ANALYSIS === "0") return false;
   if (isAdmin(userEmail)) return false;
 
   const { data: existing } = await serviceClient
@@ -281,6 +298,7 @@ export async function grantFreeCreditIfNew(
     total_credits: 1,
     used_credits: 0,
     is_beta_member: false,
+    sample_pending: true,
   });
   if (error) {
     // 23505 = another request granted it a split-second earlier. Fine.
@@ -289,7 +307,33 @@ export async function grantFreeCreditIfNew(
     }
     return false;
   }
-  console.log(`free-credit: granted first analysis to ${userId}`);
+  console.log(`free-credit: granted first analysis (sample) to ${userId}`);
+  // Welcome email with the exact steps — once per account, never blocks the grant.
+  if (userEmail && userEmail.includes("@")) {
+    try {
+      const { error: claimErr } = await serviceClient
+        .from("user_email_sends")
+        .insert({ user_id: userId, email_kind: "signup_welcome" });
+      if (!claimErr) {
+        const { sendSampleWelcomeEmail } = await import("@/lib/notifications");
+        const { data: u } = await serviceClient.auth.admin.getUserById(userId);
+        const meta = (u?.user?.user_metadata ?? {}) as Record<string, unknown>;
+        const name =
+          typeof meta.full_name === "string" ? meta.full_name : typeof meta.name === "string" ? meta.name : null;
+        const sent = await sendSampleWelcomeEmail(userEmail, name);
+        if (!sent) {
+          await serviceClient
+            .from("user_email_sends")
+            .delete()
+            .eq("user_id", userId)
+            .eq("email_kind", "signup_welcome")
+            .then(() => {}, () => {});
+        }
+      }
+    } catch (err) {
+      console.error("signup welcome email failed (credit still granted):", err);
+    }
+  }
   return true;
 }
 
@@ -486,3 +530,107 @@ export async function markSubscriptionExpires(
 export const SUBSCRIPTION_CREDITS = 4;
 
 export { BETA_CREDITS };
+
+
+// ─── Free sample report → paid unlock (Dec 13 2026) ─────────────────────────
+//
+// A new account's free credit is a SAMPLE credit (user_credits.sample_pending).
+// The run is scored exactly like a paid one — same model, same rubric, same
+// frames. The only difference is what the report page shows before it is
+// unlocked. Unlocking costs one regular credit, from any purchase.
+//
+// Who never gets a locked report: admins, studio members, anyone who has ever
+// completed a purchase, and every account whose credit predates this launch
+// (sample_pending defaults to false, so old free/gift credits stay full).
+
+/** Should the analysis about to be saved for this user be a locked sample? */
+export async function isSampleRun(
+  serviceClient: SupabaseClient,
+  userId: string,
+  userEmail?: string
+): Promise<boolean> {
+  try {
+    if (isAdmin(userEmail)) return false;
+    const { data: row, error } = await serviceClient
+      .from("user_credits")
+      .select("sample_pending")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error || !row?.sample_pending) return false;
+    if (await getStudioForUser(serviceClient, userId)) return false;
+    if (await hasCompletedPayment(serviceClient, userId)) return false;
+    return true;
+  } catch (err) {
+    console.error("isSampleRun failed — treating as a full report:", err);
+    return false;
+  }
+}
+
+/** The sample credit has been spent (or superseded by a purchase). */
+export async function clearSamplePending(serviceClient: SupabaseClient, userId: string): Promise<void> {
+  await serviceClient
+    .from("user_credits")
+    .update({ sample_pending: false })
+    .eq("user_id", userId)
+    .eq("sample_pending", true)
+    .then(() => {}, () => {});
+}
+
+export type UnlockResult =
+  | { ok: true; alreadyUnlocked: boolean; remaining: number }
+  | { ok: false; reason: "not_found" | "needs_credit" | "error"; message: string };
+
+/**
+ * Unlock a sample report with one regular credit.
+ *
+ * Order matters: the report is claimed first with a conditional update (only
+ * one caller can flip unlocked_at from NULL), THEN the credit is deducted. If
+ * the deduction fails the claim is released — a customer is never charged a
+ * credit without the report opening, and a double-tap can't charge two.
+ */
+export async function unlockSampleReport(
+  serviceClient: SupabaseClient,
+  userId: string,
+  videoId: string,
+  userEmail?: string
+): Promise<UnlockResult> {
+  const { data: analysis, error } = await serviceClient
+    .from("analyses")
+    .select("id, is_sample, unlocked_at")
+    .eq("video_id", videoId)
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) return { ok: false, reason: "error", message: error.message };
+  if (!analysis) return { ok: false, reason: "not_found", message: "Report not found" };
+
+  const credits = await getUserCredits(serviceClient, userId, userEmail);
+  if (!analysis.is_sample || analysis.unlocked_at) {
+    return { ok: true, alreadyUnlocked: true, remaining: credits.remaining };
+  }
+  if (!credits.hasCredits) {
+    return { ok: false, reason: "needs_credit", message: "No credits on this account yet" };
+  }
+
+  const { data: claimed, error: claimErr } = await serviceClient
+    .from("analyses")
+    .update({ unlocked_at: new Date().toISOString() })
+    .eq("id", analysis.id)
+    .is("unlocked_at", null)
+    .select("id");
+  if (claimErr) return { ok: false, reason: "error", message: claimErr.message };
+  if (!claimed || claimed.length === 0) {
+    // Another request unlocked it a moment ago — that request owns the charge.
+    return { ok: true, alreadyUnlocked: true, remaining: credits.remaining };
+  }
+
+  try {
+    await useCredit(serviceClient, userId, userEmail);
+  } catch (err) {
+    await serviceClient.from("analyses").update({ unlocked_at: null }).eq("id", analysis.id);
+    return { ok: false, reason: "error", message: err instanceof Error ? err.message : "Could not use a credit" };
+  }
+  console.log(`sample-unlock: ${userId} unlocked report ${videoId}`);
+  return { ok: true, alreadyUnlocked: false, remaining: Math.max(0, credits.remaining - 1) };
+}
