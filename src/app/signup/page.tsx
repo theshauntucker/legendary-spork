@@ -101,6 +101,10 @@ function SignupForm() {
       body: JSON.stringify({ type: "signup", email, name, referralCode: referralCode.trim() || undefined }),
     }).catch(() => {});
 
+    // Copy the first-touch campaign tags (utm cookie) onto the new account.
+    // Tracking only, fire and forget: it can never hold up a signup.
+    fetch("/api/attribution", { method: "POST", keepalive: true }).catch(() => {});
+
     // Record referral code if present (fire and forget)
     if (referralCode.trim()) {
       fetch("/api/referral", {

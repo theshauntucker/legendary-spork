@@ -77,6 +77,8 @@ function JoinForm() {
             return;
           }
         }
+        // Copy the first-touch campaign tags onto the new account (tracking only)
+        fetch("/api/attribution", { method: "POST", keepalive: true }).catch(() => {});
       } else {
         const { error: siErr } = await supabase.auth.signInWithPassword({ email, password });
         if (siErr) {

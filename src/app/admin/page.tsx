@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { createClient as createRawSupabaseClient } from "@supabase/supabase-js";
 import AdminClient from "./AdminClient";
+import { ATTRIBUTION_LIVE_SINCE, rollUpSources } from "@/lib/attribution";
 
 export default async function AdminPage() {
   const supabase = await createClient();
@@ -30,17 +31,22 @@ export default async function AdminPage() {
     { data: affiliates },
     { data: activeSubsRows },
     { data: studioCreditsRows },
+    { data: attributionRows },
   ] = await Promise.all([
     serviceClient.from("user_credits").select("*").order("created_at", { ascending: false }),
     serviceClient.from("payments").select("*").order("created_at", { ascending: false }),
     serviceClient.from("videos").select("id, user_id, routine_name, style, entry_type, status, created_at").order("created_at", { ascending: false }),
     serviceClient.from("analyses").select("id, video_id, user_id, total_score, award_level, created_at").order("created_at", { ascending: false }),
-    adminClient.auth.admin.listUsers(),
+    // perPage: the default is 50, which silently hid every account past the
+    // first page from the member count and the source table below.
+    adminClient.auth.admin.listUsers({ perPage: 1000 }),
     serviceClient.from("affiliates").select("*").order("created_at", { ascending: false }),
     // Active subscriptions snapshot for MRR — status=active AND not canceled-at-period-end
     serviceClient.from("subscriptions").select("user_id, status, cancel_at_period_end").eq("status", "active"),
     // Studio credit pools for studio MRR
     serviceClient.from("studio_credits").select("studio_id, subscription_status, stripe_subscription_id"),
+    // First-touch campaign tags captured at signup (social bios, reels)
+    serviceClient.from("signup_attribution").select("user_id, utm_source, utm_medium, utm_campaign"),
   ]);
 
   const allUsers = authUsers?.users ?? [];
@@ -106,6 +112,17 @@ export default async function AdminPage() {
   const convertedUsers = userRecords.filter(u => u.hasConverted).length;
   const conversionRate = allUsers.length > 0 ? Math.round((convertedUsers / allUsers.length) * 100) : 0;
 
+  // Signups by source: which link produced accounts, reports and payers.
+  const signupSources = rollUpSources(
+    attributionRows ?? [],
+    new Map(userRecords.map((u) => [u.id, { ranReport: u.analysisCount > 0, paid: u.hasConverted }]))
+  );
+  const taggedIds = new Set((attributionRows ?? []).map((r) => r.user_id));
+  const trackingStart = new Date(ATTRIBUTION_LIVE_SINCE).getTime();
+  const untaggedSignups = allUsers.filter(
+    (u) => new Date(u.created_at).getTime() >= trackingStart && !taggedIds.has(u.id)
+  ).length;
+
   // Recent activity (last 10 events combined)
   const recentPayments = allPayments.slice(0, 10).map(p => ({
     type: "payment" as const,
@@ -157,6 +174,8 @@ export default async function AdminPage() {
         createdAt: a.created_at,
       }))}
       recentActivity={recentActivity}
+      signupSources={signupSources}
+      untaggedSignups={untaggedSignups}
       stats={{
         totalRevenue,
         singleRevenue,

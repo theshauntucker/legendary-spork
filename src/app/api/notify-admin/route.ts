@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { notifyNewSignup } from "@/lib/notifications";
 import { rateLimit, clientKey, escapeHtml } from "@/lib/internal-auth";
+import { UTM_COOKIE, decodeFirstTouch, sourceLabel } from "@/lib/attribution";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,9 @@ export async function POST(request: NextRequest) {
     if (type === "signup" && typeof email === "string" && email.includes("@")) {
       const safeEmail = escapeHtml(email.slice(0, 200));
       const safeName = escapeHtml(String(name ?? "Unknown").slice(0, 120));
-      await notifyNewSignup(safeEmail, safeName);
+      // Where they came from: the first-touch campaign cookie, if any.
+      const source = escapeHtml(sourceLabel(decodeFirstTouch(request.cookies.get(UTM_COOKIE)?.value)));
+      await notifyNewSignup(safeEmail, safeName, source);
     }
 
     return NextResponse.json({ ok: true });
