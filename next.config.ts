@@ -33,12 +33,23 @@ const nextConfig: NextConfig = {
       "/u/:path*",
       "/threads/:path*",
       "/choreographers/:path*",
+      // Last Coda pages, removed Dec 13 2026: the public studio profile
+      // (not the Studio product, which lives under /studio) and the
+      // competition check-in.
+      "/studios/:path*",
     ];
-    return gone.map((source) => ({
-      source,
-      destination: "/dashboard",
-      permanent: true,
-    }));
+    return [
+      ...gone.map((source) => ({
+        source,
+        destination: "/dashboard",
+        permanent: true,
+      })),
+      {
+        source: "/events/:eventId/checkin",
+        destination: "/events/:eventId",
+        permanent: true,
+      },
+    ];
   },
   async headers() {
     return [

@@ -38,6 +38,7 @@ Decided but not built: Yearly Pass $99.99/yr and Lifetime Member $249 (unlimited
 - Next.js App Router (`src/app/`), Tailwind, Supabase (`xkckvrbxaessudolxhte`), Stripe (web), StoreKit via Capacitor (iPhone), Resend, Vercel (auto-deploys `main`).
 - Never pass Tailwind class strings as props; use a `variant` prop with hardcoded classes.
 - Add-only database changes. When adding a payment type, widen the `payments` check constraint first.
+- Coda's old tables live in the `coda_archive` schema (moved Dec 13 2026, not exposed by the API; record and undo in `supabase-security-coda-archive-2026-12-13.sql`). `profiles`, `studios`, `notifications` and `admin_ghosts` stay in `public` because live code reads them. Credit and Spotlight RPCs are service-role only: call them with the service client.
 
 ## Build and ship
 - `npm install --include=dev`, then `NODE_ENV= npm run build` (the shell sets NODE_ENV=production, which skips devDependencies). pnpm is not installed.
