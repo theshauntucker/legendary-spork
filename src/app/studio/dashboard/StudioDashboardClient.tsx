@@ -117,7 +117,7 @@ export default function StudioDashboardClient({
               </p>
               <p className="text-sm text-gold-100/80 mt-0.5">
                 Your credit pool stays empty until our team activates your studio.
-                Takes about 30 seconds.
+                Email danceroutinex@gmail.com to get it switched on.
               </p>
             </div>
             <a
