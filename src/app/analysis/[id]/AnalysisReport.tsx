@@ -568,7 +568,7 @@ export default function AnalysisReport({ analysis }: { analysis: AnalysisData })
   };
 
   return (
-    <div className="min-h-screen py-12 px-4">
+    <div className="min-h-screen py-12 px-4" data-rx-stage={analysis.locked ? "sample-locked" : "report-open"}>
       <div className="fixed inset-0 -z-10">
         <div className="absolute top-1/4 left-1/3 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
         <div className="absolute bottom-1/4 right-1/3 w-96 h-96 bg-accent-500/10 rounded-full blur-3xl" />

@@ -13,8 +13,8 @@ const STEPS = [
   },
   {
     n: "2",
-    title: "Tap Score a Routine",
-    body: "Create your free account, choose the video, and pick the style, age division and solo or group. No card. The video stays on your phone — only still frames are sent.",
+    title: "Choose the video",
+    body: "Create your free account, choose the video, pick the style, age division and solo or group, and tap Analyze My Routine. No card. The video stays on your phone — only still frames are sent.",
   },
   {
     n: "3",

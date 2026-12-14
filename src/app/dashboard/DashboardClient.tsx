@@ -62,6 +62,7 @@ function SampleWaitingHero({ video }: { video: VideoRecord }) {
   return (
     <motion.a
       href={`/analysis/${video.id}#unlock`}
+      data-rx-stage="sample-waiting"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
