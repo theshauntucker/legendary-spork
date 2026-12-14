@@ -8,10 +8,10 @@ import RoutineXLogo from "@/components/RoutineXLogo";
 import WaitRoomPrompt from "@/components/WaitRoomPrompt";
 
 const stages = [
-  { key: "uploaded", label: "Video uploaded", icon: Video },
-  { key: "processing", label: "Analyzing your routine...", icon: Cpu },
-  { key: "ready", label: "Preprocessing complete", icon: Cpu },
-  { key: "analyzed", label: "Analysis ready!", icon: BarChart3 },
+  { key: "uploaded", label: "Frames received", icon: Video },
+  { key: "processing", label: "Three judges are scoring your routine", icon: Cpu },
+  { key: "ready", label: "Building your report", icon: Cpu },
+  { key: "analyzed", label: "Report ready", icon: BarChart3 },
 ];
 
 export default function ProcessingPage() {
@@ -131,25 +131,32 @@ export default function ProcessingPage() {
 
         <h1 className="text-2xl font-bold font-[family-name:var(--font-display)] mb-2">
           {status === "analyzed"
-            ? "Analysis Complete!"
+            ? "Your Report Is Ready"
             : status === "error" && queued
             ? "The Judges Are Backed Up"
             : status === "error"
             ? "Something Went Wrong"
-            : "Analyzing Your Routine"}
+            : "The Judges Are Scoring Your Routine"}
         </h1>
 
         <p className="text-surface-200 mb-8">
           {status === "analyzed"
-            ? "Your full scorecard is ready. Redirecting..."
+            ? "Opening it now..."
             : status === "error" && queued
             ? "Your routine is safely in the queue and will be scored automatically. We'll email you the moment your report is ready — you can close this page."
             : status === "error"
             ? "There was an issue processing your video. You can retry or re-upload."
             : stuckMinutes >= 3
-            ? "Still working — longer routines can take a few extra minutes..."
-            : "Our AI is watching your routine and scoring every moment. This usually takes 1-3 minutes."}
+            ? "Still scoring — longer routines take a few extra minutes. No need to refresh. Your report opens here by itself, and we email it to you too."
+            : "Hang tight — this takes 1 to 3 minutes. Stay on this page and your report opens by itself."}
         </p>
+
+        {status === "processing" && (
+          <div className="-mt-4 mb-8 space-y-1 text-xs text-surface-200/80">
+            <p>Need to go? That&apos;s fine. We&apos;ll email you the moment it&apos;s ready.</p>
+            <p>Your video is still on your phone. Only still frames were sent.</p>
+          </div>
+        )}
 
         {/* Stage progress */}
         {(status !== "error" || queued) && (

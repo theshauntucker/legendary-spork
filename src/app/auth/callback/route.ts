@@ -30,8 +30,8 @@ export async function GET(request: Request) {
           );
         }
 
-        // First analysis is 99¢ (Oct 2026) — no free credit on arrival. The
-        // dashboard and upload page show the one-time 99¢ welcome price.
+        // First routine is free (Dec 2026). The dashboard and upload page grant
+        // the sample credit and send the welcome email on arrival.
 
         if (next === "/dashboard" || next === "/") {
           const { data: profile } = await serviceClient

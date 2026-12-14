@@ -14,6 +14,11 @@ export const dynamic = "force-dynamic";
  * cards — posts here. One written note earns the account a free analysis,
  * once ever. The `feedback_rewards` primary key is what enforces "once".
  *
+ * Dec 13 2026: the reward is for PAYING families only. A new account's first
+ * routine is a free sample that unlocks with a credit — a free credit for one
+ * sentence in the wait room would open that sample for nothing. Anyone can
+ * still leave a note; only an account with a completed purchase earns from it.
+ *
  * GET  → { rewardAvailable } so a prompt knows whether it can promise a credit.
  * POST → records the note, pays out if it qualifies, tells Shaun.
  */
@@ -22,6 +27,17 @@ const KINDS = new Set(["pre_analysis", "report_rating", "milestone", "idea"]);
 
 /** A note has to say something real before it buys an analysis. */
 const MIN_REWARDABLE = 15;
+
+/** True only for an account with a completed purchase (fails closed). */
+async function hasPaid(serviceClient: Awaited<ReturnType<typeof createServiceClient>>, userId: string): Promise<boolean> {
+  const { count, error } = await serviceClient
+    .from("payments")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .eq("status", "completed");
+  if (error) return false;
+  return (count ?? 0) > 0;
+}
 
 export async function GET() {
   const supabase = await createClient();
@@ -36,8 +52,11 @@ export async function GET() {
     .select("user_id")
     .eq("user_id", user.id)
     .maybeSingle();
+  if (data) return NextResponse.json({ rewardAvailable: false });
 
-  return NextResponse.json({ rewardAvailable: !data });
+  // Never promise a credit the POST below will not pay.
+  const paid = await hasPaid(serviceClient, user.id);
+  return NextResponse.json({ rewardAvailable: paid });
 }
 
 export async function POST(request: NextRequest) {
@@ -103,7 +122,7 @@ export async function POST(request: NextRequest) {
   // Insert-first, grant-second: the primary key collision is the lock, so
   // two tabs racing each other can only ever produce one free analysis.
   let creditGranted = false;
-  if (note.length >= MIN_REWARDABLE) {
+  if (note.length >= MIN_REWARDABLE && (await hasPaid(serviceClient, user.id))) {
     const { error: rewardError } = await serviceClient
       .from("feedback_rewards")
       .insert({ user_id: user.id, credits: 1, feedback_note_id: inserted.id });

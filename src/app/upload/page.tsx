@@ -405,6 +405,7 @@ function UploadPageInner() {
           {searchParams.get("welcome") === "free" && creditInfo?.hasCredits === true && (
             <motion.div
               initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.15 }}
+              data-rx-stage="free-ready"
               className="mt-6 mx-auto max-w-md rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4 text-left"
             >
               <p className="text-sm font-bold text-white">✨ Your first routine is free.</p>

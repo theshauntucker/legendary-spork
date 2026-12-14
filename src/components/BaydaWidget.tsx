@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
 
-type CtaKey = "signup" | "spotlight" | "sample" | "pricing" | "upload" | "season" | "studio" | "founder";
+type CtaKey = "signup" | "unlock" | "spotlight" | "sample" | "pricing" | "upload" | "season" | "studio" | "founder";
 
 interface Message {
   role: "user" | "assistant";
@@ -29,11 +29,13 @@ function baydaSessionKey(): string {
 /* ── Conversion buttons Bayda can attach to a reply ─────────────────────── */
 const CTAS: Record<CtaKey, { label: string; href: string }> = {
   signup: { label: "Score my first routine free →", href: "/signup?utm_source=bayda" },
+  // On a report page this jumps to the prices on that report (see ctaHref).
+  unlock: { label: "Unlock my full report →", href: "/dashboard" },
   spotlight: { label: "Get the Spotlight breakdown — $14.99 →", href: "/spotlight?utm_source=bayda" },
   sample: { label: "See a sample report →", href: "/sample-analysis" },
-  pricing: { label: "See plans & pricing →", href: "/pricing" },
+  pricing: { label: "See plans & pricing →", href: "/pricing#pricing" },
   upload: { label: "Upload a routine →", href: "/upload" },
-  season: { label: "Become a Season Member →", href: "/pricing" },
+  season: { label: "Become a Season Member — $4.99/mo →", href: "/pricing#pricing" },
   studio: { label: "Start the 30-day Studio trial →", href: "/studio/signup" },
   founder: {
     label: "Email the founder →",
@@ -305,6 +307,12 @@ export default function BaydaWidget() {
             messages: apiMessages.map((m) => ({ role: m.role, content: m.content })),
             isFirstMessage: isFirstUserMessage,
             page: typeof window !== "undefined" ? window.location.pathname : undefined,
+            // Which screen is open (free sample, full report, first upload) —
+            // the page marks itself with data-rx-stage. Never report content.
+            stage:
+              typeof document !== "undefined"
+                ? document.querySelector("[data-rx-stage]")?.getAttribute("data-rx-stage") || undefined
+                : undefined,
             sessionKey: baydaSessionKey(),
           }),
         });
@@ -488,8 +496,17 @@ export default function BaydaWidget() {
                   <>
                     {msg.cta && CTAS[msg.cta] && (
                       <a
-                        href={CTAS[msg.cta].href}
-                        onClick={() => trackCta(msg.cta as string)}
+                        href={
+                          // On a report, "unlock" jumps straight to that report's prices.
+                          msg.cta === "unlock" && typeof window !== "undefined" && window.location.pathname.startsWith("/analysis/")
+                            ? "#unlock"
+                            : CTAS[msg.cta].href
+                        }
+                        onClick={() => {
+                          trackCta(msg.cta as string);
+                          // Same-page jump: get the chat out of the way so they see the prices.
+                          if (msg.cta === "unlock" && window.location.pathname.startsWith("/analysis/")) setIsOpen(false);
+                        }}
                         className="flex w-full items-center justify-center rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-lg transition-transform hover:scale-[1.02] active:scale-[0.98]"
                         style={{ background: "linear-gradient(135deg, #9333EA, #EC4899, #F59E0B)" }}
                       >

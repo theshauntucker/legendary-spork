@@ -520,7 +520,7 @@ export async function sendWelcomeEmail(
           <!-- OPENER -->
           <tr>
             <td style="padding:32px 40px 8px 40px;">
-              <p style="margin:0 0 16px 0;font-size:17px;line-height:1.6;color:#f3f4f6;">${safeFirstName ? `Welcome, ${safeFirstName}.` : "Welcome."}</p>
+              <p style="margin:0 0 16px 0;font-size:17px;line-height:1.6;color:#f3f4f6;">${safeFirstName ? `Thank you, ${safeFirstName}.` : "Thank you."} Your purchase keeps RoutineX going, and we do not take it for granted.</p>
               <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
                 ${planLine}
               </p>
@@ -550,7 +550,7 @@ export async function sendWelcomeEmail(
                   </td>
                   <td style="padding:14px 0 14px 16px;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
                     <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Competition-style scoring</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Three simulated judges score Technique, Performance, Choreography, and Overall Impression. You get a score out of 300 and an award level: Gold, High Gold, Platinum, or Diamond.</div>
+                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Three simulated judges score Technique, Performance, Choreography, and Overall Impression. You get a score out of 300 and an award level: High Gold, Platinum, or Diamond.</div>
                   </td>
                 </tr>
                 <tr>
@@ -1351,6 +1351,29 @@ export async function sendReportReadyEmail(
 }
 
 /**
+ * The product and price list — ONE copy, used by every welcome email so the
+ * site, the app and the inbox always say the same thing. If a price changes,
+ * change it here, in src/app/api/checkout/route.ts, in src/lib/iap-products.ts
+ * and in the Bayda prompt.
+ */
+const PRICE_ROWS: Array<[string, string, string]> = [
+  ["Your first routine", "Free", "A sample report: the score, all three judges, every circled moment, one note in full."],
+  ["One full report", "$1.99", "Every note, the ranked fixes, a drill for each, the PDF. Also unlocks your sample."],
+  ["Season Member", "$4.99 / month", "4 full reports every month, practice plans and the Season Tracker. Cancel any time."],
+  ["Competition Pack", "$9.99", "5 full reports. No subscription. They never expire."],
+  ["Spotlight", "$14.99", "One dancer, in depth: the correction drawn on her own frames, drills and a four-week plan."],
+];
+const PRICE_TABLE_HTML = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${PRICE_ROWS.map(
+  ([name, price, body]) => `<tr>
+              <td valign="top" style="padding:11px 12px 11px 0;border-bottom:1px solid rgba(255,255,255,0.07);">
+                <div style="font-size:15px;font-weight:700;color:#FFFFFF;">${name}</div>
+                <div style="margin-top:3px;font-size:13px;line-height:1.5;color:#A1A1AA;">${body}</div>
+              </td>
+              <td valign="top" align="right" style="padding:11px 0;border-bottom:1px solid rgba(255,255,255,0.07);font-size:15px;font-weight:800;color:#FBBF24;white-space:nowrap;">${price}</td>
+            </tr>`
+).join("")}</table>`;
+
+/**
  * The free sample report email. Same payoff as the paid one — the score is in
  * the subject line — and one job after that: get them back to the report
  * while the frames are still there (they are deleted within 24 hours).
@@ -1452,25 +1475,29 @@ export async function sendSampleWelcomeEmail(
         <tr><td style="height:5px;background:linear-gradient(90deg,#9333EA,#EC4899,#F59E0B);line-height:5px;font-size:0;">&nbsp;</td></tr>
         <tr><td style="padding:34px 34px 0 34px;">
           <div style="font-size:12px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;">Welcome to RoutineX</div>
-          <h1 style="margin:12px 0 0 0;font-family:Georgia,'Times New Roman',serif;font-weight:800;font-size:28px;line-height:1.2;color:#FFFFFF;">${safeFirst ? `${safeFirst}, your` : "Your"} first routine is on us.</h1>
-          <p style="margin:16px 0 0 0;font-size:16px;line-height:1.65;color:#E4E4E7;">A score sheet gives you a number after the competition is over. RoutineX gives you the number <em>and the reasons</em> at practice, while there is still time to fix them.</p>
+          <h1 style="margin:12px 0 0 0;font-family:Georgia,'Times New Roman',serif;font-weight:800;font-size:28px;line-height:1.2;color:#FFFFFF;">Thank you${safeFirst ? `, ${safeFirst}` : ""}. Your first routine is on us.</h1>
+          <p style="margin:16px 0 0 0;font-size:16px;line-height:1.65;color:#E4E4E7;">Thank you for trusting RoutineX with your dancer&rsquo;s routine. It means a lot, and we will make it worth it.</p>
+          <p style="margin:12px 0 0 0;font-size:16px;line-height:1.65;color:#E4E4E7;">A score sheet gives you a number after the competition is over. RoutineX gives you the number <em>and the reasons</em> at practice, while there is still time to fix them.</p>
         </td></tr>
         <tr><td style="padding:22px 34px 0 34px;">
           <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;margin-bottom:4px;">How to do it</div>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
             ${step(1, "Film the routine on your phone", "One full run-through, whole body in the shot, phone held sideways. Studio, practice clothes and no costume are all fine.")}
-            ${step(2, "Open RoutineX and tap Score a Routine", "Pick the video, then choose the style, age division and solo or group. That tells the judges what to look for.")}
-            ${step(3, "Read the sample report", "About two minutes later you get a score out of 300, the award level, all three judges, and the first moment circled on the frame.")}
+            ${step(2, "Choose the video", "In the iPhone app tap Analyze. On routinex.org tap Upload a Routine. Then pick the style, age division and solo or group, and tap Analyze My Routine.")}
+            ${step(3, "Read your sample report", "Stay on the screen for one to three minutes and it opens by itself: a score out of 300, the award level, all three judges, and the first moment circled on the frame. We email it to you too.")}
           </table>
         </td></tr>
         <tr><td align="center" style="padding:24px 34px 6px 34px;">
           <a href="https://routinex.org/upload?welcome=free" style="display:inline-block;background:linear-gradient(135deg,#9333EA,#EC4899,#F59E0B);color:#FFFFFF;font-size:16px;font-weight:700;text-decoration:none;padding:15px 40px;border-radius:999px;">Score My First Routine &mdash; Free &rarr;</a>
         </td></tr>
-        <tr><td style="padding:26px 34px 0 34px;">
+        <tr><td style="padding:28px 34px 0 34px;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;margin-bottom:8px;">What RoutineX offers</div>
+          ${PRICE_TABLE_HTML}
+        </td></tr>
+        <tr><td style="padding:24px 34px 0 34px;">
           <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;margin-bottom:10px;">Questions people ask first</div>
-          ${qa("Is it really free?", "Yes. Your first routine is scored free, no card. You see the score, the judge sheet and one full note. The rest of the report unlocks from $1.99.")}
+          ${qa("Is it really free?", "Yes. Your first routine is scored free, no card. You see the score, the judge sheet, every circled moment and one full note. The rest of that report unlocks from $1.99.")}
           ${qa("Does my video get uploaded?", "No. The video stays on your phone. Only still frames are analyzed, and they are deleted within 24 hours.")}
-          ${qa("What does it cost after that?", "One report is $1.99. Five are $9.99. Season Member is $4.99 a month for 4 reports plus practice plans. Cancel any time.")}
           ${qa("Is the score the same as a competition score?", "It is a practice estimate scored the way a competition panel scores, so you know what to work on before the real one.")}
         </td></tr>
         <tr><td style="padding:14px 34px 28px 34px;font-size:14px;line-height:1.6;color:#A1A1AA;">
