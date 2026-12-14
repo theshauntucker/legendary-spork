@@ -10,6 +10,7 @@ import PrivacyStage from "@/components/stage/PrivacyStage";
 import StageFAQ, { FAQ_ITEMS } from "@/components/stage/StageFAQ";
 import FinalCurtain from "@/components/stage/FinalCurtain";
 import StickyBottomCTA from "@/components/StickyBottomCTA";
+import StageMotion from "@/components/stage/StageMotion";
 import { HERO_IMAGE } from "@/lib/stage-assets";
 
 export const metadata: Metadata = {
@@ -50,6 +51,7 @@ export default function Home() {
       <StageFAQ />
       <FinalCurtain lead="scoring" />
       <StickyBottomCTA />
+      <StageMotion />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { startCheckout, type CheckoutType } from "@/lib/checkout";
 
@@ -28,12 +28,12 @@ export default function StagePricing() {
   return (
     <section id="pricing" className="relative scroll-mt-24 py-20 sm:py-28">
       <div className="st-wrap">
-        <p className="st-runner">Pricing</p>
-        <h2 className="st-h2 mt-3">Free to start. $1.99 for a full report.</h2>
-        <p className="st-lede mt-5">No card to start, no subscription required. Pay only when you want the whole report.</p>
+        <p className="st-runner" data-reveal>Pricing</p>
+        <h2 className="st-h2 mt-3" data-reveal style={{ "--d": 1 } as CSSProperties}>Free to start. $1.99 for a full report.</h2>
+        <p className="st-lede mt-5" data-reveal style={{ "--d": 2 } as CSSProperties}>No card to start, no subscription required. Pay only when you want the whole report.</p>
 
         <div className="mt-12 grid gap-8 lg:grid-cols-2 lg:gap-10">
-          <div className="relative overflow-hidden rounded-3xl border border-pink-400/25 bg-[linear-gradient(160deg,rgba(147,51,234,0.12),rgba(236,72,153,0.08)_50%,transparent)] p-7 sm:p-9">
+          <div data-reveal className="relative overflow-hidden rounded-3xl border border-pink-400/25 bg-[linear-gradient(160deg,rgba(147,51,234,0.12),rgba(236,72,153,0.08)_50%,transparent)] p-7 sm:p-9">
             <div className="st-pool -right-10 -top-10 h-56 w-56 bg-[radial-gradient(closest-side,rgba(236,72,153,0.25),transparent)]" />
             <p className="text-sm text-pink-200/90">Routine scoring · start here</p>
             <div className="mt-2 flex items-baseline gap-3">
@@ -62,7 +62,7 @@ export default function StagePricing() {
             {err && <p className="mt-3 text-sm text-pink-300">{err} <Link href="/signup" className="underline">Create an account</Link></p>}
           </div>
 
-          <div className="relative self-start overflow-hidden rounded-3xl border border-amber-300/25 bg-[linear-gradient(160deg,rgba(251,191,36,0.08),rgba(236,72,153,0.06)_50%,transparent)] p-7 sm:p-9">
+          <div data-reveal style={{ "--d": 1.5 } as CSSProperties} className="relative self-start overflow-hidden rounded-3xl border border-amber-300/25 bg-[linear-gradient(160deg,rgba(251,191,36,0.08),rgba(236,72,153,0.06)_50%,transparent)] p-7 sm:p-9">
             <div className="st-pool -right-10 -top-10 h-56 w-56 bg-[radial-gradient(closest-side,rgba(251,191,36,0.25),transparent)]" />
             <p className="text-sm text-amber-200/80">RoutineX Spotlight · go deeper on one dancer</p>
             <div className="mt-2 flex items-baseline gap-3">

@@ -48,11 +48,11 @@ export default function ReportPreview() {
   return (
     <section id="report" className="relative scroll-mt-24 overflow-hidden py-20 sm:py-28">
       <div className="st-wrap grid gap-x-16 gap-y-10 lg:grid-cols-[1fr_1.05fr]">
-        <div className="lg:col-start-1 lg:row-start-1 lg:self-end">
+        <div className="lg:col-start-1 lg:row-start-1 lg:self-end" data-reveal>
           <p className="st-runner">What you get back</p>
           <h2 className="st-h2 mt-3">A judge&apos;s sheet you can actually use.</h2>
         </div>
-        <div className="order-3 lg:order-none lg:col-start-1 lg:row-start-2">
+        <div className="order-3 lg:order-none lg:col-start-1 lg:row-start-2" data-reveal>
           <ul className="space-y-6">
             {POINTS.map(([t, b]) => (
               <li key={t} className="flex gap-4">

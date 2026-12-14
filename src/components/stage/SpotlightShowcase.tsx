@@ -3,12 +3,16 @@ import AnnotatedFrame from "@/components/spotlight/AnnotatedFrame";
 import { formatTime } from "@/lib/spotlight/landmarks";
 import { SAMPLE } from "@/lib/spotlight/sample";
 import { DEMO_FRAMES } from "@/lib/spotlight/demo";
+import MoveRail from "@/components/stage/MoveRail";
+import type { CSSProperties } from "react";
 
 /**
  * The product, shown. Annotated frames in a horizontal rail — the lines on
  * the dancer are the memorable thing, so everything around them stays quiet.
  * Uses the public sample report when it exists, otherwise the demo frames
- * (generated photographs run through the real tracker).
+ * (generated photographs run through the real tracker, labelled as a demo on
+ * every frame). The rail steps with arrows and dots; each frame's lines
+ * trace in when it scrolls into view.
  */
 export default function SpotlightShowcase({ home = false }: { home?: boolean }) {
   const { report, frames, urls } = SAMPLE;
@@ -20,7 +24,7 @@ export default function SpotlightShowcase({ home = false }: { home?: boolean }) 
     <section id="spotlight" className="relative py-20 sm:py-28">
       <div className="st-wrap">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,22rem)_1fr] lg:gap-14">
-          <div className="lg:sticky lg:top-28 lg:self-start">
+          <div className="lg:sticky lg:top-28 lg:self-start" data-reveal>
             <p className="st-runner">{home ? "Want to go deeper? RoutineX Spotlight" : "RoutineX Spotlight"}</p>
             <h2 className="st-h2 mt-3">{home ? "One dancer. The fix drawn right on the picture." : "The breakdown, drawn on her."}</h2>
             {home ? (
@@ -55,13 +59,13 @@ export default function SpotlightShowcase({ home = false }: { home?: boolean }) 
             {!report && <p className="mt-4 text-xs text-zinc-400">Demo · AI-generated figure · real pose measurements</p>}
           </div>
           <div className="min-w-0">
-            <div className="st-rail -mr-5 pr-5 sm:-mr-8 sm:pr-8">
-              {cards.map((c) => (
-                <figure key={c.key} className="w-[82vw] max-w-[640px] sm:w-[560px]">
+            <MoveRail>
+              {cards.map((c, i) => (
+                <figure key={c.key} className="w-[82vw] max-w-[640px] sm:w-[560px] lg:w-[640px]" data-reveal="frame" style={{ "--d": Math.min(i, 1) } as CSSProperties}>
                   <div className="relative">
-                    <AnnotatedFrame src={c.src} pose={c.pose} annotations={c.annotations} w={c.w} h={c.h} className="st-frame" alt={c.title} />
+                    <AnnotatedFrame src={c.src} pose={c.pose} annotations={c.annotations} w={c.w} h={c.h} className="st-frame" alt={c.title} draw />
                     {!report && (
-                      <p className="pointer-events-none absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-full bg-black/80 px-3 py-1.5 text-[11px] font-medium leading-snug tracking-wide text-zinc-100 ring-1 ring-white/20">
+                      <p className="pointer-events-none absolute left-3 top-3 max-w-[calc(100%-1.5rem)] whitespace-nowrap rounded-full bg-black/80 px-2.5 py-1.5 text-[10px] font-medium leading-snug tracking-wide text-zinc-100 ring-1 ring-white/20 sm:px-3 sm:text-[11px]">
                         Demo · AI-generated figure · real pose measurements
                       </p>
                     )}
@@ -73,7 +77,7 @@ export default function SpotlightShowcase({ home = false }: { home?: boolean }) 
                   <p className={`mt-1 text-sm leading-relaxed text-zinc-400 ${home ? "line-clamp-2" : "line-clamp-3"}`}>{c.analysis}</p>
                 </figure>
               ))}
-            </div>
+            </MoveRail>
           </div>
         </div>
       </div>

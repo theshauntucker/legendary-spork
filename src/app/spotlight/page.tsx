@@ -7,6 +7,7 @@ import FinalCurtain from "@/components/stage/FinalCurtain";
 import { ARABESQUE_IMAGE, SPOTLIGHT_IMAGE } from "@/lib/stage-assets";
 import StageImage from "@/components/stage/StageImage";
 import { SAMPLE } from "@/lib/spotlight/sample";
+import StageMotion from "@/components/stage/StageMotion";
 
 export const metadata: Metadata = {
   title: "RoutineX Spotlight — a frame-by-frame technique breakdown of one dancer, $14.99",
@@ -99,6 +100,7 @@ export default function SpotlightPage() {
       </section>
 
       <FinalCurtain />
+      <StageMotion />
     </div>
   );
 }

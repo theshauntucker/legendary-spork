@@ -7,7 +7,7 @@ export default function FinalCurtain({ lead = "spotlight" }: { lead?: "spotlight
     <footer className="relative overflow-hidden">
       <section className="relative py-24 sm:py-32">
         <div className="st-pool left-1/2 top-0 h-[40rem] w-[60rem] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,rgba(236,72,153,0.16),rgba(249,115,22,0.08),transparent)]" />
-        <div className="st-wrap relative text-center">
+        <div className="st-wrap relative text-center" data-reveal>
           <h2 className="st-display mx-auto max-w-3xl text-4xl sm:text-6xl">Know what to clean before comp day.</h2>
           <p className="mx-auto mt-6 max-w-xl text-lg text-zinc-400">{lead === "scoring" ? "Film it tonight. Know what to fix by tomorrow\u2019s practice." : "A score before the judges. A breakdown before the next lesson."}</p>
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
