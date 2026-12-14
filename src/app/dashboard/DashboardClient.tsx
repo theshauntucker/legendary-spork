@@ -408,8 +408,8 @@ function PurchaseBlock({ introEligible }: { introEligible: boolean }) {
         <div className="flex-1 border-t border-white/10" />
       </div>
 
-      {/* Single + BOGO + Pack — big hero cards */}
-      <div className="grid sm:grid-cols-3 gap-4">
+      {/* Single + Pack — big hero cards */}
+      <div className="grid sm:grid-cols-2 gap-4">
         <HeroPurchaseCard
           variant="purple"
           badge="✨ Pay Per Routine"
@@ -428,22 +428,6 @@ function PurchaseBlock({ introEligible }: { introEligible: boolean }) {
         />
         <HeroPurchaseCard
           variant="gold"
-          badge="⚡ Buy One Get One Free"
-          title="BOGO — 2 Analyses"
-          price="$2.99"
-          subPrice="Just $1.50 each — buy one, get one free"
-          tagline="Perfect for a single competition day or trying us out."
-          features={[
-            "2 full AI analyses",
-            "Competition-standard scoring (out of 300)",
-            "Timestamped judge feedback",
-            "Never expire",
-          ]}
-          buttonText="Get 2 Analyses — $2.99"
-          type="bogo"
-        />
-        <HeroPurchaseCard
-          variant="purple"
           badge="🏆 Stock Up for the Season"
           title="Competition Pack"
           price="$9.99"
@@ -801,7 +785,7 @@ export default function DashboardClient({
               <p className="text-surface-200 text-sm max-w-lg mx-auto">
                 {credits.used > 0
                   ? "Pick up more credits to keep improving your routines all season long."
-                  : "Grab more credits below — a single analysis is $1.99, or get 2 for $2.99 (buy one, get one)."}
+                  : "Grab more credits below — one full report is $1.99, or five for $9.99."}
               </p>
             </div>
             <div className="grid sm:grid-cols-3 gap-4">
@@ -817,15 +801,15 @@ export default function DashboardClient({
                 type="subscription"
               />
               <PurchaseCard
-                badge="⚡ Buy One Get One"
+                badge="✨ Pay Per Routine"
                 badgeColor="text-gold-300 bg-gold-500/20"
-                title="BOGO — 2 Analyses"
-                price="$2.99"
-                description="Buy one analysis, get one free."
-                features={["2 full AI analyses", "Competition-standard scoring", "Timestamped judge notes"]}
-                buttonText="Get 2 Analyses — $2.99"
+                title="Single Analysis"
+                price="$1.99"
+                description="One full report. Also unlocks a sample report."
+                features={["1 full AI analysis", "Competition-standard scoring", "Never expires"]}
+                buttonText="Get 1 Analysis — $1.99"
                 buttonStyle="border border-gold-500/60 hover:bg-gold-500/10"
-                type="bogo"
+                type="single"
               />
               <PurchaseCard
                 badge="🏆 Stock Up"
@@ -833,7 +817,7 @@ export default function DashboardClient({
                 title="Competition Pack"
                 price="$9.99"
                 description="5 analyses in one checkout — never expire."
-                features={["5 full AI analyses", "$1.99 each — 5 analyses", "Never expire"]}
+                features={["5 full AI analyses", "One checkout for the whole season", "Never expire"]}
                 buttonText="Get 5 Analyses — $9.99"
                 buttonStyle="border border-primary-500/60 hover:bg-primary-500/10"
                 type="pack"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
@@ -29,6 +29,12 @@ export default function StudioSignupPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  // Dec 13 2026: Studio is $500/mo and set up by our team. The public page is
+  // contact-only; the account form shows only on the link we send (?setup=1).
+  const [setupMode, setSetupMode] = useState(false);
+  useEffect(() => {
+    setSetupMode(new URLSearchParams(window.location.search).get("setup") === "1");
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,12 +104,11 @@ export default function StudioSignupPage() {
       return;
     }
 
-    // 3. Land directly on the studio dashboard. No credit card required
-    //    for the 30-day trial — owner can add payment method from Settings
-    //    before the trial ends to continue past day 30.
+    // 3. Land directly on the studio dashboard. Billing ($500/mo) is
+    //    activated by our team.
     setSuccess(true);
     setTimeout(() => {
-      router.push("/studio/dashboard?trial=started");
+      router.push("/studio/dashboard");
       router.refresh();
     }, 1200);
   };
@@ -133,7 +138,7 @@ export default function StudioSignupPage() {
             Your Studio&apos;s Private Edge
           </h1>
           <p className="mt-3 text-surface-200 text-sm">
-            <span className="text-emerald-300 font-semibold">30-day free trial — no credit card required.</span> Shared credit pool. Music Hub. Team board. Cancel anytime.
+            <span className="text-emerald-300 font-semibold">$500 a month.</span> Team Board. Music Hub. Season Schedule. Set up with our team.
           </p>
         </div>
 
@@ -153,7 +158,26 @@ export default function StudioSignupPage() {
           </div>
         </div>
 
-        {success ? (
+        {!setupMode ? (
+          <div className="glass rounded-3xl p-6 sm:p-8 text-center">
+            <p className="text-4xl font-bold font-[family-name:var(--font-display)]">
+              $500<span className="text-base font-medium text-surface-200"> / month</span>
+            </p>
+            <p className="mt-3 text-sm text-surface-200">
+              Routine scoring for your whole studio, plus the Team Board, Music Hub, Season Schedule and Dancer Roster. Our team sets up your studio account with you.
+            </p>
+            <a
+              href="mailto:danceroutinex@gmail.com?subject=RoutineX%20Studio"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-6 py-3.5 font-semibold text-white hover:opacity-90 transition-opacity"
+            >
+              Email us to set up your studio
+              <ArrowRight className="h-4 w-4" />
+            </a>
+            <p className="mt-4 text-xs text-surface-200">
+              Questions first? Same address: danceroutinex@gmail.com
+            </p>
+          </div>
+        ) : success ? (
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -280,14 +304,14 @@ export default function StudioSignupPage() {
                 <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
                 <>
-                  Start 30-Day Free Trial
+                  Create Studio Account
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
             </button>
 
             <p className="text-xs text-surface-200 text-center">
-              <span className="text-emerald-300 font-semibold">No credit card required.</span> Full access for 30 days. Cancel anytime.
+              RoutineX Studio is $500 a month. Our team activates billing with you.
             </p>
           </form>
         )}

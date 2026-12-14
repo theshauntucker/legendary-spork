@@ -102,7 +102,7 @@ const STEPS: TourStep[] = [
     subtitle: "Step 5 of 5",
     panel: "pool",
     body:
-      "One pool for the whole studio. Distribute credits as you want, top up when you need to. No chasing parents for individual BOGO codes.",
+      "One pool for the whole studio. Distribute credits as you want, top up when you need to. No chasing parents for individual codes.",
   },
 ];
 
@@ -228,7 +228,7 @@ export default function StudioDemoClient() {
                   Start the tour
                 </Button>
                 <Link href="/studio/signup" style={{ textDecoration: "none" }}>
-                  <Button variant="secondary">Skip to trial signup</Button>
+                  <Button variant="secondary">Talk to us about Studio</Button>
                 </Link>
               </div>
             </div>
@@ -364,7 +364,7 @@ function TourRunner({
                 onClick={onFinish}
               >
                 <Button variant="primary" style={{ width: "100%" }}>
-                  Start your studio trial →
+                  Email us to set up your studio →
                 </Button>
               </Link>
             )}
@@ -580,7 +580,7 @@ function PoolPanel() {
           Resets in <strong style={{ color: "#fff" }}>{DEMO_POOL.resetsIn} days</strong>.
         </div>
         <div style={{ fontSize: 13, color: "#9ca3af", lineHeight: 1.55 }}>
-          No individual BOGO chasing — parents don't get the cart experience.
+          No chasing individual purchases — parents don't get the cart experience.
           Studio owners assign credits to dancers with one tap.
         </div>
       </div>

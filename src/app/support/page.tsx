@@ -39,7 +39,7 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "What's the Studio Plan?",
-    a: "$99/month for your whole studio, with a 30-day free trial and no card required. Includes Team Board, Coach's Playbook, Music Hub with song collision detection, Dancer Roster, Season Schedule, and a shared pool of 100 analyses per month. No per-seat pricing.",
+    a: "$500/month for your whole studio. Includes Team Board, Coach's Playbook, Music Hub with song collision detection, Dancer Roster, Season Schedule and routine scoring for your routines. Email danceroutinex@gmail.com and our team sets up your studio account and answers any questions.",
   },
   {
     q: "Can I delete my account and data?",

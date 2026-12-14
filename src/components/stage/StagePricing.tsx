@@ -81,7 +81,7 @@ export default function StagePricing() {
               <Link href="/spotlight/sample" className="text-sm text-zinc-300 underline-offset-4 hover:underline">Read the sample first</Link>
             </div>
             <p className="mt-4 text-xs text-zinc-500">One-time. Email us what was off and we credit your account.</p>
-            <p className="mt-8 border-t border-white/10 pt-5 text-sm text-zinc-400">Studios: <Link href="/studio/signup" className="text-zinc-200 underline-offset-4 hover:underline">RoutineX Studio</Link>, $99/mo with a 30-day free trial.</p>
+            <p className="mt-8 border-t border-white/10 pt-5 text-sm text-zinc-400">Studios: <Link href="/studio/signup" className="text-zinc-200 underline-offset-4 hover:underline">RoutineX Studio</Link>, $500/mo. Email <a href="mailto:danceroutinex@gmail.com?subject=RoutineX%20Studio" className="text-zinc-200 underline-offset-4 hover:underline">danceroutinex@gmail.com</a> to set up your studio account.</p>
           </div>
         </div>
       </div>

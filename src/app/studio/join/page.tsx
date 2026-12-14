@@ -237,7 +237,7 @@ function JoinForm() {
         <p className="mt-6 text-center text-sm text-surface-200">
           Need to create your own studio?{" "}
           <a href="/studio/signup" className="text-primary-400 hover:underline font-medium">
-            Start a studio
+            Contact us
           </a>
         </p>
       </motion.div>
