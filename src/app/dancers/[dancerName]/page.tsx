@@ -1,4 +1,4 @@
-import { isLockedSample } from "@/lib/sample-report";
+import { isLockedSample, scoresOnly } from "@/lib/sample-report";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -253,10 +253,10 @@ export default async function DancerSeasonPage({
       createdAt: (video.created_at as string),
       score: analysis.total_score ?? 0,
       award: analysis.award_level ?? "—",
-      judgeScores: analysis.judge_scores as Entry["judgeScores"],
+      judgeScores: (isLockedSample(analysis) ? scoresOnly(analysis.judge_scores) : analysis.judge_scores) as Entry["judgeScores"],
       // A locked sample report shows its score here, never its fixes.
       improvementPriorities: isLockedSample(analysis) ? [] : analysis.improvement_priorities,
-      progression: (analysis.progression as Entry["progression"]) ?? null,
+      progression: isLockedSample(analysis) ? null : ((analysis.progression as Entry["progression"]) ?? null),
     });
   }
 
