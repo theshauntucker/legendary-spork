@@ -203,7 +203,6 @@ export default function SampleAnalysis() {
                 })}
               </div>
               <div className="flex justify-between mt-1 text-[10px] text-surface-200">
-                <span>Gold</span>
                 <span>High Gold</span>
                 <span>Platinum</span>
                 <span>Diamond</span>
@@ -219,23 +218,23 @@ export default function SampleAnalysis() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-[13px] sm:text-sm">
                 <thead>
                   <tr className="border-b border-white/10">
-                    <th className="text-left py-3 pr-4 text-surface-200 font-medium">
+                    <th className="text-left py-3 pr-2 sm:pr-4 text-surface-200 font-medium">
                       Category
                     </th>
-                    <th className="text-center py-3 px-3 text-surface-200 font-medium">
-                      Judge 1
+                    <th className="text-center py-3 px-1.5 sm:px-3 text-surface-200 font-medium">
+                      <span className="sm:hidden">J1</span><span className="hidden sm:inline">Judge 1</span>
                     </th>
-                    <th className="text-center py-3 px-3 text-surface-200 font-medium">
-                      Judge 2
+                    <th className="text-center py-3 px-1.5 sm:px-3 text-surface-200 font-medium">
+                      <span className="sm:hidden">J2</span><span className="hidden sm:inline">Judge 2</span>
                     </th>
-                    <th className="text-center py-3 px-3 text-surface-200 font-medium">
-                      Judge 3
+                    <th className="text-center py-3 px-1.5 sm:px-3 text-surface-200 font-medium">
+                      <span className="sm:hidden">J3</span><span className="hidden sm:inline">Judge 3</span>
                     </th>
-                    <th className="text-center py-3 pl-3 text-white font-bold">
-                      Average
+                    <th className="text-center py-3 pl-1.5 sm:pl-3 text-white font-bold">
+                      <span className="sm:hidden">Avg</span><span className="hidden sm:inline">Average</span>
                     </th>
                   </tr>
                 </thead>
@@ -245,7 +244,7 @@ export default function SampleAnalysis() {
                       key={row.category}
                       className="border-b border-white/5"
                     >
-                      <td className="py-3 pr-4 font-medium">
+                      <td className="py-3 pr-2 sm:pr-4 font-medium">
                         {row.category}{" "}
                         <span className="text-surface-200 text-xs">
                           (/{row.max})
@@ -254,12 +253,12 @@ export default function SampleAnalysis() {
                       {row.judges.map((score, j) => (
                         <td
                           key={j}
-                          className="text-center py-3 px-3 text-surface-200"
+                          className="text-center py-3 px-1.5 sm:px-3 text-surface-200"
                         >
                           {score.toFixed(1)}
                         </td>
                       ))}
-                      <td className="text-center py-3 pl-3 font-bold text-white">
+                      <td className="text-center py-3 pl-1.5 sm:pl-3 font-bold text-white">
                         {row.avg.toFixed(1)}
                         <div className="mt-1 mx-auto h-1 w-12 rounded-full bg-surface-800 overflow-hidden">
                           <div
@@ -273,9 +272,9 @@ export default function SampleAnalysis() {
                     </tr>
                   ))}
                   <tr>
-                    <td className="py-3 pr-4 font-bold text-lg">Total</td>
+                    <td className="py-3 pr-2 sm:pr-4 font-bold text-lg">Total</td>
                     <td colSpan={3} />
-                    <td className="text-center py-3 pl-3 font-extrabold text-lg gradient-text">
+                    <td className="text-center py-3 pl-1.5 sm:pl-3 font-extrabold text-lg gradient-text whitespace-nowrap">
                       {totalScore}/300
                     </td>
                   </tr>
