@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "RoutineX Studio — Private Routine Analysis for Dance & Cheer Studios",
-  description: "Give every routine in the studio an AI practice score before it leaves the building. RoutineX Studio: unlimited analyses, season tracking and Spotlight breakdowns, $99/mo with a 30-day free trial.",
+  description: "Give every routine in the studio an AI practice score before it leaves the building. RoutineX Studio: a shared pool of analyses for the whole studio, season tracking, Team Board and Music Hub, $99/mo with a 30-day free trial.",
   alternates: { canonical: "/studio/signup" },
 };
 

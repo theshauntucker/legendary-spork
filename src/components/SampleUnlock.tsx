@@ -182,7 +182,7 @@ export default function SampleUnlock({
                 $4.99<span className="text-sm font-semibold text-surface-200">/mo</span>
               </p>
               <p className="mt-1 text-xs text-surface-200 leading-relaxed">
-                This report + 3 more every month. Practice plans included. Cancel any time.
+                This report + 3 more every month. Practice plans included. Renews monthly until you cancel.
               </p>
               <span className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-4 py-2.5 text-sm font-bold text-white">
                 {busy === "subscription" && <Loader2 className="h-4 w-4 animate-spin" />}

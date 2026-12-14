@@ -269,7 +269,7 @@ function SubscriptionHeroCard() {
               <span className="text-surface-200 text-lg">/month</span>
             </div>
             <p className="text-primary-300 text-sm font-semibold mb-4">
-              🔒 Rate locked in forever — price goes up soon
+              🔒 Rate locked while you stay subscribed
             </p>
             <ul className="space-y-2 text-sm text-surface-200 text-left inline-block">
               {[
@@ -298,7 +298,7 @@ function SubscriptionHeroCard() {
               {loading ? "Loading..." : "Start Membership →"}
             </button>
             <p className="text-xs text-surface-200/60 text-center">
-              Cancel anytime. No commitment.
+              $4.99 a month. Renews automatically until you cancel. Cancel any time from Manage subscription on this page.
             </p>
           </div>
         </div>
@@ -810,7 +810,7 @@ export default function DashboardClient({
                 badgeColor="text-primary-300 bg-primary-500/20"
                 title="Season Member"
                 price="$4.99/mo"
-                description="4 analyses/month. Intro rate — locked in forever."
+                description="4 analyses/month. Rate locked while you stay subscribed."
                 features={["4 analyses per month", "Full season tracking", "Cancel anytime", "🔒 Rate locked at intro price"]}
                 buttonText="Subscribe — $4.99/mo"
                 buttonStyle="bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 hover:opacity-90"
@@ -857,7 +857,7 @@ export default function DashboardClient({
             <div>
               <p className="font-bold">Upload a New Routine</p>
               <p className="text-sm text-surface-200">
-                Get AI-powered competition scoring in under 5 minutes
+                Get AI-powered competition-style scoring in about two minutes
               </p>
             </div>
           </div>

@@ -50,7 +50,7 @@ export default function Footer() {
             </div>
 
             <p className="mt-5 text-sm text-white/40">
-              First routine free · Results in under 5 minutes
+              First routine free · Results in about two minutes
             </p>
           </motion.div>
         </div>

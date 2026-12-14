@@ -9,8 +9,8 @@ export default function UploadTrustBadge() {
           🔒 Your video never leaves your phone
         </p>
         <p className="text-sm text-gray-300">
-          Videos are processed on your device. Only still-frame thumbnails are analyzed.
-          Nothing is uploaded, stored, or seen by anyone.
+          Your video is processed on your device. Only still frames are sent for scoring,
+          and scoring frames are deleted within 24 hours.
         </p>
       </div>
     </div>

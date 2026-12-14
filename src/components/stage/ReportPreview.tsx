@@ -37,11 +37,11 @@ export default function ReportPreview() {
   const rotateX = useTransform(scrollYProgress, [0, 1], [reduce ? 0 : 18, 0]);
   const scale = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0.92, 1]);
   const glow = useTransform(scrollYProgress, [0, 1], [0.25, 1]);
-  const [score, setScore] = useState(reduce ? TOTAL : 270);
+  const [score, setScore] = useState(TOTAL);
 
   useEffect(() => {
     if (!inView || reduce) return;
-    const c = animate(270, TOTAL, { duration: 1.4, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => setScore(Math.round(v)) });
+    const c = animate(271, TOTAL, { duration: 1.4, ease: [0.16, 1, 0.3, 1], onUpdate: (v) => setScore(Math.round(v)) });
     return () => c.stop();
   }, [inView, reduce]);
 

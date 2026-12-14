@@ -102,7 +102,7 @@ export async function GET() {
             AI video analysis for dance and cheer — an estimate for practice.
           </div>
           <div style={{ fontSize: "24px", color: "#a1a1aa", marginTop: "4px", fontFamily: "Arial, sans-serif" }}>
-            Upload any routine. Get detailed feedback in under 5 minutes.
+            Film any routine. Get a score out of 300 in about two minutes.
           </div>
 
           {/* CTA pill */}
@@ -122,7 +122,7 @@ export async function GET() {
               fontFamily: "Arial, sans-serif",
             }}
           >
-            Get 2 Analyses — $2.99
+            First routine free
           </div>
         </div>
 

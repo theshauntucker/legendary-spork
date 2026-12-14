@@ -475,7 +475,7 @@ export async function sendWelcomeEmail(
   // src/lib/iap-products.ts and src/app/api/checkout/route.ts.
   const planLine =
     paymentType === "subscription"
-      ? "You're a <strong>Season Member</strong> — 4 full analyses every month, refreshed automatically, with Practice Plans included."
+      ? "You're a <strong>Season Member</strong> — 4 full analyses every month, refreshed automatically, with Practice Plans included. Your membership is $4.99 a month and renews automatically until you cancel. To cancel, open your dashboard and tap Manage subscription (in the iPhone app: Settings, Apple Account, Subscriptions)."
       : paymentType === "video_analysis"
       ? "You grabbed the <strong>Competition Pack</strong> — 5 full analyses ready to use."
       : paymentType === "bogo"
@@ -1555,7 +1555,7 @@ export async function sendThankYouCreditEmail(
         </td></tr>
         <tr><td style="padding:24px 34px 0 34px;font-size:16px;line-height:1.65;color:#E4E4E7;">
           <p style="margin:0 0 14px 0;"><strong style="color:#ffffff;">Two things that changed based on your feedback:</strong></p>
-          <p style="margin:0 0 10px 0;">&#10024; <strong style="color:#ffffff;">Every new account&rsquo;s first analysis is 99&cent;.</strong> Then it&rsquo;s $1.99 each. If you&rsquo;ve been meaning to tell a teammate or your studio about RoutineX, this is the moment.</p>
+          <p style="margin:0 0 10px 0;">&#10024; <strong style="color:#ffffff;">Every new account&rsquo;s first routine is scored free.</strong> Full reports are $1.99 each. If you&rsquo;ve been meaning to tell a teammate or your studio about RoutineX, this is the moment.</p>
           <p style="margin:0 0 14px 0;">&#128241; <strong style="color:#ffffff;">The RoutineX app is on the App Store.</strong> Uploading straight from your camera roll is the easiest way to use it &mdash; and your video never leaves your phone, only still frames are analyzed.</p>
         </td></tr>
         <tr><td align="center" style="padding:6px 34px 0 34px;">

@@ -94,9 +94,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "RoutineX — Know the Score Before the Judges Do",
+    title: "RoutineX — Find out what\u2019s costing your dancer points",
     description:
-      "AI video analysis for competitive dance & cheer. Three judges, a 300-point scorecard, and timestamped notes on every routine.",
+      "AI scoring for competitive dance and cheer. Three AI judges, a 300-point scorecard, and timestamped notes on every routine. First routine free.",
     images: ["/stage/og.jpg"],
   },
   robots: {
@@ -163,6 +163,13 @@ const jsonLd = {
           priceCurrency: "USD",
           description: "5 AI-powered dance or cheer routine analyses that never expire",
         },
+        {
+          "@type": "Offer",
+          name: "Season Member",
+          price: "4.99",
+          priceCurrency: "USD",
+          description: "4 full reports a month with practice plans included. Billed monthly, renews until cancelled.",
+        },
       ],
     },
     {
@@ -186,7 +193,11 @@ const jsonLd = {
       name: "RoutineX",
       url: BASE_URL,
       logo: `${BASE_URL}/logo.svg`,
-      sameAs: [],
+      sameAs: [
+        "https://www.instagram.com/routinexapp/",
+        "https://www.tiktok.com/@routinex_dance",
+        "https://apps.apple.com/us/app/routinex-dance-cheer-ai/id6763345348",
+      ],
     },
   ],
 };
