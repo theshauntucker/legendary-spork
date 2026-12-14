@@ -92,18 +92,29 @@ interface Stats {
   totalVideos: number;
 }
 
+interface SignupSource {
+  source: string;
+  medium: string;
+  campaign: string;
+  signups: number;
+  ranReport: number;
+  paid: number;
+}
+
 interface Props {
   users: UserRecord[];
   payments: Array<Record<string, unknown>>;
   affiliates: AffiliateRecord[];
   analyses: AnalysisRecord[];
   recentActivity: ActivityItem[];
+  signupSources: SignupSource[];
+  untaggedSignups: number;
   stats: Stats;
 }
 
 type Tab = "overview" | "members" | "payments" | "analyses" | "affiliates";
 
-export default function AdminClient({ users: initialUsers, affiliates: initialAffiliates, analyses, recentActivity, stats }: Props) {
+export default function AdminClient({ users: initialUsers, affiliates: initialAffiliates, analyses, recentActivity, signupSources, untaggedSignups, stats }: Props) {
   const [users, setUsers] = useState(initialUsers);
   const [affiliates, setAffiliates] = useState(initialAffiliates);
   const [activeTab, setActiveTab] = useState<Tab>("overview");
@@ -398,6 +409,47 @@ export default function AdminClient({ users: initialUsers, affiliates: initialAf
                   ))}
                 </div>
               </div>
+            </div>
+
+            {/* Signups by source: first-touch campaign tags from tagged links */}
+            <div className="glass rounded-2xl p-5">
+              <h3 className="font-semibold flex items-center gap-2"><TrendingUp className="h-4 w-4 text-accent-400" /> Signups by Source</h3>
+              <p className="text-xs text-surface-200 mt-1 mb-4">
+                First tagged link each new account arrived on (utm_source / utm_medium / utm_campaign). Counted since Dec 13, 2026. Signups made inside the iPhone app carry no tag.
+              </p>
+              {signupSources.length === 0 ? (
+                <p className="text-xs text-surface-200">No tagged signups yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-surface-200">
+                        <th className="pb-2 font-medium">Source</th>
+                        <th className="pb-2 font-medium">Medium</th>
+                        <th className="pb-2 font-medium">Campaign</th>
+                        <th className="pb-2 font-medium text-right">Signups</th>
+                        <th className="pb-2 font-medium text-right">Ran a report</th>
+                        <th className="pb-2 font-medium text-right">Paid</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {signupSources.map((s) => (
+                        <tr key={`${s.source}|${s.medium}|${s.campaign}`} className="border-t border-white/10">
+                          <td className="py-2 font-semibold">{s.source}</td>
+                          <td className="py-2 text-surface-200">{s.medium || "-"}</td>
+                          <td className="py-2 text-surface-200">{s.campaign || "-"}</td>
+                          <td className="py-2 text-right font-bold">{s.signups}</td>
+                          <td className="py-2 text-right">{s.ranReport}</td>
+                          <td className="py-2 text-right text-green-400 font-semibold">{s.paid}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <p className="text-xs text-surface-200/70 mt-3">
+                {untaggedSignups} signup{untaggedSignups === 1 ? "" : "s"} with no tag since tracking began (direct, search, or the iPhone app).
+              </p>
             </div>
 
             {/* Site analytics link */}

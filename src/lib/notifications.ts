@@ -98,7 +98,7 @@ async function sendEmail(subject: string, html: string) {
   }
 }
 
-export async function notifyNewSignup(email: string, userIdOrName: string = "") {
+export async function notifyNewSignup(email: string, userIdOrName: string = "", source: string = "") {
   const now = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
   await sendEmail(
     `🎉 New Signup: ${email}`,
@@ -107,6 +107,7 @@ export async function notifyNewSignup(email: string, userIdOrName: string = "") 
       <h2 style="color: #7c3aed;">New User Signed Up</h2>
       <p><strong>Email:</strong> ${email}</p>
       <p><strong>Name / ID:</strong> ${userIdOrName || "Not provided"}</p>
+      <p><strong>Source:</strong> ${source || "No campaign tag"}</p>
       <p><strong>Time:</strong> ${now} PDT</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">RoutineX Notification</p>

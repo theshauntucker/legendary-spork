@@ -91,6 +91,9 @@ export default function StudioSignupPage() {
       }
     }
 
+    // Copy the first-touch campaign tags onto the new account (tracking only)
+    fetch("/api/attribution", { method: "POST", keepalive: true }).catch(() => {});
+
     // 2. Create the studios row + owner member via our API route
     const signupRes = await fetch("/api/studio/signup", {
       method: "POST",

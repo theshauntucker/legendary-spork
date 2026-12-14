@@ -1,5 +1,11 @@
 import { updateSession } from "@/lib/supabase/middleware";
 import type { NextRequest } from "next/server";
+import {
+  UTM_COOKIE,
+  UTM_COOKIE_MAX_AGE,
+  encodeFirstTouch,
+  firstTouchFromUrl,
+} from "@/lib/attribution";
 
 export async function middleware(request: NextRequest) {
   const response = await updateSession(request);
@@ -15,6 +21,27 @@ export async function middleware(request: NextRequest) {
       sameSite: "lax",
       secure: true,
     });
+  }
+
+  // Campaign capture: the FIRST visit on a utm-tagged link (social bios,
+  // reels, emails) drops a 90-day first-party cookie holding those tags.
+  // First touch wins, so an existing cookie is never overwritten. Signup
+  // copies it onto the account via /api/attribution. Tags only, no personal
+  // data; httpOnly, so page scripts and pixels cannot read it.
+  if (!request.cookies.get(UTM_COOKIE)) {
+    const touch = firstTouchFromUrl(request.nextUrl.searchParams, {
+      path: request.nextUrl.pathname,
+      referer: request.headers.get("referer"),
+    });
+    if (touch) {
+      response.cookies.set(UTM_COOKIE, encodeFirstTouch(touch), {
+        path: "/",
+        maxAge: UTM_COOKIE_MAX_AGE,
+        sameSite: "lax",
+        secure: true,
+        httpOnly: true,
+      });
+    }
   }
 
   return response;
