@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { internalHeaders } from "@/lib/internal-auth";
+import { runAfter, triggerProcessing } from "@/lib/background";
 
 export async function GET(
   _request: NextRequest,
@@ -61,17 +61,17 @@ export async function GET(
           .update({ updated_at: new Date().toISOString() })
           .eq("id", id);
 
-        // Re-trigger the process route
-        const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
-        fetch(`${baseUrl}/api/process`, {
-          method: "POST",
-          headers: internalHeaders(),
-          body: JSON.stringify({ videoId: id, userId: user.id }),
-        }).catch((err) => {
-          console.error("Self-healing: Failed to re-trigger processing:", err);
+        // Nudge the process route. It ignores the nudge while a scoring run is
+        // already under way (it stamps the video when it starts), so this
+        // restarts a run that never began or died — it no longer stacks a
+        // second and third paid run on top of a healthy one.
+        const ownerId = user.id;
+        runAfter("self-heal scoring", async () => {
+          const result = await triggerProcessing({ videoId: id, userId: ownerId });
+          if (!result.sent) console.error(`Self-healing: could not reach the process route for video ${id}`);
         });
 
-        console.log(`Self-healing: Re-triggered processing for video ${id}`);
+        console.log(`Self-healing: nudged processing for video ${id}`);
       }
     }
 

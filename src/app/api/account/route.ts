@@ -6,6 +6,8 @@ import {
   removeUserFiles,
   userVideoPrefixes,
 } from "@/lib/account-deletion";
+import { notifyAccountDeleted, notifyCritical } from "@/lib/notifications";
+import { runAfter } from "@/lib/background";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +71,7 @@ export async function DELETE() {
     const hasStripeHistory =
       subscriptionIds.some(Boolean) || customerIds.some(Boolean) || !!latestCheckout;
 
+    let subscriptionCancelled = false;
     if (hasStripeHistory) {
       let failed: Array<{ id: string; error: string }> = [];
       try {
@@ -90,6 +93,7 @@ export async function DELETE() {
 
         const result = await cancelStripeSubscriptions(stripe, { subscriptionIds, customerIds });
         failed = result.failed;
+        subscriptionCancelled = result.canceled.length > 0;
         if (result.canceled.length || result.alreadyGone.length) {
           console.log("Account deletion: Stripe subscriptions closed", {
             userId: user.id,
@@ -106,6 +110,17 @@ export async function DELETE() {
           userId: user.id,
           failed,
         });
+        // The customer has just been told to email us. Make sure the founder
+        // hears about it even if they never do.
+        const blockedEmail = user.email || user.id;
+        const blockedDetail = failed.map((f) => `${f.id}: ${f.error}`).join("; ").slice(0, 600);
+        runAfter("account deletion blocked alert", () =>
+          notifyCritical(
+            "A customer could not delete their account",
+            "They asked to delete their account, but their Stripe subscription could not be cancelled, so nothing was deleted (an account is never removed while it can still be charged). They were asked to try again or email support. Cancel the subscription in Stripe, then delete the account for them or ask them to try again.",
+            { customer: blockedEmail, user_id: user.id, stripe_error: blockedDetail }
+          )
+        );
         return NextResponse.json({ error: BILLING_FAILED }, { status: 502 });
       }
     }
@@ -138,6 +153,12 @@ export async function DELETE() {
       });
     }
 
+    // What they had, read before the rows cascade away with the account.
+    const [{ count: reportCount }, { data: paidRows }] = await Promise.all([
+      serviceClient.from("analyses").select("*", { count: "exact", head: true }).eq("user_id", user.id),
+      serviceClient.from("payments").select("amount_cents").eq("user_id", user.id).eq("status", "completed"),
+    ]);
+
     // ── 3. Delete the user ────────────────────────────────────────────────
     const { error } = await serviceClient.auth.admin.deleteUser(user.id);
 
@@ -148,6 +169,29 @@ export async function DELETE() {
         { status: 500 }
       );
     }
+
+    // Tell the founder who left. This is the only record of it there will be.
+    const deletedEmail = user.email || user.id;
+    const memberSince = user.created_at
+      ? new Date(user.created_at).toLocaleDateString("en-US", {
+          timeZone: "America/Los_Angeles",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        })
+      : null;
+    const paidCents = (paidRows ?? []).reduce((sum, p) => sum + ((p.amount_cents as number | null) || 0), 0);
+    runAfter("account deleted alert", () =>
+      notifyAccountDeleted(deletedEmail, {
+        memberSince,
+        reports: reportCount || 0,
+        payments: (paidRows ?? []).length,
+        paidCents,
+        subscriptionCancelled,
+        filesRemoved: videoFiles.removed + avatarFiles.removed,
+        fileErrors: storageErrors.length,
+      })
+    );
 
     return NextResponse.json({ deleted: true });
   } catch (err) {

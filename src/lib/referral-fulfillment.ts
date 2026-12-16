@@ -32,7 +32,9 @@ export async function fulfillReferralOnPayment(
     const result = data as { status?: string; referrer_user_id?: string } | null;
     if (result?.status === "credited" && result.referrer_user_id) {
       console.log(`Referral credited: referrer ${result.referrer_user_id} + referred ${payingUserId}`);
-      notifyReferralSuccess(serviceClient, result.referrer_user_id).catch((err) =>
+      // Awaited: an alert that is started and left can be cut off when the
+      // function returns.
+      await notifyReferralSuccess(serviceClient, result.referrer_user_id).catch((err) =>
         console.error("Referral notify failed:", err)
       );
     }

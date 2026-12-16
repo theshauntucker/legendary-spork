@@ -108,12 +108,18 @@ export async function GET(request: NextRequest) {
       }
       if (dancerLines.size === 0) continue;
 
-      await sendSeasonRecapEmail(email, {
+      const delivered = await sendSeasonRecapEmail(email, {
         weekCount,
         seasonCount: scores.length,
         dancers: [...dancerLines.values()],
         bestScore,
       });
+      // A rejected send used to be recorded as sent, which also blocked the
+      // retry. Only an accepted email counts.
+      if (!delivered) {
+        errors.push(`${userId}: recap email was not accepted`);
+        continue;
+      }
 
       await serviceClient
         .from("user_email_sends")

@@ -94,7 +94,7 @@ export async function sendWelcomeOnce(
       return false;
     }
 
-    notifyWelcomeSent(email, paymentType).catch(() => {});
+    await notifyWelcomeSent(email, paymentType).catch(() => {});
     console.log(`Welcome email sent to ${email} (first payment: ${paymentType})`);
     return true;
   } catch (err) {

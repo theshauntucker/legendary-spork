@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { consumeSpotlightCredit } from "@/lib/spotlight/fulfill";
 import { isAdmin } from "@/lib/credits";
-import { internalHeaders } from "@/lib/internal-auth";
+import { runAfter, triggerSpotlightProcessing } from "@/lib/background";
 import { selectKeyMoments } from "@/lib/spotlight/keyframes";
 import { computeMetrics, type Pose } from "@/lib/spotlight/landmarks";
 import type { SpotlightFrame } from "@/lib/spotlight/types";
@@ -68,12 +68,15 @@ export async function POST(request: NextRequest) {
       .update({ frames, frame_count: frames.length, tracked_frames: tracked, key_frames: keyFrames, status: "processing" })
       .eq("id", reportId);
 
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
-    fetch(`${baseUrl}/api/spotlight/process`, {
-      method: "POST",
-      headers: internalHeaders(),
-      body: JSON.stringify({ reportId }),
-    }).catch((err) => console.error("spotlight: failed to trigger processing", err));
+    // Start the report. A bare un-awaited fetch here could be dropped when the
+    // function froze after responding, and nothing else started a Spotlight
+    // report — a family who had just paid $14.99 would have watched a spinner
+    // that never ended. runAfter keeps this function alive until the request
+    // has really gone; the status poll and the retry cron are the backstops.
+    runAfter("start spotlight report", async () => {
+      const result = await triggerSpotlightProcessing(reportId, 0);
+      if (!result.sent) console.error(`spotlight: failed to trigger processing for report ${reportId}`);
+    });
 
     return NextResponse.json({ ok: true, reportId, keyFrames: keyFrames.length, tracked });
   } catch (err) {

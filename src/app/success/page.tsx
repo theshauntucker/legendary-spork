@@ -28,7 +28,7 @@ async function maybeWelcome(
       .eq("status", "completed");
     if (count === 1 && email && email.includes("@")) {
       await sendWelcomeEmail(email, null, paymentType);
-      notifyWelcomeSent(email, paymentType).catch(() => {});
+      await notifyWelcomeSent(email, paymentType).catch(() => {});
     }
   } catch (err) {
     console.error("Success page: welcome email failed:", err);

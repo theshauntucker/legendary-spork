@@ -25,7 +25,8 @@ export async function GET(request: Request) {
 
         const isNew = Date.now() - new Date(user.created_at).getTime() < 60_000;
         if (isNew) {
-          notifyNewSignup(user.email || "unknown", user.id).catch((err) =>
+          // Awaited so the alert is out before the redirect ends this request.
+          await notifyNewSignup(user.email || "unknown", user.id).catch((err) =>
             console.error("Signup notification failed:", err)
           );
         }

@@ -70,7 +70,8 @@ export async function POST(request: NextRequest) {
   const isNewFeedback = feedback && feedback !== existing?.feedback;
   const isLowRating = rating !== null && rating <= 3 && existing?.rating == null;
   if (isNewFeedback || isLowRating) {
-    notifyReportFeedback({
+    // Awaited: a low rating is the alert the founder most needs to get.
+    await notifyReportFeedback({
       userEmail: user.email || "unknown",
       rating,
       feedback,

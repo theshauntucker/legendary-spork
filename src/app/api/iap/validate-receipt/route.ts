@@ -405,7 +405,8 @@ export async function POST(request: NextRequest) {
         user.email || user.id,
         user.id,
         product.paymentType,
-        product.amountCents
+        product.amountCents,
+        { via: "Apple (iPhone app)" }
       );
     } catch (err) {
       console.error("validate-receipt: owner payment notification failed", err);

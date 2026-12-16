@@ -3,7 +3,7 @@ import crypto from "crypto";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getUserCredits, grantFreeCreditIfNew } from "@/lib/credits";
 import { minHammingAcrossFrames, DHASH_DUPLICATE_THRESHOLD } from "@/lib/dhash";
-import { internalHeaders } from "@/lib/internal-auth";
+import { runAfter, triggerProcessing } from "@/lib/background";
 
 interface FrameInput {
   timestamp: number;
@@ -319,13 +319,20 @@ export async function POST(request: NextRequest) {
       console.log(`Re-submission explicitly linked — parent video: ${parentVideoId}`);
     }
 
-    // Fire background analysis (with parentVideoId if re-submission detected)
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
-    fetch(`${baseUrl}/api/process`, {
-      method: "POST",
-      headers: internalHeaders(),
-      body: JSON.stringify({ videoId: video.id, userId: user.id, parentVideoId }),
-    }).catch((err) => console.error("Failed to trigger background processing:", err));
+    // Start the scoring run. This used to be a bare, un-awaited fetch: when the
+    // function froze right after responding, the request never left, and the
+    // report only got scored if the customer stayed on the waiting screen long
+    // enough for the status poll to kick it. runAfter keeps this function alive
+    // until the trigger has really been delivered.
+    const newVideoId = video.id;
+    runAfter("start scoring", async () => {
+      const result = await triggerProcessing({ videoId: newVideoId, userId: user.id, parentVideoId });
+      if (!result.sent) {
+        console.error(
+          `Failed to trigger background processing for video ${newVideoId} — the status poll or the retry cron will pick it up.`
+        );
+      }
+    });
 
     return NextResponse.json({ success: true, videoId: video.id });
   } catch (err) {

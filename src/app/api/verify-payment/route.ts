@@ -9,6 +9,7 @@ import {
 import { fulfillReferralOnPayment } from "@/lib/referral-fulfillment";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { sendWelcomeOnce } from "@/lib/welcome";
+import { runAfter } from "@/lib/background";
 
 export const dynamic = "force-dynamic";
 
@@ -189,11 +190,11 @@ export async function POST(request: NextRequest) {
       `Verify-payment: ${isSubscription ? "Reset" : "Granted"} ${creditsToGrant} credits for ${user.id} (${paymentType}) — webhook fallback`
     );
 
-    // VIP welcome email — only fires on the user's first completed payment.
-    // Fire-and-forget so email failures never block the API response.
-    sendWelcomeOnce(serviceClient, user.id, paymentType, user.email).catch((err) =>
-      console.error("Verify-payment: welcome email failed:", err)
-    );
+    // Welcome email — only on the customer's first completed payment. Runs
+    // after the response, with the function kept alive until it has gone out.
+    const welcomeUserId = user.id;
+    const welcomeEmail = user.email;
+    runAfter("welcome email", () => sendWelcomeOnce(serviceClient, welcomeUserId, paymentType, welcomeEmail));
 
     return NextResponse.json({ verified: true, credits_granted: creditsToGrant });
   } catch (err) {

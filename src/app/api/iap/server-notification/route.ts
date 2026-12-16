@@ -12,7 +12,12 @@ import {
   markSubscriptionExpires,
   SUBSCRIPTION_CREDITS,
 } from "@/lib/credits";
-import { notifyCritical, notifyPayment } from "@/lib/notifications";
+import {
+  notifyCritical,
+  notifyPayment,
+  notifyPaymentFailed,
+  notifySubscriptionCanceled,
+} from "@/lib/notifications";
 import { sendWelcomeOnce } from "@/lib/welcome";
 import { fulfillReferralOnPayment } from "@/lib/referral-fulfillment";
 
@@ -308,7 +313,8 @@ async function handleNotification(
           isRenewal && product.paymentType === "subscription"
             ? "subscription_renewal"
             : product.paymentType,
-          product.amountCents
+          product.amountCents,
+          { via: "Apple (iPhone app)" }
         );
       } catch (err) {
         console.warn("[iap-notification] owner notification failed:", err);
@@ -335,6 +341,64 @@ async function handleNotification(
       const expiresAt = txn.expiresDate ? new Date(txn.expiresDate) : new Date();
       await markSubscriptionExpires(serviceClient, userId, expiresAt);
       console.log(`[iap-notification] marked subscription expiring for user ${userId}`);
+
+      // Tell the founder. An iPhone Season Member lapsing used to be silent.
+      try {
+        const { data: userRow } = await serviceClient.auth.admin.getUserById(userId);
+        const who = userRow?.user?.email ?? userId;
+        const ends = expiresAt.toLocaleDateString("en-US", {
+          timeZone: "America/Los_Angeles",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        });
+        if (notificationType === "DID_FAIL_TO_RENEW") {
+          await notifyPaymentFailed(
+            who,
+            userId,
+            subtype === "GRACE_PERIOD"
+              ? "Apple could not charge the renewal. The customer is in Apple's grace period and Apple is retrying."
+              : "Apple could not charge the renewal and is retrying the card.",
+            "Apple (iPhone app)"
+          );
+        } else {
+          await notifySubscriptionCanceled(who, userId, "Season Member ended (Apple, iPhone app)", ends);
+        }
+      } catch (err) {
+        console.warn("[iap-notification] owner lapse alert failed:", err);
+      }
+      return NextResponse.json({ ok: true }, { status: 200 });
+    }
+
+    // ── Customer switched auto-renew off (or back on) in their Apple ID ───
+    case "DID_CHANGE_RENEWAL_STATUS": {
+      if (subtype !== "AUTO_RENEW_DISABLED") {
+        console.log(`[iap-notification] ${notificationType}/${subtype} — no action needed`);
+        return NextResponse.json({ ok: true }, { status: 200 });
+      }
+      const userId = await resolveUserId(serviceClient, txn);
+      if (!userId) {
+        return NextResponse.json({ ok: true, ignored: "unresolved user" }, { status: 200 });
+      }
+      try {
+        const { data: userRow } = await serviceClient.auth.admin.getUserById(userId);
+        const ends = txn.expiresDate
+          ? new Date(txn.expiresDate).toLocaleDateString("en-US", {
+              timeZone: "America/Los_Angeles",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })
+          : undefined;
+        await notifySubscriptionCanceled(
+          userRow?.user?.email ?? userId,
+          userId,
+          "Customer turned off renewal in their Apple ID — access runs to the end of the paid month (iPhone app)",
+          ends
+        );
+      } catch (err) {
+        console.warn("[iap-notification] owner cancel alert failed:", err);
+      }
       return NextResponse.json({ ok: true }, { status: 200 });
     }
 

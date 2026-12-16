@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { internalHeaders } from "@/lib/internal-auth";
+import { runAfter, triggerProcessing } from "@/lib/background";
 import { isAdmin } from "@/lib/credits";
 
 export async function POST(
@@ -53,17 +53,13 @@ export async function POST(
       .update({ status: "processing", updated_at: new Date().toISOString() })
       .eq("id", id);
 
-    // Re-trigger background analysis (lightweight — just IDs)
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
-    fetch(`${baseUrl}/api/process`, {
-      method: "POST",
-      headers: internalHeaders(),
-      body: JSON.stringify({
-        videoId: video.id,
-        userId: video.user_id,
-      }),
-    }).catch((err) => {
-      console.error("Failed to trigger retry processing:", err);
+    // Re-trigger background analysis (lightweight — just IDs). Delivered for
+    // certain before this function is allowed to stop.
+    const retryVideoId = video.id as string;
+    const retryUserId = video.user_id as string;
+    runAfter("retry scoring", async () => {
+      const result = await triggerProcessing({ videoId: retryVideoId, userId: retryUserId });
+      if (!result.sent) console.error(`Failed to trigger retry processing for video ${retryVideoId}`);
     });
 
     return NextResponse.json({ success: true });

@@ -1,6 +1,6 @@
 # RoutineX — Claude Code Context
 
-Last rewritten Dec 13 2026. If this file and the live site disagree, the live site wins: fix this file.
+Last rewritten Dec 13 2026 (reliability rules added Dec 15). If this file and the live site disagree, the live site wins: fix this file.
 
 ## What this is
 RoutineX scores a competitive dance or cheer routine from a phone video: a score out of 300, three simulated judges, and the exact moments to fix, circled on the frame. Founder: Shaun Tucker. Live at routinex.org. The iPhone app (App Store id 6763345348) is a Capacitor shell that loads routinex.org, so the site IS the app.
@@ -37,7 +37,10 @@ Decided but not built: Yearly Pass $99.99/yr and Lifetime Member $249 (unlimited
 ## Tech
 - Next.js App Router (`src/app/`), Tailwind, Supabase (`xkckvrbxaessudolxhte`), Stripe (web), StoreKit via Capacitor (iPhone), Resend, Vercel (auto-deploys `main`).
 - Never pass Tailwind class strings as props; use a `variant` prop with hardcoded classes.
-- Add-only database changes. When adding a payment type, widen the `payments` check constraint first.
+- Add-only database changes. When adding a payment type, widen the `payments` check constraint first, and add its label to `paymentLabel()` in `src/lib/notifications.ts` so the owner alert reads right.
+- Never start a promise and leave it (an email, a call to another route, a database write after the response). Vercel can freeze the function the moment the response goes out and the work is dropped. Either `await` it, or wrap it in `runAfter()` from `src/lib/background.ts`. Start a scoring run only through `triggerProcessing()` / `triggerSpotlightProcessing()`.
+- One scoring run per upload: `/api/process` stamps the video while it works and ignores other triggers until the stamp expires. Do not add a second way to start a run.
+- The email SDK does not throw when a send is rejected. Check `result.error` (the helpers in `src/lib/notifications.ts` already do).
 - Coda's old tables live in the `coda_archive` schema (moved Dec 13 2026, not exposed by the API; record and undo in `supabase-security-coda-archive-2026-12-13.sql`). `profiles`, `studios`, `notifications` and `admin_ghosts` stay in `public` because live code reads them. Credit and Spotlight RPCs are service-role only: call them with the service client.
 
 ## Build and ship
@@ -53,3 +56,5 @@ Decided but not built: Yearly Pass $99.99/yr and Lifetime Member $249 (unlimited
 - `src/app/api/bayda/route.ts` — Bayda's prompt (carries its own copy of the pricing: keep it in step)
 - `src/app/dashboard/DashboardClient.tsx` — purchase cards inside the app
 - `src/lib/notifications.ts` — every email
+- `src/lib/background.ts` — `runAfter()` and the scoring triggers (see Tech)
+- `src/app/api/cron/` — retry stuck or failed runs (every 10 min), delete frames (hourly), the owner's daily summary (5 AM Pacific), weekly season recap

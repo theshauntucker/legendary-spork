@@ -163,7 +163,8 @@ export async function POST(request: NextRequest) {
 
   // Shaun hears about anything with words in it, and about every miss.
   if (note || (rating !== null && rating <= 3)) {
-    notifyFeedbackNote({
+    // Awaited: a customer's note to the founder must not depend on luck.
+    await notifyFeedbackNote({
       userEmail: user.email || "unknown",
       kind,
       promptKey,

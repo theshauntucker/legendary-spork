@@ -6,7 +6,7 @@ import { formatTime } from "@/lib/spotlight/landmarks";
 import type { KeyMoment, SpotlightFrame, SpotlightReport, SpotlightRow } from "@/lib/spotlight/types";
 import { refundSpotlightCredit } from "@/lib/spotlight/fulfill";
 import { renderSpotlightPdf } from "@/lib/spotlight/pdf";
-import { sendSpotlightReadyEmail, notifyCritical } from "@/lib/notifications";
+import { sendSpotlightReadyEmail, notifyCritical, notifySpotlightDelivered } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -21,7 +21,7 @@ const MODELS = Array.from(
 
 export async function POST(request: NextRequest) {
   if (!isInternalRequest(request)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const { reportId } = await request.json().catch(() => ({}));
+  const { reportId, expectAttempts } = await request.json().catch(() => ({}));
   if (!reportId) return NextResponse.json({ error: "Missing reportId" }, { status: 400 });
 
   const svc = await createServiceClient();
@@ -30,7 +30,23 @@ export async function POST(request: NextRequest) {
   const report = row as SpotlightRow & { attempts: number };
   if (report.status === "ready") return NextResponse.json({ ok: true, already: true });
   if (report.attempts >= 3) return NextResponse.json({ error: "Too many attempts" }, { status: 409 });
-  await svc.from("spotlight_reports").update({ attempts: report.attempts + 1 }).eq("id", reportId);
+  // A caller says how many attempts it saw. If a run has started since then,
+  // this trigger is stale: leave that run alone.
+  if (typeof expectAttempts === "number" && report.attempts !== expectAttempts) {
+    return NextResponse.json({ ok: true, inProgress: true }, { status: 202 });
+  }
+  // Claim this attempt. The update only lands if nobody else has moved the
+  // counter since we read it, so two triggers arriving together (the upload's
+  // own, the status poll's nudge, the retry cron) cannot both build the report.
+  const { data: claimed } = await svc
+    .from("spotlight_reports")
+    .update({ attempts: report.attempts + 1 })
+    .eq("id", reportId)
+    .eq("attempts", report.attempts)
+    .select("id");
+  if (!claimed || claimed.length === 0) {
+    return NextResponse.json({ ok: true, inProgress: true }, { status: 202 });
+  }
 
   try {
     const frames = report.frames as SpotlightFrame[];
@@ -151,6 +167,17 @@ export async function POST(request: NextRequest) {
     const email = userRes?.user?.email;
     if (email) await sendSpotlightReadyEmail(email, { dancerName: report.dancer_name, reportId, headline: parsed.headline });
 
+    // …and the founder: a delivered Spotlight report used to arrive in silence.
+    try {
+      await notifySpotlightDelivered(email || report.user_id, {
+        routineName: report.routine_name,
+        style: report.style,
+        hasPdf: !!pdfPath,
+      });
+    } catch (notifyErr) {
+      console.error("spotlight: owner alert failed", notifyErr);
+    }
+
     return NextResponse.json({ ok: true, model: usedModel, pdf: !!pdfPath });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -162,7 +189,8 @@ export async function POST(request: NextRequest) {
       .update({ status: "error", error: "We couldn't finish this report. Your Spotlight credit is back on your account — please upload again." })
       .eq("id", reportId);
     await refundSpotlightCredit(svc, report.user_id).catch(() => {});
-    notifyCritical("Spotlight report failed — credit refunded", `report ${reportId}\n${msg}`).catch(() => {});
+    // Awaited: this is the only signal the founder gets that a paid report failed.
+    await notifyCritical("Spotlight report failed — credit refunded", `report ${reportId}\n${msg}`).catch(() => {});
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
