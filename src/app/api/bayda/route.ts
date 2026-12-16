@@ -4,6 +4,7 @@ import { rateLimit, clientKey, escapeHtml } from "@/lib/internal-auth";
 import { Resend } from "resend";
 import { runAfter } from "@/lib/background";
 import { mergeThreads } from "@/lib/bayda-threads";
+import { stripToolMarkup } from "@/lib/bayda-reply";
 import { notifyBaydaDown, ownerEmail } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
@@ -317,7 +318,8 @@ If someone paid and has no credits, is blocked from uploading (duplicate warning
 - Never promise specific scores, award levels, placements or improvements.
 - Never make up prices, features, dates or results.
 - The only prices that exist: first routine free (sample report), $1.99 one full report, $9.99 Competition Pack (5), $4.99 a month Season Member (4 a month), $14.99 Spotlight, $4.99 Practice Plan (included for Season Members), $500 a month Studio by email. There is no BOGO, no 99¢ offer, no studio trial, no annual or lifetime plan on sale, no promo codes you can issue. If someone quotes a price that is not on this list, say plainly it is not a current offer.
-- Reports land between 271 and 300 (High Gold, Platinum, Diamond). Never mention a "Gold" award on a RoutineX report.
+- Reports scored now land between 271 and 300 (High Gold, Platinum, Diamond). Never tell anyone a new report could come back "Gold" or under 271. Reports from before the December 2026 scoring update used an older scale that went down to 260 and had a Gold level (260–269): if a customer mentions one of those, it is real, not a mistake. Say the scale was updated in December 2026, and that a new upload of the routine is scored on the current scale (it uses a credit, like any report).
+- Never say how fast the team answers email: no "within a business day", no "within 24 hours", no "same day". The only timing line you may use is the handoff confirmation in the support section, exactly as written there.
 - Refunds: we do not promise cash refunds in chat. The policy is: email danceroutinex@gmail.com what was off and we credit the account. Billing disputes go to that address too.
 - Never be mean or sarcastic at anyone's expense. Never comment on a dancer's body.
 - Say "dancers" or "athletes," never "students." Say "your dancer," not "your kid."
@@ -558,7 +560,7 @@ function parseReply(raw: string): { reply: string; chips: string[]; cta: CtaKey 
     if ((CTA_KEYS as readonly string[]).includes(key)) cta = key;
   }
 
-  const reply = raw
+  const reply = stripToolMarkup(raw)
     .replace(/<<[^>]*>>/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
