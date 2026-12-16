@@ -25,6 +25,7 @@ import {
 } from "@/lib/scoring/rubric";
 import { createHash } from "crypto";
 import { SCORING_MODELS } from "@/lib/scoring/models";
+import { PROCESS_CLAIM_TTL_MS } from "@/lib/background";
 
 export const maxDuration = 300; // 5 min max for AI analysis
 
@@ -98,14 +99,14 @@ interface PreprocessingMetadata {
  * guard further down kept the credits and the report correct, but each extra
  * run was a full paid model call thrown away.
  *
- * A run now stamps the video before it starts. Any other trigger that arrives
- * while the stamp is fresh returns straight away. The stamp lasts exactly as
- * long as this function is allowed to live (maxDuration, plus a few seconds),
- * so a second run can never start while the first is still alive, and a run
- * that died cannot block the video for longer than that. Every path that ends
- * a run writes the metadata back without the stamp.
+ * A run now stamps the video before it starts, in ONE conditional update:
+ * the stamp only lands if the video is not finished and has no stamp younger
+ * than PROCESS_CLAIM_TTL_MS. Two triggers arriving together cannot both pass,
+ * and a late trigger cannot flip a finished report back to "processing".
+ * The stamp expires on its own (a run that died cannot block the video for
+ * long) and every path that ends a run writes the metadata back without it.
  */
-const PROCESS_CLAIM_TTL_MS = (maxDuration + 10) * 1000;
+
 
 /** The stored metadata minus the in-progress stamp. */
 function withoutClaim(stored: PreprocessingMetadata): PreprocessingMetadata {
@@ -250,7 +251,6 @@ async function runProcess(args: {
     // `meta` never carries the in-progress stamp, so every later write that
     // spreads it (success, failure, retry queue) releases the stamp for free.
     const storedMeta = video.preprocessing_metadata as PreprocessingMetadata | null;
-    const priorClaim = storedMeta?.processingClaim;
     const meta: PreprocessingMetadata | null = storedMeta ? withoutClaim(storedMeta) : null;
     if (!meta?.frames || meta.frames.length === 0) {
       console.error("No frames in preprocessing_metadata for video:", videoId);
@@ -261,25 +261,29 @@ async function runProcess(args: {
 
     // ── One run at a time (see PROCESS_CLAIM_TTL_MS) ──────────────────────────
     if (!shadow) {
-      const claimedAt = priorClaim ? new Date(priorClaim).getTime() : NaN;
-      const claimAge = Date.now() - claimedAt;
-      if (Number.isFinite(claimAge) && claimAge >= 0 && claimAge < PROCESS_CLAIM_TTL_MS) {
-        console.log(
-          `[process] video ${videoId} is already being scored (started ${Math.round(claimAge / 1000)}s ago) — duplicate trigger ignored.`
-        );
-        return NextResponse.json({ success: true, inProgress: true }, { status: 202 });
-      }
-      const claimIso = new Date().toISOString();
-      const { error: claimErr } = await serviceClient
+      const nowMs = Date.now();
+      const claimIso = new Date(nowMs).toISOString();
+      const staleBefore = new Date(nowMs - PROCESS_CLAIM_TTL_MS).toISOString();
+      const { data: claimed, error: claimErr } = await serviceClient
         .from("videos")
         .update({
           status: "processing",
           preprocessing_metadata: { ...meta, processingClaim: claimIso },
           updated_at: claimIso,
         })
-        .eq("id", videoId);
-      // A failed stamp must never stop a paying customer's report: carry on.
-      if (claimErr) console.warn(`[process] could not stamp video ${videoId} as in progress:`, claimErr);
+        .eq("id", videoId)
+        .neq("status", "analyzed")
+        .or(
+          `preprocessing_metadata->>processingClaim.is.null,preprocessing_metadata->>processingClaim.lt."${staleBefore}"`
+        )
+        .select("id");
+      if (claimErr) {
+        // A failed stamp must never stop a paying customer's report: carry on.
+        console.warn(`[process] could not stamp video ${videoId} as in progress:`, claimErr);
+      } else if (!claimed || claimed.length === 0) {
+        console.log(`[process] video ${videoId} is already being scored or is finished — duplicate trigger ignored.`);
+        return NextResponse.json({ success: true, inProgress: true }, { status: 202 });
+      }
     }
 
     // ── Season tracking: resolve this dancer, then load their full history ──────
@@ -429,7 +433,7 @@ async function runProcess(args: {
         await notifyAnalysisError(
           customerEmail,
           `${diagnosis}<br><br><code style="font-size:12px;color:#6b7280">${escapeHtml(errMsg.slice(0, 400))}</code>`,
-          `videoId: ${videoId} · routine "${video.routine_name ?? ""}" · attempt ${attempts}${queue ? " · auto-retry queued" : " · GAVE UP — needs manual retry"}`
+          `videoId: ${videoId} · routine "${escapeHtml(String(video.routine_name ?? ""))}" · attempt ${attempts}${queue ? " · auto-retry queued" : " · GAVE UP — needs manual retry"}`
         ).catch(() => {});
       }
       return NextResponse.json({ error: "Analysis engine unavailable", queued: queue }, { status: 503 });

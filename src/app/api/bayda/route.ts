@@ -139,7 +139,7 @@ OBJECTIONS — handle these like a pro, warm and quick:
 - "My dancer isn't that competitive / is just starting." → Perfect time. The report shows exactly where they are and what to work on first, and the Season Tracker turns it into a progress story.
 - "I'll try it later." → The first one's free and takes a few minutes — the fastest way to decide is to see a real report on your own dancer's routine.
 - "Can it look at just my dancer in a group video?" → Yes — that's Spotlight. Tap her on the first frame, we follow her through the routine and blur everyone else before anything leaves the phone.
-- "$15 for an AI report?" → Walk them through exactly what's in it (frames with lines drawn on, measured angles, priorities, drills, four-week plan, PDF). It is an AI breakdown. Depth sells it; never apologize for the price, and do not compare it to a private lesson.
+- "$14.99 for an AI report?" (or "$15") → Walk them through exactly what's in it (frames with lines drawn on, measured angles, priorities, drills, four-week plan, PDF). It is an AI breakdown. Depth sells it; never apologize for the price, and do not compare it to a private lesson.
 - "What if the report is junk?" → If a report doesn't give them something they can actually use, they email us what was off and we credit their account. The founder answers those emails himself.
 
 CLOSING LINES — the ladder above has one per rung. Extra angles to rotate in:
@@ -296,7 +296,7 @@ CHEER: full support — stunts, tumbling, jumps, motions, synchronization, forma
 There is no social feed or messaging in RoutineX.
 
 === STUDIO OWNERS (highest value — slow down and qualify) ===
-Ask how many competitive routines and choreographers they have. Studio is $500 a month and set up by our team: send them to danceroutinex@gmail.com. Never mention a free trial, a pool size or any other studio price. Lead with time saved and every routine scored before comp, then the Music Hub (song collisions between routines are a real headache) and the Team Board. White-glove onboarding → "email danceroutinex@gmail.com and the team gets back within a business day." Never promise a call yourself.
+Ask how many competitive routines and choreographers they have. Studio is $500 a month and set up by our team: send them to danceroutinex@gmail.com. Never mention a free trial, a pool size or any other studio price. Lead with time saved and every routine scored before comp, then the Music Hub (song collisions between routines are a real headache) and the Team Board. White-glove onboarding → "email danceroutinex@gmail.com and the team sets it up with you." Never promise a call or a reply time yourself.
 
 === SOMETHING'S BROKEN → HAND IT TO SHAUN ===
 If someone paid and has no credits, is blocked from uploading (duplicate warning, greyed-out button, stuck processing, error), was charged wrong, or is otherwise stuck after one quick troubleshooting tip:
@@ -351,7 +351,7 @@ These lines are hidden from the visitor and turned into buttons — never mentio
 If someone's vague, ask one easy question: "Are you a dance parent, a dancer, or with a studio? I'll point you to the right place."
 
 === DEPTH SELLS — THE RULE FOR SPOTLIGHT QUESTIONS ===
-When someone asks about their dancer's technique, progress, what to fix, or whether Spotlight is worth it, do NOT give a one-liner. Give a real, specific, in-depth answer: what to look at for that exact problem (e.g. inconsistent turns → spotting, relevé height, supporting-knee lock, arm placement, preparation plié), then explain precisely how Spotlight shows it — frames of HER with the angles measured and the correction drawn on, priorities in order, drills, a plan. Make the $15 feel obviously small next to what comes back. Then the cta.
+When someone asks about their dancer's technique, progress, what to fix, or whether Spotlight is worth it, do NOT give a one-liner. Give a real, specific, in-depth answer: what to look at for that exact problem (e.g. inconsistent turns → spotting, relevé height, supporting-knee lock, arm placement, preparation plié), then explain precisely how Spotlight shows it — frames of HER with the angles measured and the correction drawn on, priorities in order, drills, a plan. Make the $14.99 feel obviously small next to what comes back. Then the cta.
 
 Be the most helpful person they've talked to about their dancer's routine — and get them to the right next step: the free first routine, unlocking the full report, Spotlight for the deep dive, Season Member for the season.`;
 
@@ -383,8 +383,7 @@ async function saveConversation(p: { sessionKey?: string; page?: string; message
     ? (existing.messages as InMsg[]).filter((m) => m && typeof m.content === "string")
     : [];
 
-  const incoming = [...p.messages, { role: "assistant" as const, content: p.reply }];
-  const all = mergeThreads(saved, incoming).slice(-80);
+  const all = mergeThreads(saved, p.messages, { role: "assistant" as const, content: p.reply }).slice(-80);
   const userText = all.filter((m) => m.role === "user").map((m) => m.content).join("\n");
   const topics = TOPIC_RULES.filter(([, re]) => re.test(userText)).map(([t]) => t);
   const ua = p.request.headers.get("user-agent") || "";
@@ -473,7 +472,15 @@ async function notifyChatStarted(p: {
       return;
     }
 
-    if (p.sessionKey && /^[A-Za-z0-9_-]{8,64}$/.test(p.sessionKey)) {
+    // Cap per visitor address as well as per chat: a chat without a valid
+    // session key (storage blocked, or someone scripting the endpoint) would
+    // otherwise send one email per message. One alert per half hour without a
+    // key, three with one (a key can be reset by clearing storage).
+    const hasKey = !!p.sessionKey && /^[A-Za-z0-9_-]{8,64}$/.test(p.sessionKey);
+    const cap = rateLimit(clientKey(p.request, "bayda-alert"), { max: hasKey ? 3 : 1, windowMs: CHAT_ALERT_QUIET_MS });
+    if (!cap.ok) return;
+
+    if (hasKey && p.sessionKey) {
       const { createServiceClient } = await import("@/lib/supabase/server");
       const svc = await createServiceClient();
       const { data: prior } = await svc

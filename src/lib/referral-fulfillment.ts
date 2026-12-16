@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { runAfter } from "@/lib/background";
 import { notifyReferralSuccess } from "@/lib/notifications";
 
 /**
@@ -32,11 +33,10 @@ export async function fulfillReferralOnPayment(
     const result = data as { status?: string; referrer_user_id?: string } | null;
     if (result?.status === "credited" && result.referrer_user_id) {
       console.log(`Referral credited: referrer ${result.referrer_user_id} + referred ${payingUserId}`);
-      // Awaited: an alert that is started and left can be cut off when the
-      // function returns.
-      await notifyReferralSuccess(serviceClient, result.referrer_user_id).catch((err) =>
-        console.error("Referral notify failed:", err)
-      );
+      // After the response (this runs inside the Stripe webhook), with the
+      // function kept alive until it is out.
+      const referrer = result.referrer_user_id;
+      runAfter("referral alert", () => notifyReferralSuccess(serviceClient, referrer));
     }
   } catch (err) {
     console.error("Referral fulfillment exception:", err);

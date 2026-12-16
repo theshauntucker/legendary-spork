@@ -361,8 +361,15 @@ async function handleNotification(
               : "Apple could not charge the renewal and is retrying the card.",
             "Apple (iPhone app)"
           );
+        } else if (notificationType === "GRACE_PERIOD_EXPIRED") {
+          await notifyPaymentFailed(
+            who,
+            userId,
+            "Apple's grace period ran out: the member has lost access while Apple keeps retrying the card.",
+            "Apple (iPhone app)"
+          );
         } else {
-          await notifySubscriptionCanceled(who, userId, "Season Member ended (Apple, iPhone app)", ends);
+          await notifySubscriptionCanceled(who, userId, "Subscription ended (Apple, iPhone app)", ends);
         }
       } catch (err) {
         console.warn("[iap-notification] owner lapse alert failed:", err);

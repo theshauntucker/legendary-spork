@@ -173,8 +173,16 @@ Return ONLY a JSON object with EXACTLY this structure:
 
 3-4 focusAreas. 4 days per week, 2-4 blocks per day. Return ONLY the JSON.`;
 
+  // Members get their plan inside one request (limit 300 s). Each model gets
+  // up to 110 s, and no new model is started after 150 s, so the whole chain
+  // always finishes inside that limit.
+  const startedAt = Date.now();
   let lastError = "No model was tried";
   for (const model of PLAN_MODELS) {
+    if (Date.now() - startedAt > 150_000) {
+      lastError = `${lastError} (stopped: out of time)`;
+      break;
+    }
     try {
       const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
@@ -188,6 +196,7 @@ Return ONLY a JSON object with EXACTLY this structure:
           max_tokens: 8192,
           messages: [{ role: "user", content: prompt }],
         }),
+        signal: AbortSignal.timeout(110_000),
       });
 
       if (!response.ok) {

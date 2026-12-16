@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isAdmin } from "@/lib/credits";
 
 export const SPOTLIGHT_PRICE_CENTS = 1499;
 export const SPOTLIGHT_PAYMENT_TYPE = "spotlight";
@@ -60,9 +61,30 @@ export async function consumeSpotlightCredit(svc: SupabaseClient, userId: string
   return data === true;
 }
 
-export async function refundSpotlightCredit(svc: SupabaseClient, userId: string): Promise<void> {
-  const { data } = await svc.from("spotlight_credits").select("used").eq("user_id", userId).maybeSingle();
-  if (data && data.used > 0) {
-    await svc.from("spotlight_credits").update({ used: data.used - 1, updated_at: new Date().toISOString() }).eq("user_id", userId);
+/**
+ * Give back one used Spotlight credit. Returns true only if a credit really
+ * went back. The update only lands if `used` is still what was read, so two
+ * refunds racing each other cannot both count. Admin accounts never spend a
+ * credit (see /api/spotlight/complete), so they get nothing back.
+ */
+export async function refundSpotlightCredit(svc: SupabaseClient, userId: string): Promise<boolean> {
+  try {
+    const { data: u } = await svc.auth.admin.getUserById(userId);
+    if (isAdmin(u?.user?.email ?? undefined)) return false;
+  } catch {
+    /* fall through: refund as normal */
   }
+  const { data } = await svc.from("spotlight_credits").select("used").eq("user_id", userId).maybeSingle();
+  if (!data || data.used <= 0) return false;
+  const { data: done, error } = await svc
+    .from("spotlight_credits")
+    .update({ used: data.used - 1, updated_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .eq("used", data.used)
+    .select("user_id");
+  if (error) {
+    console.error("spotlight refund failed:", userId, error.message);
+    return false;
+  }
+  return !!done && done.length > 0;
 }

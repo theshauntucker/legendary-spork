@@ -184,13 +184,23 @@ export async function POST(request: NextRequest) {
     console.error("spotlight/process failed:", reportId, msg);
     // Nothing re-triggers this route, so a failed run is final: the family
     // gets their credit back right away instead of a spinner that never ends.
-    await svc
+    // Only if it is still this attempt's to fail: a report that was delivered
+    // (by another attempt) is never overwritten, and only one failure refunds.
+    const { data: failed } = await svc
       .from("spotlight_reports")
       .update({ status: "error", error: "We couldn't finish this report. Your Spotlight credit is back on your account — please upload again." })
-      .eq("id", reportId);
-    await refundSpotlightCredit(svc, report.user_id).catch(() => {});
-    // Awaited: this is the only signal the founder gets that a paid report failed.
-    await notifyCritical("Spotlight report failed — credit refunded", `report ${reportId}\n${msg}`).catch(() => {});
+      .eq("id", reportId)
+      .neq("status", "ready")
+      .neq("status", "error")
+      .select("id");
+    if (failed && failed.length > 0) {
+      const refunded = await refundSpotlightCredit(svc, report.user_id).catch(() => false);
+      // Awaited: this is the only signal the founder gets that a paid report failed.
+      await notifyCritical(
+        refunded ? "Spotlight report failed — credit refunded" : "Spotlight report failed — credit NOT refunded, check it",
+        `report ${reportId}\n${msg}`
+      ).catch(() => {});
+    }
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

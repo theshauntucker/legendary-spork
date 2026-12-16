@@ -47,11 +47,16 @@ export async function POST(
       );
     }
 
-    // Reset to processing
+    // Reset to processing. A customer's own retry gets a fresh nudge budget
+    // in the retry cron (stuckNudges), and a report that finished in the
+    // meantime is never flipped back.
+    const { stuckNudges: _spent, ...freshMeta } = (video.preprocessing_metadata ?? {}) as Record<string, unknown>;
+    void _spent;
     await serviceClient
       .from("videos")
-      .update({ status: "processing", updated_at: new Date().toISOString() })
-      .eq("id", id);
+      .update({ status: "processing", preprocessing_metadata: freshMeta, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .neq("status", "analyzed");
 
     // Re-trigger background analysis (lightweight — just IDs). Delivered for
     // certain before this function is allowed to stop.

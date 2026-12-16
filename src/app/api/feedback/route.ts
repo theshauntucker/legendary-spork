@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { runAfter } from "@/lib/background";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { grantCredits } from "@/lib/credits";
 import { notifyFeedbackNote } from "@/lib/notifications";
@@ -163,8 +164,8 @@ export async function POST(request: NextRequest) {
 
   // Shaun hears about anything with words in it, and about every miss.
   if (note || (rating !== null && rating <= 3)) {
-    // Awaited: a customer's note to the founder must not depend on luck.
-    await notifyFeedbackNote({
+    // After the response, with the function kept alive until it is out.
+    const feedbackAlert = {
       userEmail: user.email || "unknown",
       kind,
       promptKey,
@@ -174,7 +175,8 @@ export async function POST(request: NextRequest) {
       analysisId: payload.analysisId,
       platform,
       creditGranted,
-    }).catch((err) => console.error("notifyFeedbackNote failed:", err));
+    };
+    runAfter("feedback alert", () => notifyFeedbackNote(feedbackAlert));
   }
 
   return NextResponse.json({ ok: true, creditGranted });

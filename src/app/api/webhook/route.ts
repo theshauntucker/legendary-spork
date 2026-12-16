@@ -95,6 +95,7 @@ export async function POST(request: NextRequest) {
       id?: string;
       amount_due?: number;
       attempt_count?: number;
+      billing_reason?: string;
       next_payment_attempt?: number | null;
       subscription_details?: { metadata?: Record<string, string> };
     };
@@ -122,7 +123,7 @@ export async function POST(request: NextRequest) {
         notifyPaymentFailed(
           who,
           failedUserId || "unknown",
-          `$${amount} did not go through (attempt ${failed.attempt_count ?? 1}). ${next}`,
+          `${failed.billing_reason === "subscription_cycle" ? "Monthly renewal" : "Payment"} of $${amount} did not go through (attempt ${failed.attempt_count ?? 1}). ${next}`,
           "Stripe (web)",
           failed.id ? `${failed.id}/${failed.attempt_count ?? 1}` : undefined
         )

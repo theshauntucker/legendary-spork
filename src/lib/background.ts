@@ -33,6 +33,14 @@ export function runAfter(label: string, work: () => Promise<unknown>): void {
   }
 }
 
+/**
+ * How long a scoring run's "in progress" stamp is honoured: /api/process may
+ * live for 300 s (its maxDuration) plus a margin. While the stamp is younger
+ * than this, the run may still be alive, so nothing else may start one. Keep
+ * it above /api/process maxDuration if that ever changes.
+ */
+export const PROCESS_CLAIM_TTL_MS = 310_000;
+
 /** How long a trigger waits for /api/process before it stops listening. */
 const TRIGGER_WAIT_MS = 8_000;
 

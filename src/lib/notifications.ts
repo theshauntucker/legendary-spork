@@ -79,7 +79,9 @@ async function sendEmail(subject: string, html: string, dedupeKey?: string) {
   }
 
   try {
-    const result = await resend.emails.send({
+    // Never let a slow email provider hold up a customer's page or a webhook:
+    // stop waiting after 10 seconds (the send itself may still complete).
+    const send = resend.emails.send({
       // Send owner alerts from the VERIFIED routinex.org domain, not the shared
       // onboarding@resend.dev sandbox sender. OWNER_EMAIL is a comcast.net
       // address, and Comcast aggressively filters mail from shared/unaligned
@@ -93,10 +95,25 @@ async function sendEmail(subject: string, html: string, dedupeKey?: string) {
       html,
       text: htmlToPlainText(html),
     }, dedupeKey ? { idempotencyKey: dedupeKey.slice(0, 250) } : undefined);
+    const result = await Promise.race([
+      send,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
+    ]);
+    if (!result) {
+      console.error("OWNER EMAIL TIMED OUT after 10s (may still arrive):", subject);
+      return;
+    }
 
-    // A repeat of an alert that already went out is refused by the provider
-    // with an "idempotent" error. That is the dedupe working, not a failure.
-    if (result.error && dedupeKey && /idempot/i.test(`${result.error.name} ${result.error.message}`)) {
+    // The same key reused inside 24 hours is refused by the provider: with a
+    // different body ("invalid_idempotent_request", our alerts carry the time)
+    // or while the first send is still in flight ("concurrent_idempotent_requests").
+    // Both mean the alert already went out: that is the dedupe working. Any
+    // other error, including a malformed key, is a real failure.
+    if (
+      result.error &&
+      dedupeKey &&
+      (result.error.name === "invalid_idempotent_request" || result.error.name === "concurrent_idempotent_requests")
+    ) {
       console.log("Owner email already sent (duplicate suppressed):", subject);
       return;
     }
@@ -219,17 +236,17 @@ export async function notifyPaymentFailed(
   dedupeKey?: string
 ) {
   await sendEmail(
-    `⚠️ Renewal payment failed: ${email}`,
+    `⚠️ Subscription payment failed: ${email}`,
     `
     <div style="font-family: sans-serif; max-width: 500px;">
-      <h2 style="color: #f97316;">A Season Member renewal did not go through</h2>
-      <p><strong>Customer:</strong> ${email}</p>
+      <h2 style="color: #f97316;">A subscription payment did not go through</h2>
+      <p><strong>Customer:</strong> ${escapeHtml(email)}</p>
       <p><strong>Billed through:</strong> ${via}</p>
-      <p><strong>Detail:</strong> ${detail}</p>
+      <p><strong>Detail:</strong> ${escapeHtml(detail)}</p>
       <p><strong>User ID:</strong> ${userId}</p>
       <p><strong>Time:</strong> ${ownerNow()}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
-      <p style="color: #6b7280; font-size: 12px;">The card is retried automatically. Nothing has been cancelled yet.</p>
+      <p style="color: #6b7280; font-size: 12px;">The card is usually retried automatically. Nothing has been cancelled by this email.</p>
     </div>
     `,
     dedupeKey ? `payment-failed/${dedupeKey}` : undefined
@@ -537,7 +554,7 @@ export async function notifyAccountDeleted(
       }</p>
       <p><strong>Stored files removed:</strong> ${d.filesRemoved}${
         d.fileErrors > 0
-          ? ` — <span style="color:#dc2626;">${d.fileErrors} storage error(s), check the logs; the hourly cleanup removes any frames left behind</span>`
+          ? ` — <span style="color:#dc2626;">${d.fileErrors} storage error(s), check the logs. Analysis frames left behind are swept within about a day; anything else (Spotlight frames, PDFs) has to be removed by hand.</span>`
           : ""
       }</p>
       <p><strong>Time:</strong> ${ownerNow()}</p>

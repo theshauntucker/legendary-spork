@@ -1,25 +1,36 @@
 export type ChatMsg = { role: "user" | "assistant"; content: string };
 
+/** The route caps every message it receives at this many characters. */
+const SENT_CAP = 4000;
+
+/** Same message, allowing for the cap the route puts on what the widget sends. */
+function same(a: ChatMsg, b: ChatMsg): boolean {
+  return a.role === b.role && a.content.slice(0, SENT_CAP) === b.content.slice(0, SENT_CAP);
+}
+
 /**
- * Join what is already saved for this visitor with the messages on this call.
+ * Join what is already saved for this visitor with this turn.
  *
- * The widget sends the whole visible thread every time, and starts a fresh
- * thread when the visitor reopens the chat. The saved row used to be replaced
- * outright, so reopening the chat erased the earlier conversation (on Dec 15
- * 2026 one visitor asked seven questions and two were kept). If the incoming
- * thread continues the saved one, only the new part is added; if it is a new
- * thread, it is added after the old one.
+ * `sent` is the thread the widget sent (it sends the whole visible thread
+ * every time, and starts a fresh one when the chat is reopened); `reply` is
+ * Bayda's answer to it. The saved row used to be replaced outright, so
+ * reopening the chat erased the earlier conversation (on Dec 15 2026 one
+ * visitor asked seven questions and two were kept).
+ *
+ * The overlap is looked for in `sent` only, never in the new reply: when two
+ * turns in a row end in the same canned apology, matching the reply would
+ * drop the visitor's newest question.
  */
-export function mergeThreads<T extends ChatMsg>(saved: T[], incoming: T[]): T[] {
-  if (saved.length === 0) return incoming;
+export function mergeThreads<T extends ChatMsg>(saved: T[], sent: T[], reply: T): T[] {
+  if (saved.length === 0) return [...sent, reply];
   const lastSaved = saved[saved.length - 1];
   let overlap = -1;
-  for (let i = incoming.length - 1; i >= 0; i--) {
-    if (incoming[i].role === lastSaved.role && incoming[i].content === lastSaved.content) {
+  for (let i = sent.length - 1; i >= 0; i--) {
+    if (same(sent[i], lastSaved)) {
       overlap = i;
       break;
     }
   }
-  const fresh = overlap >= 0 ? incoming.slice(overlap + 1) : incoming;
-  return [...saved, ...fresh];
+  const fresh = overlap >= 0 ? sent.slice(overlap + 1) : sent;
+  return [...saved, ...fresh, reply];
 }
