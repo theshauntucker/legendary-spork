@@ -15,7 +15,7 @@ const LADDER: Array<[string, string, string, CheckoutType]> = [
   ["Five full reports", "$9.99", "The Competition Pack. No subscription. Credits never expire.", "pack"],
 ];
 
-export default function StagePricing() {
+export default function StagePricing({ hasSpotlightSample = false }: { hasSpotlightSample?: boolean }) {
   const [busy, setBusy] = useState<CheckoutType | null>(null);
   const [err, setErr] = useState("");
   const buy = async (type: CheckoutType) => {
@@ -78,7 +78,13 @@ export default function StagePricing() {
             </ul>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <button onClick={() => buy("spotlight")} disabled={busy !== null} className="st-btn st-btn-ghost disabled:opacity-60">{busy === "spotlight" ? "Opening checkout…" : "Get the Spotlight report"}</button>
-              <Link href="/spotlight/sample" className="text-sm text-zinc-300 underline-offset-4 hover:underline">Read the sample first</Link>
+              {/* /spotlight/sample only exists once a sample report is published.
+                  Until then this link went to a 404 (found Dec 15 2026). */}
+              {hasSpotlightSample ? (
+                <Link href="/spotlight/sample" className="text-sm text-zinc-300 underline-offset-4 hover:underline">Read the sample first</Link>
+              ) : (
+                <Link href="/spotlight" className="text-sm text-zinc-300 underline-offset-4 hover:underline">See what&apos;s in it first</Link>
+              )}
             </div>
             <p className="mt-4 text-xs text-zinc-500">One-time. Email us what was off and we credit your account.</p>
             <p className="mt-8 border-t border-white/10 pt-5 text-sm text-zinc-400">Studios: <Link href="/studio/signup" className="text-zinc-200 underline-offset-4 hover:underline">RoutineX Studio</Link>, $500/mo. Email <a href="mailto:danceroutinex@gmail.com?subject=RoutineX%20Studio" className="text-zinc-200 underline-offset-4 hover:underline">danceroutinex@gmail.com</a> to set up your studio account.</p>

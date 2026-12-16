@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { ALL_EVENTS } from "@/data/competitions";
 import { GUIDES } from "@/data/guides";
+import { SAMPLE } from "@/lib/spotlight/sample";
 
 const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
 
@@ -20,12 +21,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly" as const,
       priority: 0.95,
     },
-    {
-      url: `${BASE_URL}/spotlight/sample`,
-      lastModified: now,
-      changeFrequency: "monthly" as const,
-      priority: 0.8,
-    },
+    // Only once a sample report is published — until then the page is a 404
+    // and has no business in the sitemap.
+    ...(SAMPLE.report
+      ? [
+          {
+            url: `${BASE_URL}/spotlight/sample`,
+            lastModified: now,
+            changeFrequency: "monthly" as const,
+            priority: 0.8,
+          },
+        ]
+      : []),
     {
       url: `${BASE_URL}/terms`,
       lastModified: now,

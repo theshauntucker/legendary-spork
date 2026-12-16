@@ -38,6 +38,14 @@ const nextConfig: NextConfig = {
       // competition check-in.
       "/studios/:path*",
     ];
+    // Two more leftovers found Dec 15 2026, both still public: /principles
+    // explained how "the feed" ranks posts (there is no feed), and
+    // /design-preview was a developer page titled "Coda Design System Preview".
+    const retired = [
+      { source: "/principles", destination: "/our-approach" },
+      { source: "/principles/:path*", destination: "/our-approach" },
+      { source: "/design-preview", destination: "/" },
+    ];
     return [
       ...gone.map((source) => ({
         source,
@@ -49,6 +57,7 @@ const nextConfig: NextConfig = {
         destination: "/events/:eventId",
         permanent: true,
       },
+      ...retired.map((r) => ({ ...r, permanent: true })),
     ];
   },
   async headers() {

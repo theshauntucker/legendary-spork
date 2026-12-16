@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import StagePricing from "@/components/stage/StagePricing";
+import { SAMPLE } from "@/lib/spotlight/sample";
 import StageFAQ from "@/components/stage/StageFAQ";
 import FinalCurtain from "@/components/stage/FinalCurtain";
 
@@ -19,7 +20,7 @@ export default function PricingPage() {
         <h1 className="st-display mt-3 text-4xl sm:text-6xl">Score a routine. Or break one dancer down.</h1>
         <p className="st-lede mt-5">Your first routine is free. Full reports start at $1.99. Put one dancer under the Spotlight for $14.99. Single and pack credits never expire. Season Member credits reset each month.</p>
       </div>
-      <StagePricing />
+      <StagePricing hasSpotlightSample={!!SAMPLE.report} />
       <StageFAQ />
       <FinalCurtain />
     </main>

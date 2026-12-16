@@ -6,6 +6,7 @@ import HowScoringWorks from "@/components/stage/HowScoringWorks";
 import ReportPreview from "@/components/stage/ReportPreview";
 import SpotlightShowcase from "@/components/stage/SpotlightShowcase";
 import StagePricing from "@/components/stage/StagePricing";
+import { SAMPLE } from "@/lib/spotlight/sample";
 import PrivacyStage from "@/components/stage/PrivacyStage";
 import StageFAQ, { FAQ_ITEMS } from "@/components/stage/StageFAQ";
 import FinalCurtain from "@/components/stage/FinalCurtain";
@@ -45,7 +46,7 @@ export default function Home() {
       <ProblemSolution />
       <HowScoringWorks />
       <ReportPreview />
-      <StagePricing />
+      <StagePricing hasSpotlightSample={!!SAMPLE.report} />
       <SpotlightShowcase home />
       <PrivacyStage />
       <StageFAQ />

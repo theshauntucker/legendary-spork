@@ -16,6 +16,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import UploadTrustBadge from "@/components/UploadTrustBadge";
 import RoutineXLogo from "@/components/RoutineXLogo";
+import { suggestEmailFix, type EmailFix } from "@/lib/email-typos";
 
 function SignupForm() {
   const router = useRouter();
@@ -28,6 +29,10 @@ function SignupForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // A likely typo in the email (gmail.con, gmial.com…). Accounts are confirmed
+  // without a verification email, so this is the only chance to catch it.
+  const [emailFix, setEmailFix] = useState<EmailFix | null>(null);
+  const [fixShownFor, setFixShownFor] = useState("");
   const [success, setSuccess] = useState(false);
 
   // Capture ?ref= from URL on mount; fall back to rx_ref cookie set by
@@ -53,6 +58,19 @@ function SignupForm() {
 
     if (password.length < 6) {
       setError("Password must be at least 6 characters.");
+      setLoading(false);
+      return;
+    }
+
+    // Stop a mistyped email before it becomes an account nobody can reach.
+    // An ending that cannot exist (".con") always stops here. A likely slip
+    // ("gmial.com") stops once; pressing the button again keeps it as typed.
+    const typed = email.trim().toLowerCase();
+    const fix = suggestEmailFix(email);
+    if (fix && (fix.undeliverable || fixShownFor !== typed)) {
+      setEmailFix(fix);
+      setFixShownFor(typed);
+      if (fix.undeliverable) setError("That email address can't receive mail. Please check the ending.");
       setLoading(false);
       return;
     }
@@ -99,6 +117,8 @@ function SignupForm() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ type: "signup", email, name, referralCode: referralCode.trim() || undefined }),
+      // keepalive: the request survives the redirect to the upload screen.
+      keepalive: true,
     }).catch(() => {});
 
     // Copy the first-touch campaign tags (utm cookie) onto the new account.
@@ -192,11 +212,40 @@ function SignupForm() {
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailFix(null);
+                }}
+                onBlur={() => setEmailFix(suggestEmailFix(email))}
                 placeholder="you@example.com"
                 required
+                autoComplete="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors"
               />
+              {emailFix && (
+                <div className="mt-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 text-sm text-amber-100">
+                  <p>
+                    Did you mean <span className="font-semibold text-white break-all">{emailFix.suggestion}</span>?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail(emailFix.suggestion);
+                      setEmailFix(null);
+                      setError("");
+                    }}
+                    className="mt-1.5 inline-flex items-center rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/15"
+                  >
+                    Yes, use that
+                  </button>
+                  <p className="mt-1.5 text-xs text-amber-100/80">
+                    Your report and your login reset are sent to this address.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div>
