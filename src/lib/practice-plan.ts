@@ -12,8 +12,17 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** Same model + env override as the scoring engine. See /api/process. */
-const SCORING_MODEL = process.env.SCORING_MODEL || "claude-opus-4-8";
+import { notifyCritical } from "@/lib/notifications";
+
+/**
+ * Models for the plan, tried in order. The first choice is unchanged (the
+ * SCORING_MODEL override, else claude-opus-4-8). Until Dec 15 2026 that was the
+ * only one: if it failed, a customer who had just paid $4.99 got an error and
+ * nothing else was tried. Now a failure falls through to the next model.
+ */
+const PLAN_MODELS: string[] = Array.from(
+  new Set([process.env.SCORING_MODEL || "claude-opus-4-8", "claude-opus-4-8", "claude-opus-5-5", "claude-fable-5-2"])
+);
 
 export interface PracticePlanContent {
   title: string;
@@ -164,37 +173,49 @@ Return ONLY a JSON object with EXACTLY this structure:
 
 3-4 focusAreas. 4 days per week, 2-4 blocks per day. Return ONLY the JSON.`;
 
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-    },
-    body: JSON.stringify({
-      model: SCORING_MODEL,
-      max_tokens: 8192,
-      messages: [{ role: "user", content: prompt }],
-    }),
-  });
+  let lastError = "No model was tried";
+  for (const model of PLAN_MODELS) {
+    try {
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 8192,
+          messages: [{ role: "user", content: prompt }],
+        }),
+      });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Practice plan API error ${response.status}: ${errText.slice(0, 300)}`);
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Practice plan API error ${response.status} (${model}): ${errText.slice(0, 300)}`);
+      }
+
+      const data = await response.json();
+      const text: string = (data.content ?? [])
+        .filter((b: any) => b?.type === "text")
+        .map((b: any) => b.text)
+        .join("");
+      if (!text) throw new Error(`Empty practice plan response (${model})`);
+
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error(`Could not parse practice plan JSON (${model})`);
+
+      const plan = JSON.parse(jsonMatch[0]) as PracticePlanContent;
+      if (!plan.weeks?.length || !plan.focusAreas?.length) {
+        throw new Error(`Practice plan missing required sections (${model})`);
+      }
+      return plan;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      console.error(`[practice-plan] model ${model} failed — ${lastError}`);
+    }
   }
-
-  const data = await response.json();
-  const text = data.content?.[0]?.text;
-  if (!text) throw new Error("Empty practice plan response");
-
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) throw new Error("Could not parse practice plan JSON");
-
-  const plan = JSON.parse(jsonMatch[0]) as PracticePlanContent;
-  if (!plan.weeks?.length || !plan.focusAreas?.length) {
-    throw new Error("Practice plan missing required sections");
-  }
-  return plan;
+  throw new Error(lastError);
 }
 
 /**
@@ -254,6 +275,18 @@ export async function generateAndSavePlan(
       .from("practice_plans")
       .update({ status: "error", error: msg.slice(0, 500), updated_at: new Date().toISOString() })
       .eq("id", planId);
+    // Tell the founder: this customer paid for (or is owed) a plan and did not
+    // get one. At most one email per plan per hour; their "Try again" is free.
+    try {
+      await notifyCritical(
+        "A Practice Plan failed to generate",
+        "A customer asked for a Practice Plan and every model failed. They see “That didn’t go through” with a Try again button, which retries at no charge. If it keeps failing, check the Anthropic account.",
+        { plan_id: planId, user_id: plan.user_id, video_id: plan.video_id, paid_how: plan.source ?? "unknown", error: msg.slice(0, 300) },
+        `practice-plan/${planId}/${new Date().toISOString().slice(0, 13)}`
+      );
+    } catch (notifyErr) {
+      console.error("Practice plan failure alert failed:", notifyErr);
+    }
     return { ok: false, error: msg };
   }
 }
