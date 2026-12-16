@@ -57,4 +57,4 @@ Decided but not built: Yearly Pass $99.99/yr and Lifetime Member $249 (unlimited
 - `src/app/dashboard/DashboardClient.tsx` — purchase cards inside the app
 - `src/lib/notifications.ts` — every email
 - `src/lib/background.ts` — `runAfter()` and the scoring triggers (see Tech)
-- `src/app/api/cron/` — retry stuck or failed runs (every 10 min), delete frames (hourly), the owner's daily summary (5 AM Pacific), weekly season recap
+- `src/app/api/cron/` — retry stuck or failed runs (every 10 min), delete frames (hourly), the owner's daily summary (13:00 UTC, early morning Pacific), weekly season recap

@@ -756,15 +756,10 @@ async function runProcess(args: {
       return NextResponse.json({ shadow: true, ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
     }
 
-    await notifyAnalysisError(
-      "unknown",
-      err instanceof Error ? err.message : String(err),
-      `videoId: ${videoId}`
-    ).catch(() => {});
-
     // Only mark video as error if it hasn't already been flipped to analyzed.
     // Prevents the outer catch from clobbering a successful run when a
     // post-analysis step (unrelated to actual analysis) throws late.
+    // The customer's screen comes first: update the video, then email the founder.
     if (videoId) {
       try {
         const serviceClient = await createServiceClient();
@@ -780,6 +775,12 @@ async function runProcess(args: {
         console.error("Failed to check/mark video as error:", updateErr);
       }
     }
+
+    await notifyAnalysisError(
+      "unknown",
+      err instanceof Error ? err.message : String(err),
+      `videoId: ${videoId}`
+    ).catch(() => {});
 
     return NextResponse.json({ error: "Processing failed" }, { status: 500 });
   }
