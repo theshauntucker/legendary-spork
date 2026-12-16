@@ -1,71 +1,24 @@
-import { NextRequest, NextResponse } from "next/server";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { internalHeaders } from "@/lib/internal-auth";
+import { NextResponse } from "next/server";
 
-export async function POST(request: NextRequest) {
-  try {
-    // Verify authentication
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-
-    const { videoId } = await request.json();
-
-    if (!videoId) {
-      return NextResponse.json(
-        { error: "Missing videoId" },
-        { status: 400 }
-      );
-    }
-
-    const serviceClient = await createServiceClient();
-
-    // Verify the video belongs to this user
-    const { data: video, error } = await serviceClient
-      .from("videos")
-      .select("*")
-      .eq("id", videoId)
-      .eq("user_id", user.id)
-      .single();
-
-    if (error || !video) {
-      return NextResponse.json(
-        { error: "Video not found" },
-        { status: 404 }
-      );
-    }
-
-    // Update status to processing
-    await serviceClient
-      .from("videos")
-      .update({ status: "processing", updated_at: new Date().toISOString() })
-      .eq("id", videoId);
-
-    // Kick off preprocessing in the background (fire-and-forget)
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
-    fetch(`${baseUrl}/api/preprocess`, {
-      method: "POST",
-      headers: internalHeaders(),
-      body: JSON.stringify({ videoId }),
-    }).catch((err) => {
-      console.error("Failed to trigger preprocessing:", err);
-    });
-
-    return NextResponse.json({
-      success: true,
-      videoId,
-      status: "processing",
-    });
-  } catch (err) {
-    console.error("Upload complete error:", err);
-    return NextResponse.json(
-      { error: "Something went wrong" },
-      { status: 500 }
-    );
-  }
+/**
+ * RETIRED Dec 15 2026.
+ *
+ * Used to mark an uploaded video file as ready and start the old
+ * server-side preprocessing step.
+ *
+ * Nothing in the site or the iPhone app has called this since the upload flow
+ * moved to on-device frame extraction (/api/analyze), but it was still live
+ * and any signed-in account could call it directly. The old path it belonged
+ * to did two things RoutineX promises never to do:
+ *   1. it accepted the whole video file into storage ("your video never
+ *      leaves your device"), and
+ *   2. it saved a canned, made-up score as if it were a real report
+ *      (never manufacture a score), without using a credit.
+ * The only way to get a report is /api/analyze -> /api/process.
+ */
+export async function POST() {
+  return NextResponse.json(
+    { error: "This endpoint has been retired. Upload a routine at routinex.org/upload." },
+    { status: 410 }
+  );
 }

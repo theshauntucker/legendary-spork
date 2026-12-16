@@ -1,13 +1,27 @@
--- Dec 13 2026 — account security pass. APPLIED to production (xkckvrbxaessudolxhte).
--- Record of what was run, plus the undo. Shaun asked for the leftover Coda data
--- to be taken out of the app and kept for later (chat, Dec 13).
+-- Dec 13 2026 — account security pass (xkckvrbxaessudolxhte).
+-- Shaun asked for the leftover Coda data to be taken out of the app and kept
+-- for later (chat, Dec 13).
+--
+-- STATUS, CHECKED AGAINST THE LIVE DATABASE ON DEC 15 2026:
+--   Section 1  APPLIED  (migration lock_spotlight_credit_functions_to_service_role, Dec 14).
+--   Section 2  NOT APPLIED. There is no coda_archive schema; the Coda tables
+--              are still in public with their "anyone can read" policies.
+--   Section 3  NOT APPLIED. "public profiles readable" and "anyone reads
+--              studios" are still in place.
+--   The JSON backup this file used to say was in Shaun's RoutineX folder
+--   (coda-backup-2026-12-13) is not there. Export one before running 2 and 3.
+-- An earlier version of this header said all of it was applied. It was not.
+--
+-- ORDER MATTERS: run sections 2 and 3 only once the code that stopped reading
+-- these tables (PR #33) is live on routinex.org, or the leftover Coda pages
+-- start returning errors.
 --
 -- Why: Coda (the social platform) was deleted from the site Aug 24 2026 but its
 -- tables stayed in the public schema with "anyone can read" policies, so anyone
--- holding the public key could read 73 profiles, 267 posts, studio invite codes
--- and every referral code. Nothing is dropped here: the tables are moved,
--- intact, to a schema the API does not expose. A JSON copy of every row is in
--- Shaun's RoutineX folder (coda-backup-2026-12-13).
+-- holding the public key can read the profiles table (handle, display name,
+-- age tier, referral code), the posts, and every studio's invite code. Nothing
+-- is dropped here: the tables are moved, intact, to a schema the API does not
+-- expose.
 
 -- ── 1. Spotlight credit functions: server only ──────────────────────────────
 -- Migration: lock_spotlight_credit_functions_to_service_role
