@@ -180,8 +180,14 @@ export default function SettingsClient({ email, createdAt }: SettingsClientProps
                 <li>Your account and login</li>
                 <li>All uploaded videos and analyses</li>
                 <li>Payment history and remaining credits</li>
-                <li>Dancer profiles and achievements</li>
+                <li>Dancer profiles and season history</li>
               </ul>
+              <p className="text-sm text-surface-200 mb-3">
+                A Season Member subscription started on routinex.org is cancelled right away, with no further charges.
+              </p>
+              <p className="text-sm text-surface-200 mb-3">
+                Subscribed in the iPhone app? Cancel it first in Settings &gt; Apple ID &gt; Subscriptions. Apple bills that one, and deleting your account here does not stop it.
+              </p>
               <p className="text-sm text-surface-200 mb-4">This cannot be undone.</p>
               {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
               <div className="flex gap-3">

@@ -24,9 +24,9 @@ export const AWARD_LADDERS: AwardLadder[] = [
   {
     company: "RoutineX (our reference score)",
     scaleNote: "Out of 300",
-    tiers: ["Diamond", "Platinum", "High Gold", "Gold"],
+    tiers: ["Diamond", "Platinum", "High Gold"],
     notes:
-      "Our own consistent baseline so you can compare a routine to itself across the season. Diamond 290-300, Platinum 280-289, High Gold 270-279, Gold 260-269. Because it never changes, it's the one ruler that stays the same no matter which company you compete with next.",
+      "Our own consistent baseline so you can compare a routine to itself across the season. Reports land between 271 and 300: Diamond 290-300, Platinum 280-289, High Gold 270-279. Because it never changes, it's the one ruler that stays the same no matter which company you compete with next. It is an AI practice score, not an official competition score.",
     website: "https://routinex.org",
     isReference: true,
   },

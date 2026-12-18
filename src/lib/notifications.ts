@@ -3,6 +3,11 @@ import { escapeHtml } from "@/lib/internal-auth";
 
 const OWNER_EMAIL = process.env.OWNER_EMAIL || "22tucker22@comcast.net";
 
+/** Where owner alerts go. One definition, so no route repeats the address. */
+export function ownerEmail(): string {
+  return OWNER_EMAIL;
+}
+
 function getResend(): Resend | null {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
@@ -55,7 +60,18 @@ function htmlToPlainText(html: string): string {
     .trim();
 }
 
-async function sendEmail(subject: string, html: string) {
+/** The founder is in California. Every owner alert shows Pacific time, labelled PT. */
+function ownerNow(): string {
+  return `${new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })} PT`;
+}
+
+/**
+ * @param dedupeKey  Optional. Two sends with the same key inside 24 hours are
+ *   delivered once (the email provider enforces it). Used for payment alerts,
+ *   where Stripe can deliver the same event more than once: without it a
+ *   re-delivered webhook would read as a second sale.
+ */
+async function sendEmail(subject: string, html: string, dedupeKey?: string) {
   const resend = getResend();
   if (!resend) {
     console.warn("RESEND_API_KEY not configured — email skipped:", subject);
@@ -63,7 +79,9 @@ async function sendEmail(subject: string, html: string) {
   }
 
   try {
-    const result = await resend.emails.send({
+    // Never let a slow email provider hold up a customer's page or a webhook:
+    // stop waiting after 10 seconds (the send itself may still complete).
+    const send = resend.emails.send({
       // Send owner alerts from the VERIFIED routinex.org domain, not the shared
       // onboarding@resend.dev sandbox sender. OWNER_EMAIL is a comcast.net
       // address, and Comcast aggressively filters mail from shared/unaligned
@@ -76,7 +94,29 @@ async function sendEmail(subject: string, html: string) {
       subject,
       html,
       text: htmlToPlainText(html),
-    });
+    }, dedupeKey ? { idempotencyKey: dedupeKey.slice(0, 250) } : undefined);
+    const result = await Promise.race([
+      send,
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 10_000)),
+    ]);
+    if (!result) {
+      console.error("OWNER EMAIL TIMED OUT after 10s (may still arrive):", subject);
+      return;
+    }
+
+    // The same key reused inside 24 hours is refused by the provider: with a
+    // different body ("invalid_idempotent_request", our alerts carry the time)
+    // or while the first send is still in flight ("concurrent_idempotent_requests").
+    // Both mean the alert already went out: that is the dedupe working. Any
+    // other error, including a malformed key, is a real failure.
+    if (
+      result.error &&
+      dedupeKey &&
+      (result.error.name === "invalid_idempotent_request" || result.error.name === "concurrent_idempotent_requests")
+    ) {
+      console.log("Owner email already sent (duplicate suppressed):", subject);
+      return;
+    }
 
     // The Resend SDK (v6) does NOT throw on API errors — it returns
     // { data: null, error: {...} }. This code used to read `result.id` (which
@@ -99,7 +139,7 @@ async function sendEmail(subject: string, html: string) {
 }
 
 export async function notifyNewSignup(email: string, userIdOrName: string = "", source: string = "") {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
+  const now = ownerNow();
   await sendEmail(
     `🎉 New Signup: ${email}`,
     `
@@ -108,7 +148,7 @@ export async function notifyNewSignup(email: string, userIdOrName: string = "", 
       <p><strong>Email:</strong> ${email}</p>
       <p><strong>Name / ID:</strong> ${userIdOrName || "Not provided"}</p>
       <p><strong>Source:</strong> ${source || "No campaign tag"}</p>
-      <p><strong>Time:</strong> ${now} PDT</p>
+      <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">RoutineX Notification</p>
     </div>
@@ -116,28 +156,53 @@ export async function notifyNewSignup(email: string, userIdOrName: string = "", 
   );
 }
 
+/**
+ * What was bought, in the words of today's price list. Kept beside the alert
+ * that uses it so a pricing change has one obvious place to update.
+ * (Until Dec 15 2026 a $1.99 single showed up in the founder's inbox as
+ * "BOGO, 2 credits", and Spotlight and the 99¢ intro as "Unknown type".)
+ */
+export function paymentLabel(paymentType: string): string {
+  switch (paymentType) {
+    case "single":
+      return "One full report (1 credit)";
+    case "video_analysis":
+      return "Competition Pack (5 credits)";
+    case "subscription":
+      return "Season Member — NEW subscriber (4 reports a month)";
+    case "subscription_renewal":
+      return "Season Member — monthly renewal (4 reports reset)";
+    case "spotlight":
+      return "Spotlight (one dancer, deep breakdown)";
+    case "practice_plan":
+      return "Practice Plan";
+    case "studio_subscription":
+      return "Studio plan";
+    case "intro":
+      return "99¢ intro report (retired offer, 1 credit)";
+    case "bogo":
+      return "BOGO (retired offer, 2 credits)";
+    case "beta_access":
+      return "Legacy beta access";
+    default:
+      return `Unknown type (${paymentType})`;
+  }
+}
+
 export async function notifyPayment(
   email: string,
   userId: string,
   paymentType: string,
-  amountCents: number
+  amountCents: number,
+  opts: {
+    via?: "Stripe (web)" | "Apple (iPhone app)";
+    /** One alert per sale: pass the Stripe session or invoice id. */
+    dedupeKey?: string;
+  } = {}
 ) {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
+  const now = ownerNow();
   const amount = (amountCents / 100).toFixed(2);
-  const typeLabel =
-    paymentType === "subscription"
-      ? `Season Member ($${amount}/mo, 4 credits)`
-      : paymentType === "subscription_renewal"
-      ? `Season Member Renewal ($${amount}/mo, 4 credits reset)`
-      : paymentType === "studio_subscription"
-      ? `Studio Plan ($${amount}/mo, 100 pool credits)`
-      : paymentType === "video_analysis"
-      ? `Competition Pack ($${amount}, 5 credits)`
-      : paymentType === "single"
-      ? `BOGO ($${amount}, 2 credits)`
-      : paymentType === "beta_access"
-      ? `Legacy Beta ($${amount})`
-      : `Unknown type (${paymentType}) — $${amount}`;
+  const typeLabel = paymentLabel(paymentType);
 
   await sendEmail(
     `Payment Received: $${amount} from ${email}`,
@@ -146,37 +211,156 @@ export async function notifyPayment(
       <h2 style="color: #16a34a;">Payment Received!</h2>
       <p><strong>Customer:</strong> ${email}</p>
       <p><strong>Amount:</strong> $${amount}</p>
-      <p><strong>Type:</strong> ${typeLabel}</p>
+      <p><strong>What:</strong> ${typeLabel}</p>
+      ${opts.via ? `<p><strong>Paid through:</strong> ${opts.via}</p>` : ""}
       <p><strong>User ID:</strong> ${userId}</p>
-      <p><strong>Time:</strong> ${now} ET</p>
+      <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">RoutineX Notification</p>
     </div>
-    `
+    `,
+    opts.dedupeKey ? `payment-alert/${opts.dedupeKey}` : undefined
   );
 }
 
-export async function notifyTrafficSummary(stats: {
-  totalVisitors: number;
-  pageViews: number;
-  topPages: Array<{ page: string; views: number }>;
-  period: string;
-}) {
-  const topPagesHtml = stats.topPages
-    .map((p) => `<li>${p.page} — ${p.views} views</li>`)
-    .join("");
-
+/**
+ * A renewal charge did not go through. The subscription is not cancelled yet
+ * (Stripe and Apple both retry), but this is the moment a quick personal note
+ * saves the customer.
+ */
+export async function notifyPaymentFailed(
+  email: string,
+  userId: string,
+  detail: string,
+  via: "Stripe (web)" | "Apple (iPhone app)",
+  dedupeKey?: string
+) {
   await sendEmail(
-    `Traffic Summary: ${stats.totalVisitors} visitors (${stats.period})`,
+    `⚠️ Subscription payment failed: ${email}`,
     `
     <div style="font-family: sans-serif; max-width: 500px;">
-      <h2 style="color: #7c3aed;">Traffic Summary — ${stats.period}</h2>
-      <p><strong>Unique Visitors:</strong> ${stats.totalVisitors}</p>
-      <p><strong>Page Views:</strong> ${stats.pageViews}</p>
-      <h3>Top Pages</h3>
-      <ul>${topPagesHtml || "<li>No data</li>"}</ul>
+      <h2 style="color: #f97316;">A subscription payment did not go through</h2>
+      <p><strong>Customer:</strong> ${escapeHtml(email)}</p>
+      <p><strong>Billed through:</strong> ${via}</p>
+      <p><strong>Detail:</strong> ${escapeHtml(detail)}</p>
+      <p><strong>User ID:</strong> ${userId}</p>
+      <p><strong>Time:</strong> ${ownerNow()}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
-      <p style="color: #6b7280; font-size: 12px;">RoutineX Daily Notification</p>
+      <p style="color: #6b7280; font-size: 12px;">The card is usually retried automatically. Nothing has been cancelled by this email.</p>
+    </div>
+    `,
+    dedupeKey ? `payment-failed/${dedupeKey}` : undefined
+  );
+}
+
+export interface DailySummary {
+  /** e.g. "Tuesday, December 15" (the day the numbers are for, Pacific time). */
+  period: string;
+  signups: number;
+  /** "instagram / bio: 2", "no tag: 3" … empty when nothing was tagged. */
+  signupSources: string[];
+  reports: number;
+  sampleReports: number;
+  /** "claude-fable-5-2: 3" — which model scored the day's reports. */
+  scoredBy: string[];
+  /** Reports the first-choice model failed on, scored by a backup instead. */
+  backupReports: number;
+  firstChoiceModel: string;
+  samplesUnlocked: number;
+  /** Free sample reports from the last 7 days that are still locked. */
+  samplesWaiting: number;
+  payments: number;
+  revenueCents: number;
+  /** "One full report (1 credit): 2" … */
+  paymentLines: string[];
+  baydaChats: number;
+  failedAnalyses: number;
+  stuckVideos: number;
+  week: { signups: number; reports: number; payments: number; revenueCents: number };
+}
+
+/**
+ * The 5 AM email. One screen: what came in yesterday, what needs a look.
+ *
+ * Until Dec 15 2026 this went out as "Traffic Summary: 1 visitors" — the
+ * "visitors" were new signups, "page views" were reports run, and revenue was
+ * listed as a page with "views". It read like a dead site on days with real
+ * signups, so it was being deleted unread.
+ */
+export async function notifyDailySummary(d: DailySummary) {
+  const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const attention = d.failedAnalyses + d.stuckVideos + d.backupReports;
+  const row = (label: string, value: string, note = "") =>
+    `<tr><td style="padding:7px 0;color:#374151;">${label}</td><td align="right" style="padding:7px 0;font-weight:700;color:#111827;">${value}</td></tr>${
+      note ? `<tr><td colspan="2" style="padding:0 0 7px 0;font-size:12px;color:#6b7280;">${note}</td></tr>` : ""
+    }`;
+
+  const subject = `${attention > 0 ? "⚠️ " : ""}RoutineX last 24h: ${plural(d.signups, "signup", "signups")} · ${plural(
+    d.reports,
+    "report",
+    "reports"
+  )} · ${money(d.revenueCents)}`;
+
+  await sendEmail(
+    subject,
+    `
+    <div style="font-family: sans-serif; max-width: 520px;">
+      <h2 style="color: #7c3aed; margin-bottom: 2px;">RoutineX — last 24 hours</h2>
+      <p style="margin: 0 0 14px 0; color: #6b7280; font-size: 13px;">${d.period}</p>
+
+      ${
+        attention > 0
+          ? `<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:8px;padding:10px 14px;margin-bottom:14px;color:#991b1b;">
+               <strong>Needs a look:</strong>
+               ${d.failedAnalyses > 0 ? `${plural(d.failedAnalyses, "analysis", "analyses")} failed. ` : ""}
+               ${d.stuckVideos > 0 ? `${plural(d.stuckVideos, "routine is", "routines are")} stuck in processing. ` : ""}
+               ${
+                 d.backupReports > 0
+                   ? `${plural(d.backupReports, "report was", "reports were")} scored by a backup model because ${escapeHtml(
+                       d.firstChoiceModel
+                     )} failed (the families still got their reports). `
+                   : ""
+               }
+               Open routinex.org/admin.
+             </div>`
+          : `<p style="margin:0 0 14px 0;color:#15803d;font-size:13px;">Nothing failed and nothing is stuck.</p>`
+      }
+
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e5e7eb;border-bottom:1px solid #e5e7eb;">
+        ${row("New signups", String(d.signups), d.signupSources.length ? `Where from: ${d.signupSources.join(" · ")}` : "")}
+        ${row(
+          "Reports delivered",
+          String(d.reports),
+          [
+            d.sampleReports > 0 ? `${d.sampleReports} of them free sample reports` : "",
+            d.scoredBy.length ? `Scored by ${d.scoredBy.join(" · ")}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        )}
+        ${row("Sample reports unlocked (paid)", String(d.samplesUnlocked))}
+        ${row("Payments", `${d.payments} · ${money(d.revenueCents)}`, d.paymentLines.join(" · "))}
+        ${row("Bayda chats", String(d.baydaChats))}
+      </table>
+
+      ${
+        d.samplesWaiting > 0
+          ? `<p style="margin:14px 0 0 0;font-size:13px;color:#374151;"><strong>${plural(
+              d.samplesWaiting,
+              "free sample report",
+              "free sample reports"
+            )}</strong> from the last 7 days ${d.samplesWaiting === 1 ? "is" : "are"} still locked. Those families have seen the score and not paid yet.</p>`
+          : ""
+      }
+
+      <p style="margin:14px 0 0 0;font-size:13px;color:#6b7280;">Last 7 days: ${plural(d.week.signups, "signup", "signups")} · ${plural(
+        d.week.reports,
+        "report",
+        "reports"
+      )} · ${plural(d.week.payments, "payment", "payments")} · ${money(d.week.revenueCents)}</p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin-top: 16px;" />
+      <p style="color: #6b7280; font-size: 12px;">RoutineX daily summary · sent every morning</p>
     </div>
     `
   );
@@ -189,7 +373,7 @@ export async function notifyAnalysisComplete(
   score: number,
   award: string
 ) {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
+  const now = ownerNow();
   await sendEmail(
     `✅ Analysis Complete — ${routineName} (${email})`,
     `
@@ -199,7 +383,29 @@ export async function notifyAnalysisComplete(
       <p><strong>Routine:</strong> ${routineName}</p>
       <p><strong>Style:</strong> ${style}</p>
       <p><strong>Score:</strong> ${score} — ${award}</p>
-      <p><strong>Time:</strong> ${now} PDT</p>
+      <p><strong>Time:</strong> ${now}</p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb;" />
+      <p style="color: #6b7280; font-size: 12px;">RoutineX Notification</p>
+    </div>
+    `
+  );
+}
+
+/** A paid Spotlight report was delivered. */
+export async function notifySpotlightDelivered(
+  email: string,
+  p: { routineName?: string | null; style?: string | null; hasPdf: boolean }
+) {
+  await sendEmail(
+    `✅ Spotlight delivered — ${email}`,
+    `
+    <div style="font-family: sans-serif; max-width: 500px;">
+      <h2 style="color: #16a34a;">Spotlight report delivered</h2>
+      <p><strong>User:</strong> ${email}</p>
+      ${p.routineName ? `<p><strong>Routine:</strong> ${escapeHtml(p.routineName)}</p>` : ""}
+      ${p.style ? `<p><strong>Style:</strong> ${escapeHtml(p.style)}</p>` : ""}
+      <p><strong>PDF:</strong> ${p.hasPdf ? "attached to the report" : "did not render — the web report is fine"}</p>
+      <p><strong>Time:</strong> ${ownerNow()}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">RoutineX Notification</p>
     </div>
@@ -212,7 +418,7 @@ export async function notifyAnalysisError(
   error: string,
   context?: string
 ) {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
+  const now = ownerNow();
   await sendEmail(
     `❌ Analysis Error — ${email}`,
     `
@@ -221,7 +427,7 @@ export async function notifyAnalysisError(
       <p><strong>User:</strong> ${email}</p>
       <p><strong>Error:</strong> ${error}</p>
       ${context ? `<p><strong>Context:</strong> ${context}</p>` : ""}
-      <p><strong>Time:</strong> ${now} PDT</p>
+      <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">RoutineX Notification</p>
     </div>
@@ -273,7 +479,7 @@ export async function notifyAdminReport(
   targetId: string,
   reason: string
 ) {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
+  const now = ownerNow();
   await sendEmail(
     `🚨 New Report: ${targetKind} — ${targetId.slice(0, 12)}`,
     `
@@ -285,7 +491,7 @@ export async function notifyAdminReport(
       <blockquote style="border-left: 3px solid #dc2626; padding-left: 12px; color: #374151;">
         ${reason.replace(/[<>]/g, "")}
       </blockquote>
-      <p><strong>Time:</strong> ${now} PDT</p>
+      <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">RoutineX Moderation</p>
     </div>
@@ -298,7 +504,7 @@ export async function notifySubscriptionCanceled(
   reason: string = "user_canceled",
   periodEnd?: string
 ) {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
+  const now = ownerNow();
   await sendEmail(
     `⚠️ Subscription Canceled: ${email}`,
     `
@@ -308,11 +514,82 @@ export async function notifySubscriptionCanceled(
       <p><strong>User ID:</strong> ${userId}</p>
       <p><strong>Reason:</strong> ${reason}</p>
       ${periodEnd ? `<p><strong>Access ends:</strong> ${periodEnd}</p>` : ""}
-      <p><strong>Time:</strong> ${now} ET</p>
+      <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">Consider a win-back email before access ends.</p>
     </div>
     `
+  );
+}
+
+/**
+ * A customer deleted their account. Nothing here is recoverable afterwards (the
+ * rows cascade away with the account), so this email is the only record the
+ * founder gets of who left and what they had bought.
+ */
+export async function notifyAccountDeleted(
+  email: string,
+  d: {
+    memberSince?: string | null;
+    reports: number;
+    payments: number;
+    paidCents: number;
+    subscriptionCancelled: boolean;
+    filesRemoved: number;
+    fileErrors: number;
+  }
+) {
+  const paid = `$${(d.paidCents / 100).toFixed(2)}`;
+  await sendEmail(
+    `Account deleted: ${email}`,
+    `
+    <div style="font-family: sans-serif; max-width: 500px;">
+      <h2 style="color: #6b7280;">A customer deleted their account</h2>
+      <p><strong>Customer:</strong> ${escapeHtml(email)}</p>
+      ${d.memberSince ? `<p><strong>Signed up:</strong> ${escapeHtml(d.memberSince)}</p>` : ""}
+      <p><strong>Reports they had:</strong> ${d.reports}</p>
+      <p><strong>Payments:</strong> ${d.payments} (${paid} in total)</p>
+      <p><strong>Web subscription:</strong> ${
+        d.subscriptionCancelled ? "was active — cancelled in Stripe before the account was removed" : "none active"
+      }</p>
+      <p><strong>Stored files removed:</strong> ${d.filesRemoved}${
+        d.fileErrors > 0
+          ? ` — <span style="color:#dc2626;">${d.fileErrors} storage error(s), check the logs. Analysis frames left behind are swept within about a day; anything else (Spotlight frames, PDFs) has to be removed by hand.</span>`
+          : ""
+      }</p>
+      <p><strong>Time:</strong> ${ownerNow()}</p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb;" />
+      <p style="color: #6b7280; font-size: 12px;">The account and everything attached to it is gone. A subscription bought in the iPhone app is billed by Apple and is not cancelled by this.</p>
+    </div>
+    `
+  );
+}
+
+/**
+ * Bayda could not answer a visitor (every model failed, or came back empty).
+ * The visitor saw an apology and the support address. At most one of these an
+ * hour, so an outage does not bury the inbox.
+ */
+export async function notifyBaydaDown(p: { question: string; page?: string; error: string }) {
+  const hour = new Date().toISOString().slice(0, 13);
+  await sendEmail(
+    "🚨 Bayda could not answer a visitor",
+    `
+    <div style="font-family: sans-serif; max-width: 520px;">
+      <h2 style="color: #dc2626;">Bayda could not answer</h2>
+      <p>A visitor asked Bayda a question and got an apology instead of an answer, with the support address.</p>
+      <p><strong>Where:</strong> routinex.org${escapeHtml(String(p.page || "/").slice(0, 120))}</p>
+      <div style="background: #f3f4f6; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
+        <p style="margin: 0; color: #374151;"><strong>They asked:</strong></p>
+        <p style="margin: 4px 0 0 0; color: #1f2937; font-style: italic;">"${escapeHtml(p.question.slice(0, 500))}"</p>
+      </div>
+      <p><strong>What went wrong:</strong> <code style="font-size:12px;color:#6b7280">${escapeHtml(p.error.slice(0, 400))}</code></p>
+      <p><strong>Time:</strong> ${ownerNow()}</p>
+      <hr style="border: none; border-top: 1px solid #e5e7eb;" />
+      <p style="color: #6b7280; font-size: 12px;">Usual causes: the Anthropic account is out of credits, or the key or model was changed. You get at most one of these an hour while it lasts.</p>
+    </div>
+    `,
+    `bayda-down/${hour}`
   );
 }
 
@@ -321,7 +598,7 @@ export async function notifyWebhookError(
   error: string,
   context?: string
 ) {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
+  const now = ownerNow();
   await sendEmail(
     `🔴 Webhook Error: ${eventType}`,
     `
@@ -330,7 +607,7 @@ export async function notifyWebhookError(
       <p><strong>Event:</strong> ${eventType}</p>
       <p><strong>Error:</strong> ${error}</p>
       ${context ? `<p><strong>Context:</strong> ${context}</p>` : ""}
-      <p><strong>Time:</strong> ${now} ET</p>
+      <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">Check Stripe webhook logs and Vercel function logs.</p>
     </div>
@@ -341,9 +618,11 @@ export async function notifyWebhookError(
 export async function notifyCritical(
   subject: string,
   body: string,
-  context?: Record<string, string | number | null | undefined>
+  context?: Record<string, string | number | null | undefined>,
+  /** Optional: repeats with the same key inside 24h are sent once. */
+  dedupeKey?: string
 ) {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
+  const now = ownerNow();
   const contextHtml = context
     ? Object.entries(context)
         .map(([k, v]) => `<p><strong>${k}:</strong> ${String(v ?? "n/a")}</p>`)
@@ -356,9 +635,10 @@ export async function notifyCritical(
       <h2 style="color: #dc2626;">${subject}</h2>
       <p>${body}</p>
       ${contextHtml}
-      <p><strong>Time:</strong> ${now} ET</p>
+      <p><strong>Time:</strong> ${now}</p>
     </div>
-    `
+    `,
+    dedupeKey
   );
 }
 // ---------------------------------------------------------------------------
@@ -692,7 +972,7 @@ export async function notifyWelcomeSent(
   customerEmail: string,
   paymentType: string
 ) {
-  const now = new Date().toLocaleString("en-US", { timeZone: "America/New_York" });
+  const now = ownerNow();
   await sendEmail(
     `👋 Welcome email sent to ${customerEmail}`,
     `
@@ -700,7 +980,7 @@ export async function notifyWelcomeSent(
       <h2 style="color: #7c3aed;">VIP welcome email delivered</h2>
       <p><strong>Customer:</strong> ${customerEmail}</p>
       <p><strong>Plan:</strong> ${paymentType}</p>
-      <p><strong>Time:</strong> ${now} ET</p>
+      <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
       <p style="color: #6b7280; font-size: 12px;">First-purchase onboarding fired automatically.</p>
     </div>
@@ -1671,7 +1951,9 @@ export async function sendSeasonRecapEmail(
 </body>
 </html>`;
 
-  await sendCustomerEmail(customerEmail, subject, html, { useFounderFrom: true });
+  // true only when the email provider accepted it — the weekly job records a
+  // recap as sent on that, not on the attempt.
+  return sendCustomerEmail(customerEmail, subject, html, { useFounderFrom: true });
 }
 
 

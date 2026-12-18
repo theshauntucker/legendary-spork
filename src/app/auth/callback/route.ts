@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { runAfter } from "@/lib/background";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { notifyNewSignup } from "@/lib/notifications";
 
@@ -25,9 +26,10 @@ export async function GET(request: Request) {
 
         const isNew = Date.now() - new Date(user.created_at).getTime() < 60_000;
         if (isNew) {
-          notifyNewSignup(user.email || "unknown", user.id).catch((err) =>
-            console.error("Signup notification failed:", err)
-          );
+          // After the redirect, with the function kept alive until it is out.
+          const signupEmail = user.email || "unknown";
+          const signupId = user.id;
+          runAfter("signup alert", () => notifyNewSignup(signupEmail, signupId));
         }
 
         // First routine is free (Dec 2026). The dashboard and upload page grant

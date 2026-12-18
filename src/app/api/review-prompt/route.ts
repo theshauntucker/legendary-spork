@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { runAfter } from "@/lib/background";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { notifyReportFeedback } from "@/lib/notifications";
 import { clientKey, rateLimit } from "@/lib/internal-auth";
@@ -70,13 +71,15 @@ export async function POST(request: NextRequest) {
   const isNewFeedback = feedback && feedback !== existing?.feedback;
   const isLowRating = rating !== null && rating <= 3 && existing?.rating == null;
   if (isNewFeedback || isLowRating) {
-    notifyReportFeedback({
+    // After the response, with the function kept alive until it is out.
+    const rated = {
       userEmail: user.email || "unknown",
       rating,
       feedback,
       analysisId: body.analysisId,
       platform,
-    }).catch((err) => console.error("notifyReportFeedback failed:", err));
+    };
+    runAfter("rating alert", () => notifyReportFeedback(rated));
   }
 
   return NextResponse.json({ ok: true });

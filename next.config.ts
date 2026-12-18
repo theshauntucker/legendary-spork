@@ -33,12 +33,32 @@ const nextConfig: NextConfig = {
       "/u/:path*",
       "/threads/:path*",
       "/choreographers/:path*",
+      // Last Coda pages, removed Dec 13 2026: the public studio profile
+      // (not the Studio product, which lives under /studio) and the
+      // competition check-in.
+      "/studios/:path*",
     ];
-    return gone.map((source) => ({
-      source,
-      destination: "/dashboard",
-      permanent: true,
-    }));
+    // Two more leftovers found Dec 15 2026, both still public: /principles
+    // explained how "the feed" ranks posts (there is no feed), and
+    // /design-preview was a developer page titled "Coda Design System Preview".
+    const retired = [
+      { source: "/principles", destination: "/our-approach" },
+      { source: "/principles/:path*", destination: "/our-approach" },
+      { source: "/design-preview", destination: "/" },
+    ];
+    return [
+      ...gone.map((source) => ({
+        source,
+        destination: "/dashboard",
+        permanent: true,
+      })),
+      {
+        source: "/events/:eventId/checkin",
+        destination: "/events/:eventId",
+        permanent: true,
+      },
+      ...retired.map((r) => ({ ...r, permanent: true })),
+    ];
   },
   async headers() {
     return [

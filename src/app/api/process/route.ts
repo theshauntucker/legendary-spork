@@ -24,30 +24,12 @@ import {
   applyRubricScores,
 } from "@/lib/scoring/rubric";
 import { createHash } from "crypto";
+import { SCORING_MODELS } from "@/lib/scoring/models";
+import { PROCESS_CLAIM_TTL_MS } from "@/lib/background";
 
 export const maxDuration = 300; // 5 min max for AI analysis
 
-/**
- * Scoring model.
- *
- * OUTAGE Aug 27 2026: hardcoding "claude-opus-5" broke every analysis — that
- * model was not available on this account. So the model is never a single
- * hardcoded name: it is a list tried in order, and a model the account rejects
- * falls through to the next one instead of failing the customer's report.
- *
- *   1. SCORING_MODEL (Vercel env) — set it to trial a model with no deploy
- *   2. claude-fable-5-2 — Fable vision, the strongest eye available (Dec 13 2026).
- *      If this account cannot use it the API rejects the model and the chain
- *      drops to Opus in the same request — no report is lost to the upgrade.
- *   3. claude-opus-5-5 — current Opus; Spotlight has run on it since Oct 9 2026
- *   4. claude-opus-4-8 — the long-standing known-good scorer
- *
- * The model that actually answered is saved on every analysis in
- * score_integrity.model, so "which model scored this?" always has an answer.
- */
-const SCORING_MODELS: string[] = Array.from(
-  new Set([process.env.SCORING_MODEL, "claude-fable-5-2", "claude-opus-5-5", "claude-opus-4-8"].filter(Boolean) as string[])
-);
+// The model order lives in src/lib/scoring/models.ts (shared with the daily summary).
 const SCORING_MODEL = SCORING_MODELS[0];
 
 /** SHA-256 of the one-off token that may trigger a shadow (test-only) scoring run. */
@@ -103,6 +85,34 @@ interface PreprocessingMetadata {
   frames: Array<{ timestamp: number; label: string; path: string }>;
   /** Set when the Anthropic call failed and the cron should keep retrying. */
   autoRetry?: { attempts: number; lastError: string; lastAt: string; queuedAt: string };
+  /** ISO time a scoring run claimed this video. See PROCESS_CLAIM_TTL_MS. */
+  processingClaim?: string;
+}
+
+/**
+ * ONE SCORING RUN PER VIDEO.
+ *
+ * The waiting screen polls /api/videos/[id]/status, and that route re-fires
+ * this one whenever a video has looked idle for 30 seconds. A scoring run takes
+ * about two minutes, so every routine was being scored two to four times in
+ * parallel (Dec 15 2026: three uploads, eight full runs). The duplicate-insert
+ * guard further down kept the credits and the report correct, but each extra
+ * run was a full paid model call thrown away.
+ *
+ * A run now stamps the video before it starts, in ONE conditional update:
+ * the stamp only lands if the video is not finished and has no stamp younger
+ * than PROCESS_CLAIM_TTL_MS. Two triggers arriving together cannot both pass,
+ * and a late trigger cannot flip a finished report back to "processing".
+ * The stamp expires on its own (a run that died cannot block the video for
+ * long) and every path that ends a run writes the metadata back without it.
+ */
+
+
+/** The stored metadata minus the in-progress stamp. */
+function withoutClaim(stored: PreprocessingMetadata): PreprocessingMetadata {
+  const copy: PreprocessingMetadata = { ...stored };
+  delete copy.processingClaim;
+  return copy;
 }
 
 /**
@@ -209,6 +219,20 @@ async function runProcess(args: {
       .maybeSingle();
 
     if (existingAnalysis && !shadow) {
+      // The report exists. Make sure the video row says so: a retry that
+      // flipped the status back to "processing" used to leave a finished
+      // report hidden behind a spinner for good (one customer, Oct 2 2026).
+      // Only rows that are out of step are touched, so a healthy video's
+      // updated_at (the 24-hour frame-deletion clock) is left alone.
+      try {
+        await serviceClient
+          .from("videos")
+          .update({ status: "analyzed", analysis_id: existingAnalysis.id, updated_at: new Date().toISOString() })
+          .eq("id", videoId)
+          .neq("status", "analyzed");
+      } catch (repairErr) {
+        console.warn("Could not re-sync video status with its report:", repairErr);
+      }
       return NextResponse.json({ success: true, analysisId: existingAnalysis.id });
     }
 
@@ -224,12 +248,42 @@ async function runProcess(args: {
       return NextResponse.json({ error: "Video not found" }, { status: 404 });
     }
 
-    const meta = video.preprocessing_metadata as PreprocessingMetadata | null;
+    // `meta` never carries the in-progress stamp, so every later write that
+    // spreads it (success, failure, retry queue) releases the stamp for free.
+    const storedMeta = video.preprocessing_metadata as PreprocessingMetadata | null;
+    const meta: PreprocessingMetadata | null = storedMeta ? withoutClaim(storedMeta) : null;
     if (!meta?.frames || meta.frames.length === 0) {
       console.error("No frames in preprocessing_metadata for video:", videoId);
       if (shadow) return NextResponse.json({ error: "No frames available (shadow)" }, { status: 400 });
       await markVideoError(serviceClient, videoId);
       return NextResponse.json({ error: "No frames available" }, { status: 400 });
+    }
+
+    // ── One run at a time (see PROCESS_CLAIM_TTL_MS) ──────────────────────────
+    if (!shadow) {
+      const nowMs = Date.now();
+      const claimIso = new Date(nowMs).toISOString();
+      const staleBefore = new Date(nowMs - PROCESS_CLAIM_TTL_MS).toISOString();
+      const { data: claimed, error: claimErr } = await serviceClient
+        .from("videos")
+        .update({
+          status: "processing",
+          preprocessing_metadata: { ...meta, processingClaim: claimIso },
+          updated_at: claimIso,
+        })
+        .eq("id", videoId)
+        .neq("status", "analyzed")
+        .or(
+          `preprocessing_metadata->>processingClaim.is.null,preprocessing_metadata->>processingClaim.lt."${staleBefore}"`
+        )
+        .select("id");
+      if (claimErr) {
+        // A failed stamp must never stop a paying customer's report: carry on.
+        console.warn(`[process] could not stamp video ${videoId} as in progress:`, claimErr);
+      } else if (!claimed || claimed.length === 0) {
+        console.log(`[process] video ${videoId} is already being scored or is finished — duplicate trigger ignored.`);
+        return NextResponse.json({ success: true, inProgress: true }, { status: 202 });
+      }
     }
 
     // ── Season tracking: resolve this dancer, then load their full history ──────
@@ -375,10 +429,11 @@ async function runProcess(args: {
       // and when we finally give up — not 144 times.
       const shouldAlert = attempts === 1 || attempts % 6 === 0 || !queue;
       if (shouldAlert) {
-        notifyAnalysisError(
+        // Awaited: this email is how the founder learns scoring is down.
+        await notifyAnalysisError(
           customerEmail,
           `${diagnosis}<br><br><code style="font-size:12px;color:#6b7280">${escapeHtml(errMsg.slice(0, 400))}</code>`,
-          `videoId: ${videoId} · routine "${video.routine_name ?? ""}" · attempt ${attempts}${queue ? " · auto-retry queued" : " · GAVE UP — needs manual retry"}`
+          `videoId: ${videoId} · routine "${escapeHtml(String(video.routine_name ?? ""))}" · attempt ${attempts}${queue ? " · auto-retry queued" : " · GAVE UP — needs manual retry"}`
         ).catch(() => {});
       }
       return NextResponse.json({ error: "Analysis engine unavailable", queued: queue }, { status: 503 });
@@ -705,15 +760,10 @@ async function runProcess(args: {
       return NextResponse.json({ shadow: true, ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
     }
 
-    notifyAnalysisError(
-      "unknown",
-      err instanceof Error ? err.message : String(err),
-      `videoId: ${videoId}`
-    ).catch(() => {});
-
     // Only mark video as error if it hasn't already been flipped to analyzed.
     // Prevents the outer catch from clobbering a successful run when a
     // post-analysis step (unrelated to actual analysis) throws late.
+    // The customer's screen comes first: update the video, then email the founder.
     if (videoId) {
       try {
         const serviceClient = await createServiceClient();
@@ -730,6 +780,12 @@ async function runProcess(args: {
       }
     }
 
+    await notifyAnalysisError(
+      "unknown",
+      err instanceof Error ? err.message : String(err),
+      `videoId: ${videoId}`
+    ).catch(() => {});
+
     return NextResponse.json({ error: "Processing failed" }, { status: 500 });
   }
 }
@@ -738,9 +794,31 @@ async function markVideoError(
   serviceClient: Awaited<ReturnType<typeof createServiceClient>>,
   videoId: string
 ) {
+  // Release the in-progress stamp with the error, so "Retry Analysis" works
+  // the moment the customer taps it instead of waiting for the stamp to expire.
+  let cleaned: Record<string, unknown> | null = null;
+  try {
+    const { data } = await serviceClient
+      .from("videos")
+      .select("preprocessing_metadata")
+      .eq("id", videoId)
+      .maybeSingle();
+    const current = data?.preprocessing_metadata as Record<string, unknown> | null | undefined;
+    if (current && "processingClaim" in current) {
+      const { processingClaim: _released, ...rest } = current;
+      void _released;
+      cleaned = rest;
+    }
+  } catch {
+    /* status still gets written below */
+  }
   await serviceClient
     .from("videos")
-    .update({ status: "error", updated_at: new Date().toISOString() })
+    .update({
+      status: "error",
+      ...(cleaned ? { preprocessing_metadata: cleaned } : {}),
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", videoId);
 }
 

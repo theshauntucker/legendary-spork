@@ -9,6 +9,10 @@ export const maxDuration = 300; // plan generation runs inline for members
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "22tucker22@comcast.net";
 
+/** What the customer sees when a plan fails. Never the raw model error. */
+const PLAN_FAILED =
+  "We couldn't build the plan just now. You won't be charged again — tap Try again in a minute.";
+
 /**
  * GET /api/practice-plan?videoId=... — status poll for the plan viewer.
  */
@@ -23,14 +27,18 @@ export async function GET(request: NextRequest) {
   const serviceClient = await createServiceClient();
   const { data: plan } = await serviceClient
     .from("practice_plans")
-    .select("id, status, content, error")
+    .select("id, status, content, error, updated_at")
     .eq("video_id", videoId)
     .eq("user_id", user.id)
     .maybeSingle();
 
   if (!plan) return NextResponse.json({ status: "none" });
+  // A run that died mid-way would otherwise leave this page on a spinner for
+  // good. Report it as failed so the customer gets the (free) Try again button.
+  const lastTouched = plan.updated_at ? new Date(plan.updated_at as string).getTime() : 0;
+  const died = plan.status === "generating" && Date.now() - lastTouched > (maxDuration + 30) * 1000;
   return NextResponse.json({
-    status: plan.status,
+    status: died ? "error" : plan.status,
     content: plan.status === "ready" ? plan.content : null,
   });
 }
@@ -81,22 +89,36 @@ export async function POST(request: NextRequest) {
     // Existing plan?
     const { data: existing } = await serviceClient
       .from("practice_plans")
-      .select("id, status")
+      .select("id, status, updated_at")
       .eq("video_id", videoId)
       .maybeSingle();
 
     if (existing?.status === "ready") {
       return NextResponse.json({ status: "ready" });
     }
-    if (existing?.status === "generating") {
+    // A run that is genuinely under way. One that has shown no sign of life for
+    // longer than this function may run has died: let it be started again.
+    const lastTouched = existing?.updated_at ? new Date(existing.updated_at as string).getTime() : 0;
+    const runIsAlive = Date.now() - lastTouched < (maxDuration + 30) * 1000;
+    if (existing?.status === "generating" && runIsAlive) {
       return NextResponse.json({ status: "generating" });
     }
     // "queued" means the webhook already confirmed payment (or a member run
     // was interrupted) — generate now, no further payment gate.
-    if (existing?.status === "queued") {
+    //
+    // "error" and a dead "generating" get the same treatment. A plan only ever
+    // reaches generation after it was paid for or included, so a failed one is
+    // still owed. Until Dec 15 2026 "Try again" on a failed PAID plan fell
+    // through to the checkout below and asked the customer to pay a second time.
+    if (
+      existing?.status === "queued" ||
+      existing?.status === "error" ||
+      existing?.status === "generating"
+    ) {
       const result = await generateAndSavePlan(serviceClient, existing.id);
+      if (!result.ok) console.error("Practice plan retry failed:", existing.id, result.error);
       return NextResponse.json(
-        result.ok ? { status: "ready" } : { status: "error", error: result.error },
+        result.ok ? { status: "ready" } : { status: "error", error: PLAN_FAILED },
         result.ok ? undefined : { status: 500 }
       );
     }
@@ -135,7 +157,8 @@ export async function POST(request: NextRequest) {
 
       const result = await generateAndSavePlan(serviceClient, planId!);
       if (!result.ok) {
-        return NextResponse.json({ status: "error", error: result.error }, { status: 500 });
+        console.error("Practice plan generation failed:", planId, result.error);
+        return NextResponse.json({ status: "error", error: PLAN_FAILED }, { status: 500 });
       }
       return NextResponse.json({ status: "ready" });
     }

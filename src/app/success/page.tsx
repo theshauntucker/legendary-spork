@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { runAfter } from "@/lib/background";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import {
   applyPaymentCredits,
@@ -28,7 +29,7 @@ async function maybeWelcome(
       .eq("status", "completed");
     if (count === 1 && email && email.includes("@")) {
       await sendWelcomeEmail(email, null, paymentType);
-      notifyWelcomeSent(email, paymentType).catch(() => {});
+      runAfter("welcome-sent alert", () => notifyWelcomeSent(email, paymentType));
     }
   } catch (err) {
     console.error("Success page: welcome email failed:", err);

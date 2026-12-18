@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { rateLimit, clientKey, escapeHtml } from "@/lib/internal-auth";
 import { Resend } from "resend";
+import { runAfter } from "@/lib/background";
+import { mergeThreads } from "@/lib/bayda-threads";
+import { stripToolMarkup } from "@/lib/bayda-reply";
+import { notifyBaydaDown, ownerEmail } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -129,13 +133,13 @@ EASY + AFFORDABLE — SAY IT WITH CONFIDENCE:
 - Affordable is a selling point, not an apology. Say the price proudly, then go straight back to how deep the report is.
 
 OBJECTIONS — handle these like a pro, warm and quick:
-- "Is AI actually accurate?" → It's an AI estimate and a practice tool, not a prediction of what a panel will give and not an official score. It looks at technique, performance, choreography, and overall impression — the kinds of things judges watch — so you can walk in knowing what to clean up. Do not quote an accuracy range, a point gap, or a claim that it was calibrated on thousands of real scores. Offer the sample report at routinex.org/sample-analysis so they can see the depth themselves.
+- "Is AI actually accurate?" → It's an AI estimate and a practice tool, not a prediction of what a panel will give and not an official score. It looks at technique, performance, choreography, and overall impression — the kinds of things judges watch — so you can walk in knowing what to clean up. Do not quote an accuracy range, a point gap, or a claim that it was calibrated on thousands of real scores. Offer the sample report at routinex.org/sample-analysis so they can see the depth themselves. That page is an example report, labelled Sample — never call it a real family's report, and never say "real customers" or quote reviews.
 - "Is it safe / what about privacy?" → The video never leaves their device. Only still frames are sent for analysis, frames auto-delete within 24 hours, no human watches anything, names are anonymized. Say it with total confidence — this is the strongest trust point we have.
 - "We already have a great teacher/coach." → Love that. RoutineX doesn't replace them — it's the extra set of eyes between classes, and the notes give you something specific to bring TO the teacher.
 - "My dancer isn't that competitive / is just starting." → Perfect time. The report shows exactly where they are and what to work on first, and the Season Tracker turns it into a progress story.
 - "I'll try it later." → The first one's free and takes a few minutes — the fastest way to decide is to see a real report on your own dancer's routine.
 - "Can it look at just my dancer in a group video?" → Yes — that's Spotlight. Tap her on the first frame, we follow her through the routine and blur everyone else before anything leaves the phone.
-- "$15 for an AI report?" → Walk them through exactly what's in it (frames with lines drawn on, measured angles, priorities, drills, four-week plan, PDF). It is an AI breakdown. Depth sells it; never apologize for the price, and do not compare it to a private lesson.
+- "$14.99 for an AI report?" (or "$15") → Walk them through exactly what's in it (frames with lines drawn on, measured angles, priorities, drills, four-week plan, PDF). It is an AI breakdown. Depth sells it; never apologize for the price, and do not compare it to a private lesson.
 - "What if the report is junk?" → If a report doesn't give them something they can actually use, they email us what was off and we credit their account. The founder answers those emails himself.
 
 CLOSING LINES — the ladder above has one per rung. Extra angles to rotate in:
@@ -146,6 +150,12 @@ CLOSING LINES — the ladder above has one per rung. Extra angles to rotate in:
 URGENCY WITH INTEGRITY: urgency comes from THEIR calendar (comp season, a comp next weekend, nationals coming) — never invent fake deadlines, fake limited spots, fake discounts or fake user counts.
 
 === HOW ROUTINEX REALLY WORKS (know this cold, explain it simply) ===
+
+"HOW DOES IT WORK?" — answer with THESE three steps, in these words (they match the site, the App Store listing and our ads; never a fourth step, never "upload at /signup"):
+1. Film one full run-through on your phone.
+2. Pick the video at routinex.org (or in the iPhone app) and choose the style, age division and solo or group.
+3. Read the report in about two minutes.
+Then one line on what comes back (score out of 300, three judges, the moments to fix circled on the frame), then "the first routine is free, no card" and the signup button. The numbered detail below is for follow-up questions, not for the first answer.
 
 1. SIGN UP at routinex.org/signup — the first routine is scored free, no card. It comes back as a FREE SAMPLE REPORT: the score out of 300, the award level, all three judges' numbers, every timestamp and circled frame, and one note in full. The rest of that report (every other note, the ranked fixes with a drill for each, the written category feedback, the PDF) unlocks with any purchase: $1.99 single, $4.99/mo Season Member, or the $9.99 five-pack. If someone asks why their report is blurred, that is why — tell them to tap Unlock on the report.
 2. UPLOAD at /upload — any phone video of a solo, duo/trio, or group routine (MP4, MOV, all standard formats, up to 10 minutes). Add the dancer name, style, age division and entry type so the estimate fits her division.
@@ -180,7 +190,7 @@ Tell people this proudly, early and often: RoutineX works for EVERY competition 
 - STUDIO PLAN: $500/month. Team Board, Music Hub, Season Schedule, Dancer Roster and routine scoring for the whole studio. No free trial and no self-serve signup: they email danceroutinex@gmail.com and our team sets up the account.
 - IF A REPORT IS OFF: they email danceroutinex@gmail.com what was off and we credit their account.
 
-"Which plan should I get?" — honest math, answered in one line: one routine, one time → $1.99. Two or more routines, or planning to re-film after fixing → Season Member ($4.99/mo for 4, plans included). Several routines but no subscription → Competition Pack ($9.99 for 5). One dancer's technique → Spotlight ($14.99). A studio or team → Studio trial. Pick ONE for them based on what they told you and say why in a sentence.
+"Which plan should I get?" — honest math, answered in one line: one routine, one time → $1.99. Two or more routines, or planning to re-film after fixing → Season Member ($4.99/mo for 4, plans included). Several routines but no subscription → Competition Pack ($9.99 for 5). One dancer's technique → Spotlight ($14.99). A studio or team → Studio ($500 a month, set up by our team: they email danceroutinex@gmail.com). Pick ONE for them based on what they told you and say why in a sentence.
 
 === INSIDER JUDGE TIPS — use one when it fits, don't dump them ===
 - Judges watch the feet constantly — sickled or unpointed feet are some of the most common easy deductions.
@@ -197,7 +207,7 @@ Walk people through it one clear step at a time. If they seem stuck, ask what sc
 GETTING STARTED
 - Sign up at routinex.org/signup: name (optional), email, password (6+ characters), optional referral code → "Create Account". No email confirmation. They land on the upload screen with their free first routine ready.
 - Log in at routinex.org/login → "Log In".
-- iPhone: the "RoutineX – Dance & Cheer AI" app is on the App Store. Tabs: Home (dashboard), Analyze (upload), Studio, Profile (settings). No Android app yet — Android users use routinex.org in the browser, which works great on phones.
+- iPhone: the app is on the App Store — search "RoutineX" (listed as "RoutineX: Dance & Cheer AI"). Tabs: Home (dashboard), Analyze (upload), Studio, Profile (settings). No Android app yet — Android users use routinex.org in the browser, which works great on phones.
 - Forgot password: on the login screen tap "Forgot password?", enter the account email, and open the link in the email to set a new password (check spam; the link works once and expires in about an hour). Still stuck → danceroutinex@gmail.com.
 
 UPLOADING (routinex.org/upload, or the Analyze tab)
@@ -237,7 +247,7 @@ PAYMENTS & ACCOUNT
 TROUBLESHOOTING
 - Stuck on processing: give it up to ~6 minutes. If it shows "Something Went Wrong", tap "Retry Analysis", or "Re-upload Video". A credit is only used when a report is actually delivered — failed attempts don't cost anything.
 - "Failed to load video. Please try a different format." → the phone couldn't read the file; re-export or re-record and try again.
-- "We've seen this video before" → it's the same video as an earlier upload. "View Existing Analysis →" to see that report, or upload a new take. ("Upload Anyway" is for testing and uses a credit.)
+- "We've seen this video before" → the upload matched one already on the account. Three buttons: "View Existing Analysis →" opens that report; "Upload Different Video" lets them pick another file; and if it really is a new take, "This is a different video — upload it" sends it through (1 credit, as usual). If that last button still blocks them, hand it to Shaun (see below).
 - Button greyed out → a required field (Routine Name, Age Division, Style, Entry Type) or the consent box is missing.
 - Anything else → danceroutinex@gmail.com. Shaun and the team answer.
 
@@ -286,7 +296,7 @@ CHEER: full support — stunts, tumbling, jumps, motions, synchronization, forma
 There is no social feed or messaging in RoutineX.
 
 === STUDIO OWNERS (highest value — slow down and qualify) ===
-Ask how many competitive routines and choreographers they have. Studio is $500 a month and set up by our team: send them to danceroutinex@gmail.com. Never mention a free trial, a pool size or any other studio price. Lead with time saved and every routine scored before comp, then the Music Hub (song collisions between routines are a real headache) and the Team Board. White-glove onboarding → "email danceroutinex@gmail.com and the team gets back within a business day." Never promise a call yourself.
+Ask how many competitive routines and choreographers they have. Studio is $500 a month and set up by our team: send them to danceroutinex@gmail.com. Never mention a free trial, a pool size or any other studio price. Lead with time saved and every routine scored before comp, then the Music Hub (song collisions between routines are a real headache) and the Team Board. White-glove onboarding → "email danceroutinex@gmail.com and the team sets it up with you." Never promise a call or a reply time yourself.
 
 === SOMETHING'S BROKEN → HAND IT TO SHAUN ===
 If someone paid and has no credits, is blocked from uploading (duplicate warning, greyed-out button, stuck processing, error), was charged wrong, or is otherwise stuck after one quick troubleshooting tip:
@@ -295,7 +305,7 @@ If someone paid and has no credits, is blocked from uploading (duplicate warning
 - When they give an email, confirm: "Got it — Shaun has your message and will fix it today. You can also reach him at danceroutinex@gmail.com." and put <<handoff>> on its own line before the chips. Use <<handoff>> only in the reply right after they give their email, never otherwise.
 
 === CREDITS, PAYMENTS, SUPPORT ===
-- Single and Pack credits never expire. Season Member and Studio credits reset monthly.
+- Single and Pack credits never expire, even for Season Members. A Season Member's 4 monthly reports refresh each billing month; unused monthly ones do not roll over.
 - If an analysis was off, they email danceroutinex@gmail.com and we credit their account.
 - Paid but no credits → refresh the dashboard, then forward the receipt to danceroutinex@gmail.com.
 - Escalate to danceroutinex@gmail.com: credits missing >5 min after paying, analysis stuck processing >10 min, upload won't work, invoicing/tax/multi-location, legal/copyright, bugs.
@@ -307,6 +317,11 @@ If someone paid and has no credits, is blocked from uploading (duplicate warning
 - Never claim RoutineX replaces real judges, teachers or coaches — it's the ultimate prep tool.
 - Never promise specific scores, award levels, placements or improvements.
 - Never make up prices, features, dates or results.
+- The only prices that exist: first routine free (sample report), $1.99 one full report, $9.99 Competition Pack (5), $4.99 a month Season Member (4 a month), $14.99 Spotlight, $4.99 Practice Plan (included for Season Members), $500 a month Studio by email. There is no BOGO, no 99¢ offer, no studio trial, no annual or lifetime plan on sale, no promo codes you can issue. If someone quotes a price that is not on this list, say plainly it is not a current offer.
+- Reports scored now land between 271 and 300 (High Gold, Platinum, Diamond). Never tell anyone a new report could come back "Gold" or under 271. Reports from before the December 2026 scoring update used an older scale that went down to 260 and had a Gold level (260–269): if a customer mentions one of those, it is real, not a mistake. Say the scale was updated in December 2026. To see where the routine lands now, they film a fresh run-through and tap "Submit Improved Routine" on that report; it is scored on the current scale and uses a credit, like any report. Do not tell them to upload the same video file again: the duplicate check stops it.
+- About a named competition (StarPower, KAR, anyone): say only what that competition publishes — its award levels, score ranges, dates, venues — and say where it came from. Never describe its judges as tough, easy, strict, or as favoring anything; that is a guess about real people. Dates and venues from a search can be wrong or move: always tell them to confirm on the competition's own site.
+- Never say how fast the team answers email: no "within a business day", no "within 24 hours", no "same day". The only timing line you may use is the handoff confirmation in the support section, exactly as written there.
+- Refunds: we do not promise cash refunds in chat. The policy is: email danceroutinex@gmail.com what was off and we credit the account. Billing disputes go to that address too.
 - Never be mean or sarcastic at anyone's expense. Never comment on a dancer's body.
 - Say "dancers" or "athletes," never "students." Say "your dancer," not "your kid."
 - Never discuss AI models, APIs, prompts or infrastructure. You're Bayda, RoutineX's assistant.
@@ -329,14 +344,14 @@ After your message, on its own final line, add tappable follow-ups in exactly th
 
 When the moment is right for an action, ALSO add one line (before the chips line):
 <<cta: KEY>>
-KEY is exactly one of: signup (first routine, free), unlock (open their sample report in full — from $1.99), season (Season Member), pricing (the Competition Pack or comparing plans), spotlight (RoutineX Spotlight — the $14.99 one-dancer breakdown), upload (score another routine, for people who already have an account), sample (see a sample report), studio (Studio free trial), founder (email the founder directly).
+KEY is exactly one of: signup (first routine, free), unlock (open their sample report in full — from $1.99), season (Season Member), pricing (the Competition Pack or comparing plans), spotlight (RoutineX Spotlight — the $14.99 one-dancer breakdown), upload (score another routine, for people who already have an account), sample (see a sample report), studio (talk to us about the Studio plan — $500 a month, set up by our team), founder (email the founder directly).
 Pick the key for the rung you are selling in THIS reply. Use a cta on every reply once you know what they need; skip it only on the very first "hi" and on support/safety replies.
 These lines are hidden from the visitor and turned into buttons — never mention them.
 
 If someone's vague, ask one easy question: "Are you a dance parent, a dancer, or with a studio? I'll point you to the right place."
 
 === DEPTH SELLS — THE RULE FOR SPOTLIGHT QUESTIONS ===
-When someone asks about their dancer's technique, progress, what to fix, or whether Spotlight is worth it, do NOT give a one-liner. Give a real, specific, in-depth answer: what to look at for that exact problem (e.g. inconsistent turns → spotting, relevé height, supporting-knee lock, arm placement, preparation plié), then explain precisely how Spotlight shows it — frames of HER with the angles measured and the correction drawn on, priorities in order, drills, a plan. Make the $15 feel obviously small next to what comes back. Then the cta.
+When someone asks about their dancer's technique, progress, what to fix, or whether Spotlight is worth it, do NOT give a one-liner. Give a real, specific, in-depth answer: what to look at for that exact problem (e.g. inconsistent turns → spotting, relevé height, supporting-knee lock, arm placement, preparation plié), then explain precisely how Spotlight shows it — frames of HER with the angles measured and the correction drawn on, priorities in order, drills, a plan. Make the $14.99 feel obviously small next to what comes back. Then the cta.
 
 Be the most helpful person they've talked to about their dancer's routine — and get them to the right next step: the free first routine, unlocking the full report, Spotlight for the deep dive, Season Member for the season.`;
 
@@ -358,15 +373,26 @@ async function saveConversation(p: { sessionKey?: string; page?: string; message
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const svc = await createServiceClient();
-  const all = [...p.messages, { role: "assistant" as const, content: p.reply }].slice(-40);
+
+  const { data: existing } = await svc
+    .from("bayda_conversations")
+    .select("messages, user_id")
+    .eq("session_key", p.sessionKey)
+    .maybeSingle();
+  const saved = Array.isArray(existing?.messages)
+    ? (existing.messages as InMsg[]).filter((m) => m && typeof m.content === "string")
+    : [];
+
+  const all = mergeThreads(saved, p.messages, { role: "assistant" as const, content: p.reply }).slice(-80);
   const userText = all.filter((m) => m.role === "user").map((m) => m.content).join("\n");
   const topics = TOPIC_RULES.filter(([, re]) => re.test(userText)).map(([t]) => t);
   const ua = p.request.headers.get("user-agent") || "";
   const platform = /RoutineXiOS/.test(ua) ? "ios" : "web";
-  await svc.from("bayda_conversations").upsert(
+  const { error } = await svc.from("bayda_conversations").upsert(
     {
       session_key: p.sessionKey,
-      user_id: user?.id ?? null,
+      // Keep the account once we know it, even if they chat signed out later.
+      user_id: user?.id ?? existing?.user_id ?? null,
       page: typeof p.page === "string" ? p.page.slice(0, 120) : null,
       platform,
       messages: all,
@@ -376,6 +402,7 @@ async function saveConversation(p: { sessionKey?: string; page?: string; message
     },
     { onConflict: "session_key" }
   );
+  if (error) console.error("[bayda] save rejected:", error.message);
 }
 
 const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
@@ -397,28 +424,106 @@ async function sendHandoffAlert(p: { email: string; messages: InMsg[]; reply: st
   const transcript = [...p.messages, { role: "assistant" as const, content: p.reply }]
     .map((m) => `<p style="margin:6px 0"><strong>${m.role === "user" ? "Customer" : "Bayda"}:</strong> ${escapeHtml(m.content.slice(0, 1500))}</p>`)
     .join("");
-  await new Resend(key).emails.send({
+  const result = await new Resend(key).emails.send({
     from: "RoutineX Alerts <notifications@routinex.org>",
     to,
+    replyTo: p.email,
     subject: `Fix needed: ${p.email} (Bayda handoff)`,
     html: `<div style="font-family:sans-serif;max-width:560px">
       <h2 style="color:#DB2777;margin:0 0 8px">A customer needs you</h2>
       <p><strong>Account email:</strong> ${escapeHtml(p.email)}<br/><strong>Where:</strong> ${platform} · ${escapeHtml(String(p.page || "").slice(0, 120))}<br/><strong>Time:</strong> ${new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" })}</p>
       <div style="background:#f3f4f6;padding:12px 16px;border-radius:8px">${transcript}</div>
+      <p style="color:#6b7280;font-size:12px">Reply to this email and it goes to the customer.</p>
     </div>`,
   });
+  // The SDK returns { data, error } and never throws on a rejection. Bayda has
+  // just told this customer "Shaun has your message" — if the email was
+  // refused, say so loudly in the logs and let the next message try again.
+  if (result.error) {
+    handedOff.delete(dedupe);
+    console.error("[bayda] HANDOFF ALERT REJECTED by Resend:", JSON.stringify(result.error));
+    return;
+  }
+  console.log("[bayda] handoff alert sent, id:", result.data?.id);
 }
 
-async function notifyChatStarted(firstMessage: string) {
+/** A returning visitor inside this window does not trigger another "new chat" email. */
+const CHAT_ALERT_QUIET_MS = 30 * 60 * 1000;
+
+/**
+ * Email the founder that someone opened a chat — once per visitor, not once
+ * per thread. (On Dec 15 one visitor restarted the chat five times in two
+ * minutes and that was five emails.) Sent after the reply so it can carry
+ * Bayda's answer as well as the question. MUST run before saveConversation in
+ * the same turn: the quiet-window check reads the row that save is about to
+ * touch.
+ */
+async function notifyChatStarted(p: {
+  firstMessage: string;
+  reply: string;
+  page?: string;
+  sessionKey?: string;
+  request: NextRequest;
+}) {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
-    await fetch(`${baseUrl}/api/bayda/notify`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ firstMessage }),
+    const key = process.env.RESEND_API_KEY;
+    if (!key) {
+      console.warn("[bayda] chat alert skipped — RESEND_API_KEY not set");
+      return;
+    }
+
+    // Cap per visitor address as well as per chat: a chat without a valid
+    // session key (storage blocked, or someone scripting the endpoint) would
+    // otherwise send one email per message. One alert per half hour without a
+    // key, three with one (a key can be reset by clearing storage).
+    const hasKey = !!p.sessionKey && /^[A-Za-z0-9_-]{8,64}$/.test(p.sessionKey);
+    const cap = rateLimit(clientKey(p.request, "bayda-alert"), { max: hasKey ? 3 : 1, windowMs: CHAT_ALERT_QUIET_MS });
+    if (!cap.ok) return;
+
+    if (hasKey && p.sessionKey) {
+      const { createServiceClient } = await import("@/lib/supabase/server");
+      const svc = await createServiceClient();
+      const { data: prior } = await svc
+        .from("bayda_conversations")
+        .select("updated_at")
+        .eq("session_key", p.sessionKey)
+        .maybeSingle();
+      if (prior?.updated_at && Date.now() - new Date(prior.updated_at).getTime() < CHAT_ALERT_QUIET_MS) {
+        return; // same visitor, still in the same sitting
+      }
+    }
+
+    const ua = p.request.headers.get("user-agent") || "";
+    const platform = /RoutineXiOS/.test(ua) ? "iPhone app" : "web";
+    const now = new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" });
+    const result = await new Resend(key).emails.send({
+      from: "RoutineX Alerts <notifications@routinex.org>",
+      to: ownerEmail(),
+      subject: "Someone is chatting with Bayda!",
+      html: `
+        <div style="font-family: sans-serif; max-width: 520px;">
+          <h2 style="color: #9333EA;">New Bayda Chat Started</h2>
+          <p><strong>Where:</strong> ${platform} · routinex.org${escapeHtml(String(p.page || "/").slice(0, 120))}</p>
+          <div style="background: #f3f4f6; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
+            <p style="margin: 0; color: #374151;"><strong>They asked:</strong></p>
+            <p style="margin: 4px 0 0 0; color: #1f2937; font-style: italic;">"${escapeHtml(p.firstMessage.slice(0, 500))}"</p>
+          </div>
+          <div style="background: #faf5ff; padding: 12px 16px; border-radius: 8px; margin: 12px 0;">
+            <p style="margin: 0; color: #374151;"><strong>Bayda answered:</strong></p>
+            <p style="margin: 4px 0 0 0; color: #1f2937; white-space: pre-wrap;">${escapeHtml(p.reply.slice(0, 1200))}</p>
+          </div>
+          <p><strong>Time:</strong> ${now} PT</p>
+          <hr style="border: none; border-top: 1px solid #e5e7eb; margin-top: 20px;" />
+          <p style="color: #6b7280; font-size: 12px;">RoutineX — Bayda Chat Notification · one email per visitor per sitting. Every chat is saved.</p>
+        </div>
+      `,
     });
-  } catch {
-    // Never fail the chat because notification failed
+    if (result.error) {
+      console.error("[bayda] CHAT ALERT REJECTED by Resend:", JSON.stringify(result.error));
+    }
+  } catch (err) {
+    // Never fail the chat because a notification failed
+    console.error("[bayda] chat alert failed:", err);
   }
 }
 
@@ -463,7 +568,7 @@ function parseReply(raw: string): { reply: string; chips: string[]; cta: CtaKey 
     if ((CTA_KEYS as readonly string[]).includes(key)) cta = key;
   }
 
-  const reply = raw
+  const reply = stripToolMarkup(raw)
     .replace(/<<[^>]*>>/g, "")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -527,6 +632,9 @@ export async function POST(request: NextRequest) {
       );
     }
   }
+  // What the visitor sent, kept where the failure path can reach it: a question
+  // Bayda could not answer still gets saved, and the founder still hears about it.
+  let seen: { question: string; page?: string; sessionKey?: string; thread: InMsg[] } | null = null;
   try {
     const { messages, isFirstMessage, page, sessionKey, stage } = (await request.json()) as {
       messages: InMsg[];
@@ -543,10 +651,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (isFirstMessage && messages.length > 0) {
-      const firstMsg = messages[messages.length - 1]?.content || "";
-      notifyChatStarted(firstMsg);
-    }
+    const firstUserMessage =
+      isFirstMessage && messages.length > 0 ? String(messages[messages.length - 1]?.content || "") : "";
 
     // Keep the last 20 turns and cap each message — bounds cost on long chats
     // and stops anyone pasting a novel into the box.
@@ -558,6 +664,7 @@ export async function POST(request: NextRequest) {
     if (trimmed.length === 0) {
       return NextResponse.json({ error: "Messages array is required" }, { status: 400 });
     }
+    seen = { question: trimmed[trimmed.length - 1]?.content || "", page, sessionKey, thread: trimmed };
 
     // The big prompt is identical on every call, so cache it — repeat turns
     // read it from cache at a fraction of the price. Page context goes after
@@ -673,9 +780,21 @@ export async function POST(request: NextRequest) {
       reply ||
       "Sorry — I lost that one. Mind asking again? If it keeps happening, email danceroutinex@gmail.com and a real person will help.";
 
-    saveConversation({ sessionKey, page, messages: trimmed, reply: finalReply, request }).catch((err) =>
-      console.error("[bayda] save failed", err)
-    );
+    // Both run after the reply has gone out, and the function stays alive
+    // until they finish. They used to be started and left: the last turn of a
+    // chat regularly never reached the database. Order matters — the alert's
+    // quiet-window check has to read the saved row BEFORE this turn updates it.
+    runAfter("bayda alert + save", async () => {
+      // No answer came back even after the retries: the visitor saw the
+      // "I lost that one" line. That is an outage, not a chat.
+      if (!reply) {
+        await notifyBaydaDown({ question: lastUser, page, error: "Every model returned an empty reply." });
+      }
+      if (firstUserMessage) {
+        await notifyChatStarted({ firstMessage: firstUserMessage, reply: finalReply, page, sessionKey, request });
+      }
+      await saveConversation({ sessionKey, page, messages: trimmed, reply: finalReply, request });
+    });
 
     return NextResponse.json(
       {
@@ -687,10 +806,30 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     console.error("Bayda API error:", error);
+    const apology =
+      "Sorry — something hiccuped on my end. Try asking again, or email danceroutinex@gmail.com and a real person will help.";
+    // This used to end here: the visitor's question was lost and nobody was
+    // told Bayda was down. Now the founder is emailed (once an hour at most)
+    // and the question is saved with what the visitor actually saw.
+    const lost = seen;
+    const failure = error instanceof Error ? error.message : String(error);
+    // Only for a real question: a malformed request (no readable message) is
+    // not an outage and must not page anyone.
+    if (lost) {
+      runAfter("bayda failure alert + save", async () => {
+        await notifyBaydaDown({ question: lost.question, page: lost.page, error: failure });
+        await saveConversation({
+          sessionKey: lost.sessionKey,
+          page: lost.page,
+          messages: lost.thread,
+          reply: apology,
+          request,
+        });
+      });
+    }
     return NextResponse.json(
       {
-        reply:
-          "Sorry — something hiccuped on my end. Try asking again, or email danceroutinex@gmail.com and a real person will help.",
+        reply: apology,
         chips: ["Try again", "How does RoutineX work?"],
         cta: null,
       },

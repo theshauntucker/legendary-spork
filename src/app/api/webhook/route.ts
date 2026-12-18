@@ -13,10 +13,12 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { fulfillReferralOnPayment } from "@/lib/referral-fulfillment";
 import {
   notifyPayment,
+  notifyPaymentFailed,
   notifySubscriptionCanceled,
   notifyWebhookError,
 } from "@/lib/notifications";
 import { sendWelcomeOnce } from "@/lib/welcome";
+import { runAfter } from "@/lib/background";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -32,6 +34,17 @@ async function maybeSendWelcomeEmail(
   paymentType: string
 ) {
   await sendWelcomeOnce(serviceClient, userId, paymentType, customerEmail);
+}
+
+/** Best email we can put on an owner alert for this account. */
+async function emailForUser(serviceClient: SupabaseClient, userId: string, fallback?: string | null): Promise<string> {
+  if (fallback && fallback.includes("@")) return fallback;
+  try {
+    const { data } = await serviceClient.auth.admin.getUserById(userId);
+    return data?.user?.email || userId;
+  } catch {
+    return userId;
+  }
 }
 
 export const dynamic = "force-dynamic";
@@ -71,8 +84,57 @@ export async function POST(request: NextRequest) {
   // Use-it-or-lose-it semantics: monthly refresh zeros out used_credits and
   // sets total=10. Unused credits from the prior period don't roll over, so
   // a user can never accumulate credits beyond one month's allowance.
+  // ── A renewal charge failed — tell the founder while it can still be saved ──
+  // Stripe keeps retrying the card and only cancels after the last retry, so
+  // nothing changes for the customer here. This is an alert, nothing else.
+  if (event.type === "invoice.payment_failed") {
+    const failed = event.data.object as {
+      subscription?: string;
+      customer?: string;
+      customer_email?: string;
+      id?: string;
+      amount_due?: number;
+      attempt_count?: number;
+      billing_reason?: string;
+      next_payment_attempt?: number | null;
+      subscription_details?: { metadata?: Record<string, string> };
+    };
+    const failedMeta = failed.subscription_details?.metadata || {};
+    // Studio subscriptions carry studio_id, not user_id; they are set up by hand.
+    if (failedMeta.payment_type !== "studio_subscription") {
+      const serviceClient = await createServiceClient();
+      let failedUserId = failedMeta.user_id || "";
+      if (!failedUserId && failed.customer) {
+        const { data: match } = await serviceClient
+          .from("subscriptions")
+          .select("user_id")
+          .eq("stripe_customer_id", failed.customer)
+          .maybeSingle();
+        failedUserId = match?.user_id || "";
+      }
+      const who = failedUserId
+        ? await emailForUser(serviceClient, failedUserId, failed.customer_email)
+        : failed.customer_email || failed.customer || "unknown customer";
+      const amount = ((failed.amount_due || 0) / 100).toFixed(2);
+      const next = failed.next_payment_attempt
+        ? `Stripe retries on ${new Date(failed.next_payment_attempt * 1000).toLocaleDateString("en-US", { timeZone: "America/Los_Angeles", month: "long", day: "numeric" })}.`
+        : "Stripe has no more retries scheduled.";
+      runAfter("payment-failed alert", () =>
+        notifyPaymentFailed(
+          who,
+          failedUserId || "unknown",
+          `${failed.billing_reason === "subscription_cycle" ? "Monthly renewal" : "Payment"} of $${amount} did not go through (attempt ${failed.attempt_count ?? 1}). ${next}`,
+          "Stripe (web)",
+          failed.id ? `${failed.id}/${failed.attempt_count ?? 1}` : undefined
+        )
+      );
+    }
+    return NextResponse.json({ received: true });
+  }
+
   if (event.type === "invoice.payment_succeeded") {
     const invoice = event.data.object as {
+      id?: string;
       subscription?: string;
       customer?: string;
       customer_email?: string;
@@ -167,7 +229,7 @@ export async function POST(request: NextRequest) {
               periodEnd
             );
             console.log(
-              `Webhook: Reset subscription credits for ${userId} → 10 (cycle ${periodStart.toISOString()} → ${periodEnd.toISOString()})`
+              `Webhook: Reset subscription credits for ${userId} → ${SUBSCRIPTION_CREDITS} (cycle ${periodStart.toISOString()} → ${periodEnd.toISOString()})`
             );
           }
 
@@ -200,6 +262,24 @@ export async function POST(request: NextRequest) {
           }).then(({ error }) => {
             if (error && error.code !== "23505") console.error("Renewal payment insert error:", error);
           });
+
+          // Tell the founder. A monthly renewal used to arrive in silence:
+          // recurring revenue was the one kind of payment with no email.
+          if (!periodAlreadyCredited) {
+            const renewedUserId = userId;
+            const renewedAmount = invoice.amount_paid || 499;
+            const renewalEmail = invoice.customer_email;
+            const renewalKey = invoice.id;
+            runAfter("renewal alert", async () =>
+              notifyPayment(
+                await emailForUser(serviceClient, renewedUserId, renewalEmail),
+                renewedUserId,
+                "subscription_renewal",
+                renewedAmount,
+                { via: "Stripe (web)", dedupeKey: renewalKey }
+              )
+            );
+          }
         } catch (err) {
           console.error("Webhook: Failed to reset renewal credits:", {
             error: err instanceof Error ? err.message : String(err),
@@ -299,7 +379,7 @@ export async function POST(request: NextRequest) {
       }
       const serviceClient = await createServiceClient();
       try {
-        const r = await fulfillSpotlightPurchase(serviceClient, {
+        await fulfillSpotlightPurchase(serviceClient, {
           userId,
           sessionKey: session.id,
           paymentIntent: typeof session.payment_intent === "string" ? session.payment_intent : null,
@@ -307,8 +387,22 @@ export async function POST(request: NextRequest) {
           currency: session.currency,
           referralCode,
         });
-        if (r.granted) {
-          notifyPayment(session.customer_email || "", userId, "spotlight", session.amount_total || SPOTLIGHT_PRICE_CENTS).catch(() => {});
+        // Always tell the founder, whichever side recorded the sale. (When the
+        // customer's return to /spotlight/new settled it first, this call reports
+        // "already recorded" — and that used to mean no email for a $14.99 sale.)
+        {
+          const spotlightUser = userId;
+          const spotlightEmail = session.customer_email || session.customer_details?.email;
+          const spotlightAmount = session.amount_total || SPOTLIGHT_PRICE_CENTS;
+          runAfter("spotlight payment alert", async () =>
+            notifyPayment(
+              await emailForUser(serviceClient, spotlightUser, spotlightEmail),
+              spotlightUser,
+              "spotlight",
+              spotlightAmount,
+              { via: "Stripe (web)", dedupeKey: session.id }
+            )
+          );
         }
       } catch (err) {
         console.error("Webhook spotlight fulfillment failed:", err);
@@ -352,6 +446,20 @@ export async function POST(request: NextRequest) {
               console.error("Practice plan payment insert error:", error);
             }
           });
+
+          // A Practice Plan sale never emailed the founder. It does now.
+          const planUser = userId;
+          const planEmail = session.customer_email || session.customer_details?.email;
+          const planAmount = session.amount_total || 499;
+          runAfter("practice plan payment alert", async () =>
+            notifyPayment(
+              await emailForUser(serviceClient, planUser, planEmail),
+              planUser,
+              "practice_plan",
+              planAmount,
+              { via: "Stripe (web)", dedupeKey: session.id }
+            )
+          );
         }
 
         // Mark the plan paid-and-queued. Generation itself is triggered by the
@@ -602,25 +710,24 @@ export async function POST(request: NextRequest) {
         await fulfillReferralOnPayment(serviceClient, userId, session.id, session.amount_total || 499);
 
         if (referralCode) {
-          serviceClient.rpc("attribute_affiliate_revenue", {
+          const { error: affErr } = await serviceClient.rpc("attribute_affiliate_revenue", {
             p_user_id: userId,
             p_amount_cents: session.amount_total || 499,
-          }).then(({ error: affErr }) => {
-            if (affErr) console.error("Affiliate attribution failed:", affErr);
           });
+          if (affErr) console.error("Affiliate attribution failed:", affErr);
         }
 
+        // Owner alert + first-purchase welcome. These used to be started and
+        // not awaited, which Vercel is free to cut off once the response is
+        // sent; runAfter keeps the function alive until both have gone out,
+        // without making Stripe wait for them.
         const customerEmail = session.customer_email || session.customer_details?.email || userId;
-        notifyPayment(
-          customerEmail,
-          userId,
-          "subscription",
-          session.amount_total || 499
-        ).catch((err: unknown) => console.error("Payment notification failed:", err));
-
-        // VIP onboarding: welcome email on first purchase only. Fire-and-forget.
-        maybeSendWelcomeEmail(serviceClient, userId, customerEmail, "subscription").catch(
-          (err) => console.error("Welcome email dispatch failed:", err)
+        const subAmount = session.amount_total || 499;
+        runAfter("subscription payment alert", () =>
+          notifyPayment(customerEmail, userId, "subscription", subAmount, { via: "Stripe (web)", dedupeKey: session.id })
+        );
+        runAfter("welcome email", () =>
+          maybeSendWelcomeEmail(serviceClient, userId, customerEmail, "subscription")
         );
       } catch (err) {
         console.error("Webhook: Subscription checkout processing failed:", {
@@ -682,6 +789,19 @@ export async function POST(request: NextRequest) {
           return NextResponse.json({ error: "Credit recovery failed" }, { status: 500 });
         }
       }
+      // The customer's own return to the site recorded this payment before
+      // Stripe's webhook got here. Those paths do not email the founder, and
+      // this branch used to return without doing it either — so a sale could
+      // land with no "Payment Received" email at all, depending on which side
+      // won the race. The webhook is the one place every sale passes through:
+      // it always sends the alert.
+      {
+        const lateEmail = session.customer_email || session.customer_details?.email || userId;
+        const lateAmount = session.amount_total || (isBeta ? 999 : isPack ? 999 : isBogo ? 299 : isIntro ? 99 : 199);
+        runAfter("payment alert", () =>
+          notifyPayment(lateEmail, userId, paymentType, lateAmount, { via: "Stripe (web)", dedupeKey: session.id })
+        );
+      }
       return NextResponse.json({ received: true });
     }
 
@@ -729,11 +849,11 @@ export async function POST(request: NextRequest) {
         creditsToGrant,
         amountTotal: session.amount_total,
       });
-      notifyWebhookError(
-        "checkout.session.completed",
-        err instanceof Error ? err.message : String(err),
-        `user_id: ${userId}, payment_type: ${paymentType}, session: ${session.id}, credits: ${creditsToGrant}`
-      ).catch(() => {});
+      const failureMessage = err instanceof Error ? err.message : String(err);
+      const failureContext = `user_id: ${userId}, payment_type: ${paymentType}, session: ${session.id}, credits: ${creditsToGrant}`;
+      runAfter("webhook error alert", () =>
+        notifyWebhookError("checkout.session.completed", failureMessage, failureContext)
+      );
       // Return 500 so Stripe retries the webhook
       return NextResponse.json(
         { error: "Failed to process payment" },
@@ -747,12 +867,11 @@ export async function POST(request: NextRequest) {
 
     // Attribute revenue to affiliate if referral code present
     if (referralCode) {
-      serviceClient.rpc("attribute_affiliate_revenue", {
+      const { error: affErr } = await serviceClient.rpc("attribute_affiliate_revenue", {
         p_user_id: userId,
         p_amount_cents: session.amount_total || 0,
-      }).then(({ error: affErr }) => {
-        if (affErr) console.error("Affiliate attribution failed:", affErr);
       });
+      if (affErr) console.error("Affiliate attribution failed:", affErr);
     }
 
     // Referral reward: +1 to the friend and +1 to whoever referred them, on
@@ -761,16 +880,14 @@ export async function POST(request: NextRequest) {
 
     // Send payment notification email (non-blocking, ok to fail)
     const customerEmail = session.customer_email || session.customer_details?.email || userId;
-    notifyPayment(
-      customerEmail,
-      userId,
-      paymentType,
-      session.amount_total || (isBeta ? 999 : isBogo ? 299 : 199)
-    ).catch((err: unknown) => console.error("Payment notification failed:", err));
+    const paidAmount = session.amount_total || (isBeta ? 999 : isPack ? 999 : isBogo ? 299 : isIntro ? 99 : 199);
+    runAfter("payment alert", () =>
+      notifyPayment(customerEmail, userId, paymentType, paidAmount, { via: "Stripe (web)", dedupeKey: session.id })
+    );
 
-    // VIP onboarding: welcome email on first purchase only. Fire-and-forget.
-    maybeSendWelcomeEmail(serviceClient, userId, customerEmail, paymentType).catch(
-      (err) => console.error("Welcome email dispatch failed:", err)
+    // Welcome email on a first purchase only (sendWelcomeOnce decides).
+    runAfter("welcome email", () =>
+      maybeSendWelcomeEmail(serviceClient, userId, customerEmail, paymentType)
     );
   }
 
@@ -837,14 +954,19 @@ export async function POST(request: NextRequest) {
         // Lookup the user's email for the notification body.
         const { data: userRecord } = await serviceClient.auth.admin.getUserById(userId);
         const userEmail = userRecord.user?.email || userId;
-        notifySubscriptionCanceled(
-          userEmail,
-          userId,
+        const cancelReason =
           event.type === "customer.subscription.deleted"
-            ? "subscription_ended"
-            : "cancel_at_period_end",
-          periodEnd.toISOString()
-        ).catch((err) => console.error("Cancel notification failed:", err));
+            ? "Subscription ended (Stripe)"
+            : "Customer turned off renewal — access runs to the end of the paid month (Stripe)";
+        const accessEnds = periodEnd.toLocaleDateString("en-US", {
+          timeZone: "America/Los_Angeles",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        });
+        runAfter("cancel alert", () =>
+          notifySubscriptionCanceled(userEmail, userId, cancelReason, accessEnds)
+        );
       }
     } catch (err) {
       console.error("Webhook: subscription lifecycle handler failed:", {
@@ -857,11 +979,11 @@ export async function POST(request: NextRequest) {
         newStatus,
         cancelAtPeriodEnd: sub.cancel_at_period_end,
       });
-      notifyWebhookError(
-        event.type,
-        err instanceof Error ? err.message : String(err),
-        `subscription_id: ${sub.id}, user_id: ${userId}`
-      ).catch(() => {});
+      const lifecycleMessage = err instanceof Error ? err.message : String(err);
+      const lifecycleType = event.type;
+      runAfter("webhook error alert", () =>
+        notifyWebhookError(lifecycleType, lifecycleMessage, `subscription_id: ${sub.id}, user_id: ${userId}`)
+      );
       return NextResponse.json({ error: "Subscription update failed" }, { status: 500 });
     }
   }
