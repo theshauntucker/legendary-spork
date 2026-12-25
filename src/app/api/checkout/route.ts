@@ -21,11 +21,21 @@ export async function POST(request: NextRequest) {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.unlockVideoId)
         ? body.unlockVideoId
         : null;
-    const unlockQs = unlockVideoId ? `&unlock=${unlockVideoId}` : "";
+    // Season Member bought from a practice plan page: come back and build it.
+    const planVideoId =
+      typeof body.planVideoId === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.planVideoId)
+        ? body.planVideoId
+        : null;
+    const unlockQs = unlockVideoId ? `&unlock=${unlockVideoId}` : planVideoId ? `&plan=${planVideoId}` : "";
     // Also on the sale itself, so the webhook opens the report when the buyer
     // closes the tab instead of coming back.
     const unlockMeta: Record<string, string> = unlockVideoId ? { unlock_video_id: unlockVideoId } : {};
-    const cancelUrl = unlockVideoId ? `${baseUrl}/analysis/${unlockVideoId}` : `${baseUrl}/dashboard`;
+    const cancelUrl = unlockVideoId
+      ? `${baseUrl}/analysis/${unlockVideoId}`
+      : planVideoId
+        ? `${baseUrl}/practice-plan/${planVideoId}`
+        : `${baseUrl}/dashboard`;
 
     // Get the authenticated user — required for payment tracking
     const supabase = await createClient();

@@ -1,13 +1,13 @@
 import { redirect, notFound } from "next/navigation";
 import { isLockedSample } from "@/lib/sample-report";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { isNativeIosShell } from "@/lib/native-shell";
 import { isSeasonMember } from "@/lib/practice-plan";
 import PracticePlanClient from "./PracticePlanClient";
 
 export const metadata = {
   title: "Practice Plan — RoutineX",
-  description:
-    "A personalized 2-week home practice plan built from your dancer's judge report.",
+  description: "Two weeks of drills built from one judge sheet.",
 };
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "22tucker22@comcast.net";
@@ -54,15 +54,25 @@ export default async function PracticePlanPage({
   const member =
     user.email === ADMIN_EMAIL || (await isSeasonMember(serviceClient, user.id));
 
+  const again = new URLSearchParams({
+    parentVideoId: videoId,
+    routineName: video.routine_name ?? "",
+    style: video.style ?? "",
+    entryType: video.entry_type ?? "",
+    ageGroup: video.age_group ?? "",
+    ...(video.dancer_name ? { dancerName: video.dancer_name } : {}),
+  });
+
   return (
     <PracticePlanClient
       videoId={videoId}
-      routineName={video.routine_name || "Untitled"}
-      dancerName={video.dancer_name || "Your dancer"}
-      style={video.style || null}
+      routineName={video.routine_name || "this routine"}
+      dancerName={video.dancer_name || null}
       initialStatus={plan?.status ?? "none"}
       initialContent={plan?.status === "ready" ? plan.content : null}
       isMember={member}
+      inIosApp={await isNativeIosShell()}
+      againHref={`/upload?${again}`}
     />
   );
 }

@@ -79,15 +79,15 @@ export async function scoreCardImage(r: SharedRoutine, kind: "preview" | "story"
   if (kind === "story") {
     return new ImageResponse(
       (
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 1080, height: 1920, padding: "150px 110px 130px", backgroundColor: "#09090B", backgroundImage: LIGHT, color: "#fff" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 1080, height: 1920, padding: "120px 110px 110px", backgroundColor: "#09090B", backgroundImage: LIGHT, color: "#fff" }}>
           <Mark s={76} />
-          <div style={{ display: "flex", marginTop: 170, fontFamily: "Inter", fontWeight: 600, fontSize: 46, color: "#E9E7EE" }}>{routineKind(r.style, r.entryType)}</div>
-          <div style={{ display: "flex", marginTop: 6, fontFamily: "Playfair", fontWeight: 600, fontSize: 400, lineHeight: 1, letterSpacing: "-0.04em" }}>{String(r.score)}</div>
+          <div style={{ display: "flex", marginTop: 120, fontFamily: "Inter", fontWeight: 600, fontSize: 46, color: "#E9E7EE" }}>{routineKind(r.style, r.entryType)}</div>
+          <div style={{ display: "flex", marginTop: 6, fontFamily: "Playfair", fontWeight: 600, fontSize: 390, lineHeight: 1, letterSpacing: "-0.04em" }}>{String(r.score)}</div>
           <div style={{ display: "flex", marginTop: 18, fontFamily: "Inter", fontWeight: 500, fontSize: 40, color: "#A9A7B2" }}>out of 300</div>
           <div style={{ display: "flex", marginTop: 56, fontFamily: "Playfair", fontWeight: 600, fontSize: 88, color: "#FBBF24" }}>{r.award}</div>
           <div style={{ display: "flex", marginTop: 52 }}><Scale score={r.score} w={860} h={16} /></div>
           <div style={{ display: "flex", marginTop: 34, fontFamily: "Inter", fontWeight: 500, fontSize: 36, color: "#D6D4DC" }}>{distanceLine(r.score)}</div>
-          <div style={{ display: "flex", marginTop: 96 }}><Rows r={r} w={860} f={38} /></div>
+          <div style={{ display: "flex", marginTop: 84 }}><Rows r={r} w={860} f={36} /></div>
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginTop: "auto", gap: 16 }}>
             <div style={{ display: "flex", fontFamily: "Inter", fontWeight: 600, fontSize: 44 }}>routinex.org</div>
             <div style={{ display: "flex", fontFamily: "Inter", fontWeight: 500, fontSize: 28, color: "#85838F" }}>AI practice score, not an official competition score</div>
@@ -111,7 +111,7 @@ export async function scoreCardImage(r: SharedRoutine, kind: "preview" | "story"
         </div>
         <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", marginLeft: "auto", width: 440 }}>
           <Rows r={r} w={440} f={27} />
-          <div style={{ display: "flex", marginTop: 44, fontFamily: "Inter", fontWeight: 500, fontSize: 20, color: "#85838F" }}>AI practice score, not an official competition score</div>
+          <div style={{ display: "flex", marginTop: 44, fontFamily: "Inter", fontWeight: 500, fontSize: 18, color: "#85838F" }}>AI practice score, not an official competition score</div>
         </div>
       </div>
     ),

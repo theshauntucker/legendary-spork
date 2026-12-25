@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { startCheckout, type CheckoutType } from "@/lib/checkout";
 import { getNativePrices } from "@/lib/native-iap";
 import { haptics } from "@/lib/haptics";
+import { useQuietCorner } from "@/lib/quiet-corner";
 import { track } from "@/lib/track";
 
 /**
@@ -19,8 +20,10 @@ import { track } from "@/lib/track";
  */
 type Offer = Extract<CheckoutType, "single" | "subscription" | "pack">;
 
-const APPLE_ID: Record<Offer, string> = { single: "routinex_single", subscription: "routinex_monthly", pack: "routinex_pack" };
-const USD: Record<Offer, string> = { single: "$1.99", subscription: "$4.99", pack: "$9.99" };
+type Priced = Offer | "spotlight";
+
+const APPLE_ID: Record<Priced, string> = { single: "routinex_single", subscription: "routinex_monthly", pack: "routinex_pack", spotlight: "routinex_spotlight" };
+const USD: Record<Priced, string> = { single: "$1.99", subscription: "$4.99", pack: "$9.99", spotlight: "$14.99" };
 
 const COPY: Record<"unlock" | "buy", Record<Offer, { title: string; detail: string; button: (price: string) => string }>> = {
   unlock: {
@@ -38,7 +41,7 @@ const COPY: Record<"unlock" | "buy", Record<Offer, { title: string; detail: stri
 const ORDER: Offer[] = ["single", "subscription", "pack"];
 
 /** Apple's price for this person in the iPhone app, ours on the web. */
-export function useOfferPrice(): (o: Offer) => string {
+export function useOfferPrice(): (o: Priced) => string {
   const [native, setNative] = useState<Record<string, string> | null>(null);
   useEffect(() => {
     let live = true;
@@ -69,6 +72,7 @@ export default function OfferPicker({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: "error" | "pending"; text: string } | null>(null);
   const price = useOfferPrice();
+  const quiet = useQuietCorner<HTMLDivElement>();
 
   const buy = async () => {
     if (busy) return;
@@ -93,7 +97,7 @@ export default function OfferPicker({
   };
 
   return (
-    <div>
+    <div ref={quiet}>
       <div className="rx-offers" role="radiogroup" aria-label="Choose how to pay">
         {ORDER.map((o) => {
           const c = COPY[mode][o];

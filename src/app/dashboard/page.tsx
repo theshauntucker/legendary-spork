@@ -5,7 +5,7 @@ import {
   getUserCredits,
   applyPaymentCredits,
   grantSubscriptionCycle,
-  isIntroOfferEligible,
+  isSampleRun,
   grantFreeCreditIfNew,
   BETA_CREDITS,
   SUBSCRIPTION_CREDITS,
@@ -13,7 +13,8 @@ import {
 import { getStripe } from "@/lib/stripe";
 import { sendWelcomeEmail, notifyWelcomeSent } from "@/lib/notifications";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import DashboardClient from "./DashboardClient";
+import { isLockedSample } from "@/lib/sample-report";
+import DashboardClient, { type DashProgression } from "./DashboardClient";
 import { fulfillReferralOnPayment } from "@/lib/referral-fulfillment";
 
 // VIP welcome email — only fires on the user's first completed payment.
@@ -263,7 +264,7 @@ export default async function DashboardPage({
   // Fetch user's videos
   const { data: videos } = await serviceClient
     .from("videos")
-    .select("*")
+    .select("id, routine_name, dancer_name, style, age_group, entry_type, status, created_at")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -274,7 +275,7 @@ export default async function DashboardPage({
     video_id: string;
     total_score: number;
     award_level: string;
-    progression: unknown;
+    progression: DashProgression | null;
     created_at: string;
     is_sample?: boolean | null;
     unlocked_at?: string | null;
@@ -290,7 +291,8 @@ export default async function DashboardPage({
     if (analyses) {
       for (const a of analyses as AnalysisLite[]) {
         if (!analysesMap[a.video_id]) analysesMap[a.video_id] = [];
-        analysesMap[a.video_id].push(a);
+        // A locked sample shows its score here and nothing else from the report.
+        analysesMap[a.video_id].push(isLockedSample(a) ? { ...a, progression: null } : a);
       }
     }
   }
@@ -307,22 +309,19 @@ export default async function DashboardPage({
     user.id,
     user.email
   );
-  // 99¢ intro offer — shown until the account's first completed purchase
-  const introEligible = await isIntroOfferEligible(serviceClient, user.id, user.email);
+  const sampleNext = creditStatus.hasCredits ? await isSampleRun(serviceClient, user.id, user.email) : false;
 
   return (
     <DashboardClient
-      user={{
-        email: user.email ?? "",
-        name: user.user_metadata?.full_name ?? "",
-      }}
       videos={videosWithAnalyses}
       credits={{
         remaining: creditStatus.remaining,
         total: creditStatus.totalCredits,
         used: creditStatus.usedCredits,
+        studio: creditStatus.source === "studio",
+        unlimited: creditStatus.isAdmin,
       }}
-      introEligible={introEligible}
+      sampleNext={sampleNext}
     />
   );
 }

@@ -2,6 +2,7 @@ import { isLockedSample } from "@/lib/sample-report";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
+import { isNativeIosShell } from "@/lib/native-shell";
 import { isSeasonMember, generateAndSavePlan } from "@/lib/practice-plan";
 
 export const dynamic = "force-dynamic";
@@ -162,6 +163,11 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ status: "ready" });
     }
+
+    // Inside the iPhone app a digital purchase has to go through Apple, and the
+    // plan on its own is not one of our App Store products. There it comes with
+    // Season Member, which is.
+    if (await isNativeIosShell()) return NextResponse.json({ status: "member_only" });
 
     // ── À la carte: $4.99 through Stripe ────────────────────────────────────
     const stripe = getStripe();

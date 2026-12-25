@@ -403,7 +403,7 @@ export default function BaydaWidget({ inIosApp = false }: { inIosApp?: boolean }
         <>
           {teaser && (
             <div
-              className="fixed z-50 flex items-center gap-2 rounded-2xl rounded-br-md pl-3.5 pr-2 py-2 text-[13px] font-medium text-white shadow-2xl"
+              className="rx-float fixed z-50 flex items-center gap-2 rounded-2xl rounded-br-md pl-3.5 pr-2 py-2 text-[13px] font-medium text-white shadow-2xl"
               style={{
                 right: "16px",
                 bottom: "calc(env(safe-area-inset-bottom) + var(--rx-tabbar, 0px) + 78px)",
@@ -431,7 +431,7 @@ export default function BaydaWidget({ inIosApp = false }: { inIosApp?: boolean }
           <button
             onClick={openChat}
             aria-label="Ask Bayda"
-            className="fixed z-50 flex items-center justify-center rounded-full text-white shadow-2xl active:scale-95 hover:scale-105 transition-transform"
+            className="rx-float fixed z-50 flex items-center justify-center rounded-full text-white shadow-2xl active:scale-95 hover:scale-105"
             style={{
               right: "16px",
               bottom: "calc(env(safe-area-inset-bottom) + var(--rx-tabbar, 0px) + 16px)",

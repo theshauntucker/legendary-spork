@@ -1,81 +1,58 @@
-import { isLockedSample, scoresOnly } from "@/lib/sample-report";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import SeasonView from "@/components/season/SeasonView";
+import { SEASON_SELECT, toSeasonEntries } from "@/lib/season-entries";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import RoutineProgressClient from "./RoutineProgressClient";
 
-export default async function RoutineProgressPage({
-  params,
-}: {
-  params: Promise<{ videoId: string }>;
-}) {
+export const metadata: Metadata = { title: "Routine history — RoutineX", robots: { index: false, follow: false } };
+
+const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+/** One routine's runs, side by side: the same title danced by the same dancer. */
+export default async function RoutineHistoryPage({ params }: { params: Promise<{ videoId: string }> }) {
   const { videoId } = await params;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const serviceClient = await createServiceClient();
-
-  // Get the anchor video to find the routine name
-  const { data: anchorVideo } = await serviceClient
+  const svc = await createServiceClient();
+  const { data: anchor } = await svc
     .from("videos")
-    .select("id, routine_name, style, entry_type, age_group, user_id, choreographer")
+    .select("id, routine_name, dancer_name, style, entry_type, age_group, parent_video_id")
     .eq("id", videoId)
     .eq("user_id", user.id)
     .maybeSingle();
+  if (!anchor) redirect("/dashboard");
 
-  if (!anchorVideo) redirect("/dashboard");
-
-  // Fetch ALL videos for this user with the same routine name
-  const { data: allVideos } = await serviceClient
+  const { data: videos } = await svc
     .from("videos")
-    .select("id, routine_name, style, entry_type, age_group, status, created_at, dancer_name, studio_name")
+    .select(`${SEASON_SELECT}, parent_video_id`)
     .eq("user_id", user.id)
-    .eq("routine_name", anchorVideo.routine_name)
-    .eq("status", "analyzed")
-    .order("created_at", { ascending: true });
+    .eq("status", "analyzed");
 
-  if (!allVideos || allVideos.length === 0) redirect("/dashboard");
+  const root = anchor.parent_video_id ?? anchor.id;
+  const runs = ((videos ?? []) as unknown as Array<{ id: string; parent_video_id: string | null; routine_name: string | null; dancer_name: string | null }>).filter(
+    (v) => v.id === root || v.parent_video_id === root || (same(v.routine_name, anchor.routine_name) && same(v.dancer_name, anchor.dancer_name)),
+  );
+  const entries = toSeasonEntries(runs);
+  if (!entries.length) redirect("/dashboard");
 
-  // Fetch analyses for all matching videos
-  const videoIds = allVideos.map((v) => v.id);
-  const { data: analyses } = await serviceClient
-    .from("analyses")
-    .select("id, video_id, total_score, award_level, judge_scores, improvement_priorities, timeline_notes, created_at, is_sample, unlocked_at")
-    .in("video_id", videoIds)
-    .order("created_at", { ascending: true });
-
-  // Pair each video with its analysis
-  const submissions = allVideos
-    .map((v) => {
-      const analysis = (analyses ?? []).find((a) => a.video_id === v.id);
-      return analysis ? { video: v, analysis } : null;
-    })
-    .filter(Boolean) as Array<{
-      video: typeof allVideos[0];
-      analysis: NonNullable<typeof analyses>[0];
-    }>;
-
-  if (submissions.length === 0) redirect("/dashboard");
+  const latest = entries[entries.length - 1];
+  const again = new URLSearchParams({
+    parentVideoId: latest.videoId,
+    routineName: anchor.routine_name ?? "",
+    style: anchor.style ?? "",
+    entryType: anchor.entry_type ?? "",
+    ageGroup: anchor.age_group ?? "",
+    ...(anchor.dancer_name ? { dancerName: anchor.dancer_name } : {}),
+  });
 
   return (
-    <RoutineProgressClient
-      routineName={anchorVideo.routine_name}
-      style={anchorVideo.style}
-      entryType={anchorVideo.entry_type}
-      ageGroup={anchorVideo.age_group}
-      choreographer={anchorVideo.choreographer ?? undefined}
-      submissions={submissions.map((s) => ({
-        videoId: s.video.id,
-        date: s.video.created_at,
-        totalScore: s.analysis.total_score,
-        awardLevel: s.analysis.award_level,
-        dancerName: s.video.dancer_name ?? undefined,
-        studioName: s.video.studio_name ?? undefined,
-        judgeScores: (isLockedSample(s.analysis) ? scoresOnly(s.analysis.judge_scores) : s.analysis.judge_scores) as Array<{ category: string; avg: number; max: number }> ?? [],
-        // A locked sample report shows its score here, never its notes or fixes.
-        improvementPriorities: isLockedSample(s.analysis) ? [] : (s.analysis.improvement_priorities as Array<{ priority: number; item: string; impact?: string; timeToFix?: string; trainingTip?: string }> ?? []),
-        timelineNotes: isLockedSample(s.analysis) ? [] : (s.analysis.timeline_notes as Array<{ time: string; note: string }> ?? []),
-      }))}
+    <SeasonView
+      title={anchor.routine_name || "Routine"}
+      sub={[anchor.dancer_name, `${anchor.style} ${(anchor.entry_type ?? "").toLowerCase()}`, anchor.age_group].filter(Boolean).join(" · ")}
+      entries={entries}
+      addHref={`/upload?${again}`}
     />
   );
 }

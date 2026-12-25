@@ -45,7 +45,7 @@ export type CheckoutResult =
 
 export async function startCheckout(
   type: CheckoutType,
-  options?: { referralCode?: string; /** Locked sample report to open with this purchase. */ unlockVideoId?: string }
+  options?: { referralCode?: string; /** Locked sample report to open with this purchase. */ unlockVideoId?: string; /** Website: come back to this practice plan after paying. */ planVideoId?: string }
 ): Promise<CheckoutResult> {
   // ── iOS native path ──────────────────────────────────────────────────────
   if (isIosShell()) {
@@ -107,6 +107,7 @@ export async function startCheckout(
         type,
         ...(options?.referralCode ? { referralCode: options.referralCode } : {}),
         ...(options?.unlockVideoId ? { unlockVideoId: options.unlockVideoId } : {}),
+        ...(options?.planVideoId ? { planVideoId: options.planVideoId } : {}),
       }),
     });
     const data = await res.json();

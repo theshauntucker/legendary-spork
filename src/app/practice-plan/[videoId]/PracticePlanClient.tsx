@@ -2,24 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import {
-  ArrowLeft,
-  CalendarCheck,
-  CheckCircle2,
-  ClipboardList,
-  Dumbbell,
-  Eye,
-  Heart,
-  Loader2,
-  Lock,
-  Printer,
-  Sparkles,
-  Target,
-} from "lucide-react";
+import { Check, ChevronDown, Loader2, Plus, Printer } from "lucide-react";
+import { useOfferPrice } from "@/components/app/OfferPicker";
 import { startCheckout } from "@/lib/checkout";
+import { haptics } from "@/lib/haptics";
+import { useQuietCorner } from "@/lib/quiet-corner";
 
-interface PlanContent {
+export interface PlanContent {
   title: string;
   summary: string;
   focusAreas: Array<{ name: string; why: string; targetCategory: string }>;
@@ -29,13 +18,7 @@ interface PlanContent {
     days: Array<{
       day: string;
       minutes: number;
-      blocks: Array<{
-        name: string;
-        minutes: number;
-        drill: string;
-        sets: string;
-        watchFor: string;
-      }>;
+      blocks: Array<{ name: string; minutes: number; drill: string; sets: string; watchFor: string }>;
     }>;
   }>;
   checkpoints: Array<{ when: string; test: string; passSignal: string }>;
@@ -43,41 +26,39 @@ interface PlanContent {
   motivation: string;
 }
 
-type Status =
-  | "none"
-  | "pending_payment"
-  | "queued"
-  | "generating"
-  | "ready"
-  | "error";
+type Status = "none" | "pending_payment" | "queued" | "generating" | "ready" | "error";
 
+/** Two weeks of drills built from one judge sheet. Included with Season Member. */
 export default function PracticePlanClient({
   videoId,
   routineName,
   dancerName,
-  style,
   initialStatus,
   initialContent,
   isMember,
+  inIosApp,
+  againHref,
 }: {
   videoId: string;
   routineName: string;
-  dancerName: string;
-  style: string | null;
+  dancerName: string | null;
   initialStatus: string;
   initialContent: PlanContent | null;
   isMember: boolean;
+  /** In the iPhone app the plan comes with Season Member only (Apple sells that, not the plan by itself). */
+  inIosApp: boolean;
+  againHref: string;
 }) {
   const [status, setStatus] = useState<Status>(initialStatus as Status);
   const [content, setContent] = useState<PlanContent | null>(initialContent);
+  const [member, setMember] = useState(isMember);
   const [working, setWorking] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const kicked = useRef(false);
 
   const generate = useCallback(async () => {
     setWorking(true);
-    setErrorMsg(null);
-    setStatus((s) => (s === "none" || s === "pending_payment" || s === "error" ? s : "generating"));
+    setNote("");
     try {
       const res = await fetch("/api/practice-plan", {
         method: "POST",
@@ -86,291 +67,263 @@ export default function PracticePlanClient({
       });
       const data = await res.json();
       if (data.status === "ready") {
-        const poll = await fetch(`/api/practice-plan?videoId=${videoId}`);
-        const pd = await poll.json();
-        setContent(pd.content);
+        const plan = await fetch(`/api/practice-plan?videoId=${videoId}`).then((r) => r.json());
+        setContent(plan.content);
         setStatus("ready");
       } else if (data.status === "checkout" && data.url) {
         window.location.href = data.url;
         return;
       } else if (data.status === "generating" || data.status === "queued") {
         setStatus("generating");
-      } else {
+      } else if (data.status !== "member_only") {
         setStatus("error");
-        setErrorMsg(data.error || "Something went wrong generating the plan.");
+        setNote(data.error || "The plan didn't finish. Try again.");
       }
     } catch {
       setStatus("error");
-      setErrorMsg("Network error — try again.");
+      setNote("No connection. Try again in a moment.");
     } finally {
       setWorking(false);
     }
   }, [videoId]);
 
-  // Landing from Stripe success (?paid=1) or with a queued plan: kick generation.
+  // Back from paying (?paid=1), or a plan that is already owed: build it now.
   useEffect(() => {
     if (kicked.current) return;
-    const paid = typeof window !== "undefined" && window.location.search.includes("paid=1");
+    const paid = window.location.search.includes("paid=1");
     if (status === "queued" || (paid && status !== "ready")) {
       kicked.current = true;
+      setStatus("generating");
       generate();
     }
   }, [status, generate]);
 
-  // Poll while generating (covers webhook-side generation finishing)
+  // While it is being written, here or by the payment webhook.
   useEffect(() => {
     if (status !== "generating") return;
     const t = setInterval(async () => {
       try {
-        const res = await fetch(`/api/practice-plan?videoId=${videoId}`);
-        const data = await res.json();
+        const data = await fetch(`/api/practice-plan?videoId=${videoId}`).then((r) => r.json());
         if (data.status === "ready") {
           setContent(data.content);
           setStatus("ready");
-        } else if (data.status === "error") {
-          setStatus("error");
-        }
+        } else if (data.status === "error") setStatus("error");
       } catch {
-        /* keep polling */
+        /* next tick */
       }
     }, 4000);
     return () => clearInterval(t);
   }, [status, videoId]);
 
+  if (status === "ready" && content) return <Plan content={content} videoId={videoId} dancerName={dancerName} againHref={againHref} />;
+
+  const building = status === "generating" || status === "queued" || (working && member);
   return (
-    <div className="min-h-screen py-12 px-4 print:py-4">
-      <div className="fixed inset-0 -z-10 print:hidden">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/3 right-1/4 w-80 h-80 bg-accent-500/10 rounded-full blur-3xl" />
-      </div>
+    <div className="rx-screen">
+      <h1 className="rx-h1">{building ? "Writing the plan" : status === "error" ? "The plan didn't finish" : "A practice plan from this judge sheet"}</h1>
+      <p className="rx-sub mt-2">
+        {building
+          ? `Every note on "${routineName}" is being matched to a drill, then paced over two weeks. Usually under a minute.`
+          : status === "error"
+            ? note || "Nothing was lost and you won't pay again. Try it once more."
+            : `Two weeks at home, built from the notes on "${routineName}". Nothing generic.`}
+      </p>
 
-      <div className="mx-auto max-w-3xl">
-        <div className="flex items-center justify-between mb-8 print:hidden">
-          <Link
-            href={`/analysis/${videoId}`}
-            className="flex items-center gap-2 text-surface-200 hover:text-white transition-colors text-sm"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to the report
-          </Link>
-          {status === "ready" && (
-            <button
-              onClick={() => window.print()}
-              className="flex items-center gap-2 text-sm text-surface-200 hover:text-white transition-colors"
-            >
-              <Printer className="h-4 w-4" /> Print for the fridge
-            </button>
-          )}
-        </div>
-
-        {/* ── Not purchased yet ── */}
-        {(status === "none" || status === "pending_payment") && (
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="rounded-2xl border border-white/10 bg-white/[0.03] p-8 text-center"
-          >
-            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500/30 to-gold-500/30">
-              <ClipboardList className="h-7 w-7 text-primary-300" />
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-white mb-3">
-              Turn {dancerName}&apos;s judge sheet into a practice plan
-            </h1>
-            <p className="text-surface-200 max-w-xl mx-auto leading-relaxed mb-6">
-              A 2-week home plan built from this exact report on &ldquo;{routineName}&rdquo; —
-              4 days a week, 20&ndash;30 minutes a day. Every drill traces to a specific note the
-              judges made{style ? ` on this ${style} routine` : ""}. Nothing generic.
-            </p>
-            {isMember ? (
-              <button
-                onClick={generate}
-                disabled={working}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-8 py-3.5 font-bold text-white disabled:opacity-60"
-              >
-                {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-                Build the plan — included with your membership
-              </button>
-            ) : (
-              <div className="space-y-4">
-                <button
-                  onClick={generate}
-                  disabled={working}
-                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-8 py-3.5 font-bold text-white disabled:opacity-60"
-                >
-                  {working ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-                  Get the plan — $4.99
-                </button>
-                <p className="text-sm text-surface-200">
-                  Season Members get every practice plan free.{" "}
-                  <button
-                    onClick={() => startCheckout("subscription")}
-                    className="text-primary-300 font-semibold hover:text-primary-200 underline underline-offset-2"
-                  >
-                    Become a Season Member →
-                  </button>
-                </p>
-              </div>
-            )}
-          </motion.div>
-        )}
-
-        {/* ── Generating ── */}
-        {(status === "generating" || status === "queued") && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center"
-            >
-              <Loader2 className="mx-auto h-10 w-10 animate-spin text-primary-400 mb-5" />
-              <h2 className="text-xl font-bold text-white mb-2">
-                Your coach is writing the plan…
-              </h2>
-              <p className="text-surface-200 max-w-md mx-auto leading-relaxed">
-                Reading the judge sheet for &ldquo;{routineName}&rdquo;, matching every note to the
-                right drill, and pacing two weeks of practice. Usually under a minute.
-              </p>
-            </motion.div>
-          )}
-
-        {/* ── Error ── */}
-        {status === "error" && (
-          <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.06] p-8 text-center">
-            <h2 className="text-xl font-bold text-white mb-2">That didn&apos;t go through</h2>
-            <p className="text-surface-200 mb-5">{errorMsg || "Generation hit a snag — your plan is safe to retry."}</p>
-            <button
-              onClick={generate}
-              disabled={working}
-              className="inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/15 px-6 py-2.5 font-semibold text-white hover:bg-white/15 disabled:opacity-60"
-            >
-              {working ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              Try again
-            </button>
-          </div>
-        )}
-
-        {/* ── The plan ── */}
-        {status === "ready" && content && (
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-            <div className="mb-8">
-              <div className="text-[11px] uppercase tracking-wider text-primary-300 font-bold mb-2">
-                Personalized Practice Plan · {dancerName}
-              </div>
-              <h1 className="text-3xl sm:text-4xl font-bold text-white mb-3">{content.title}</h1>
-              <p className="text-surface-200 leading-relaxed">{content.summary}</p>
-            </div>
-
-            {/* Focus areas */}
-            <div className="grid gap-3 sm:grid-cols-2 mb-10">
-              {content.focusAreas.map((f, i) => (
-                <div key={i} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <Target className="h-4 w-4 text-primary-400" />
-                    <span className="font-bold text-white text-sm">{f.name}</span>
-                    <span className="ml-auto text-[10px] uppercase tracking-wide text-surface-200 bg-white/5 border border-white/10 rounded-full px-2 py-0.5">
-                      {f.targetCategory}
-                    </span>
-                  </div>
-                  <p className="text-sm text-surface-200 leading-relaxed">{f.why}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Weeks */}
-            {content.weeks.map((w) => (
-              <div key={w.week} className="mb-10">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500/30 to-gold-500/30 font-bold text-white">
-                    {w.week}
-                  </div>
-                  <div>
-                    <h2 className="text-lg font-bold text-white leading-tight">Week {w.week}</h2>
-                    <p className="text-sm text-surface-200">{w.theme}</p>
-                  </div>
-                </div>
-                <div className="space-y-4">
-                  {w.days.map((d, di) => (
-                    <div key={di} className="rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden">
-                      <div className="flex items-center justify-between px-4 py-3 border-b border-white/5 bg-white/[0.02]">
-                        <span className="font-bold text-white text-sm">{d.day}</span>
-                        <span className="text-xs text-surface-200">{d.minutes} min</span>
-                      </div>
-                      <div className="divide-y divide-white/5">
-                        {d.blocks.map((b, bi) => (
-                          <div key={bi} className="px-4 py-3.5">
-                            <div className="flex items-center gap-2 mb-1.5">
-                              <Dumbbell className="h-3.5 w-3.5 text-primary-400" />
-                              <span className="font-semibold text-white text-sm">{b.name}</span>
-                              <span className="ml-auto text-[11px] text-surface-200 whitespace-nowrap">
-                                {b.minutes} min · {b.sets}
-                              </span>
-                            </div>
-                            <p className="text-sm text-surface-200 leading-relaxed mb-2">{b.drill}</p>
-                            <p className="text-xs text-primary-300/90 leading-relaxed flex items-start gap-1.5">
-                              <Eye className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                              <span><span className="font-semibold">Parent check:</span> {b.watchFor}</span>
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+      {building ? (
+        <div className="rx-card rx-pad mt-6 flex items-center gap-4"><Loader2 className="h-6 w-6 animate-spin text-[#F472B6]" aria-hidden /><span className="text-[#E3E1E9]">You can leave this open. It appears here when it&apos;s ready.</span></div>
+      ) : status === "error" ? (
+        <button type="button" onClick={generate} disabled={working} className="rx-btn rx-btn-main rx-block mt-6">{working ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Working" /> : "Try again"}</button>
+      ) : (
+        <>
+          <div className="rx-list mt-6">
+            {[
+              ["4 days a week, 20 to 30 minutes", "Fits around classes. No studio or equipment needed."],
+              ["Every drill answers a note", "Each one says which judge's note it fixes and what to watch for."],
+              ["A check at the end of each week", "Film it and you know whether the fix has landed."],
+            ].map(([title, detail]) => (
+              <div key={title} className="rx-row !items-start">
+                <Check className="mt-1 h-4 w-4 shrink-0 text-[#FCD34D]" strokeWidth={3} aria-hidden />
+                <span><span className="block font-semibold">{title}</span><span className="block text-[0.88rem] leading-snug text-[#A9A7B2]">{detail}</span></span>
               </div>
             ))}
+          </div>
+          {member ? (
+            <button type="button" onClick={generate} disabled={working} className="rx-btn rx-btn-main rx-block mt-5">Build the plan</button>
+          ) : (
+            <Buy videoId={videoId} inIosApp={inIosApp} onPlan={generate} onMember={() => { setMember(true); setStatus("generating"); generate(); }} />
+          )}
+          {member && <p className="rx-note mt-2.5 text-center">Included with Season Member.</p>}
+        </>
+      )}
+    </div>
+  );
+}
 
-            {/* Checkpoints */}
-            <div className="mb-10">
-              <div className="flex items-center gap-2 mb-4">
-                <CalendarCheck className="h-5 w-5 text-gold-400" />
-                <h2 className="text-lg font-bold text-white">Checkpoints — film these</h2>
-              </div>
-              <div className="space-y-3">
-                {content.checkpoints.map((c, i) => (
-                  <div key={i} className="rounded-xl border border-gold-500/20 bg-gold-500/[0.05] p-4">
-                    <div className="text-xs font-bold uppercase tracking-wide text-gold-400 mb-1">{c.when}</div>
-                    <p className="text-sm text-white mb-1.5">{c.test}</p>
-                    <p className="text-xs text-surface-200 flex items-start gap-1.5">
-                      <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0 text-emerald-400" />
-                      Passing looks like: {c.passSignal}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
+function Buy({ videoId, inIosApp, onPlan, onMember }: { videoId: string; inIosApp: boolean; onPlan: () => Promise<void>; onMember: () => void }) {
+  const [pick, setPick] = useState<"member" | "plan">("member");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const price = useOfferPrice();
+  const monthly = price("subscription");
+  const quiet = useQuietCorner<HTMLDivElement>();
 
-            {/* Parent tips + motivation */}
-            {content.parentTips?.length > 0 && (
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-5 mb-6">
-                <h3 className="font-bold text-white text-sm mb-3">For the parent running this</h3>
-                <ul className="space-y-2">
-                  {content.parentTips.map((t, i) => (
-                    <li key={i} className="text-sm text-surface-200 leading-relaxed">• {t}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="rounded-xl border border-primary-500/25 bg-gradient-to-br from-primary-500/10 to-transparent p-5 mb-12">
-              <div className="flex items-center gap-2 mb-2">
-                <Heart className="h-4 w-4 text-accent-400" />
-                <span className="text-xs uppercase tracking-wider font-bold text-primary-300">From your coach</span>
-              </div>
-              <p className="text-sm text-zinc-300 leading-relaxed italic">{content.motivation}</p>
-            </div>
+  const go = async () => {
+    setBusy(true);
+    setNote("");
+    if (pick === "plan") {
+      await onPlan();
+      return;
+    }
+    const r = await startCheckout("subscription", { planVideoId: videoId });
+    if (!r.ok) {
+      setBusy(false);
+      if (!r.cancelled) setNote(r.error);
+      return;
+    }
+    if (!r.redirected) onMember();
+  };
 
-            <div className="text-center print:hidden">
-              <p className="text-sm text-surface-200 mb-3">
-                Run the plan, then submit the routine again — the Season Tracker will measure exactly what moved.
-              </p>
-              <Link
-                href="/upload"
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-7 py-3 font-bold text-white"
-              >
-                <Sparkles className="h-4 w-4" /> Score the improved routine
-              </Link>
-            </div>
-          </motion.div>
-        )}
+  const options = [
+    { key: "member" as const, title: "Season Member", detail: "This plan, every plan after it, and 4 full reports a month.", price: monthly, per: "a month" },
+    ...(inIosApp ? [] : [{ key: "plan" as const, title: "Just this plan", detail: "One payment. Yours to keep.", price: "$4.99", per: "once" }]),
+  ];
+  return (
+    <div className="mt-6" ref={quiet}>
+      <div className="rx-offers" role="radiogroup" aria-label="Choose how to pay">
+        {options.map((o) => (
+          <button key={o.key} type="button" role="radio" aria-checked={pick === o.key} disabled={busy} className="rx-offer" onClick={() => { haptics.tap(); setPick(o.key); }}>
+            <span className="rx-dot" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[1rem] font-semibold text-white">{o.title}</span>
+              <span className="mt-0.5 block text-[0.84rem] leading-snug text-[#A9A7B2]">{o.detail}</span>
+            </span>
+            <span className="shrink-0 text-right text-[1.05rem] font-bold tabular-nums text-white">{o.price}<span className="block text-[0.74rem] font-medium text-[#A9A7B2]">{o.per}</span></span>
+          </button>
+        ))}
       </div>
+      <button type="button" onClick={go} disabled={busy} className="rx-btn rx-btn-main rx-block mt-4">
+        {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Working on it" /> : pick === "member" ? `Join for ${monthly} a month` : "Get this plan for $4.99"}
+      </button>
+      {pick === "member" && (
+        <p className="rx-note mt-2.5 text-center">
+          {monthly} a month. Renews automatically until you cancel, any time. <Link href="/terms" className="underline underline-offset-2">Terms</Link> · <Link href="/privacy" className="underline underline-offset-2">Privacy</Link>
+        </p>
+      )}
+      {note && <p role="alert" className="mt-3 rounded-2xl bg-rose-500/10 px-4 py-3 text-sm leading-relaxed text-rose-200">{note}</p>}
+    </div>
+  );
+}
+
+function Plan({ content, videoId, dancerName, againHref }: { content: PlanContent; videoId: string; dancerName: string | null; againHref: string }) {
+  const days = content.weeks.flatMap((w, wi) => w.days.map((_, di) => `${wi}-${di}`));
+  const [done, setDone] = useState<string[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+
+  // Which days are ticked off is a note to yourself on this device.
+  useEffect(() => {
+    let saved: string[] = [];
+    try {
+      saved = JSON.parse(localStorage.getItem(`rx_plan_${videoId}`) ?? "[]");
+    } catch {
+      /* private mode */
+    }
+    setDone(saved);
+    setOpen(days.find((d) => !saved.includes(d)) ?? null);
+  }, [videoId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const toggle = (key: string) => {
+    const next = done.includes(key) ? done.filter((d) => d !== key) : [...done, key];
+    haptics.success();
+    setDone(next);
+    if (next.includes(key)) setOpen(days.find((d) => !next.includes(d)) ?? null);
+    try {
+      localStorage.setItem(`rx_plan_${videoId}`, JSON.stringify(next));
+    } catch {
+      /* private mode */
+    }
+  };
+
+  return (
+    <div className="rx-screen">
+      <h1 className="rx-h1">{content.title}</h1>
+      <p className="rx-sub mt-2">{content.summary}</p>
+
+      <div className="rx-card rx-pad mt-5" data-print-hide>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="font-semibold">{done.length === 0 ? "Two weeks, 4 days a week" : done.length === days.length ? "All of it done" : `${done.length} of ${days.length} days done`}</p>
+          <button type="button" onClick={() => window.print()} className="web-only flex min-h-9 items-center gap-2 text-[0.9rem] text-[#C9C6D2]"><Printer className="h-4 w-4" aria-hidden /> Print</button>
+        </div>
+        <div className="rx-bar mt-3"><span style={{ width: `${(done.length / days.length) * 100}%` }} /></div>
+      </div>
+
+      <section className="mt-9">
+        <h2 className="rx-h2">What it fixes</h2>
+        <div className="rx-list mt-3.5">
+          {content.focusAreas.map((f) => (
+            <div key={f.name} className="rx-row !block">
+              <p className="font-semibold">{f.name} <span className="font-normal text-[#85838F]">· {f.targetCategory}</span></p>
+              <p className="mt-1 text-[0.94rem] leading-relaxed text-[#C9C6D2]">{f.why}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {content.weeks.map((w, wi) => (
+        <section key={w.week} className="mt-9">
+          <h2 className="rx-h2">Week {w.week}</h2>
+          <p className="rx-sub mt-1 !text-[0.95rem]">{w.theme}</p>
+          <div className="mt-3.5 space-y-3">
+            {w.days.map((d, di) => {
+              const key = `${wi}-${di}`;
+              const isDone = done.includes(key);
+              const isOpen = open === key;
+              return (
+                <div key={key} className="rx-card">
+                  <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)} className="flex w-full items-center gap-3.5 p-4 text-left">
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[0.82rem] font-bold ${isDone ? "bg-[#FBBF24] text-black" : "bg-white/10 text-[#C9C6D2]"}`}>{isDone ? <Check className="h-4 w-4" strokeWidth={3} aria-hidden /> : di + 1}</span>
+                    <span className="min-w-0 flex-1"><span className="block font-semibold">{d.day}</span><span className="block text-[0.84rem] text-[#A9A7B2]">{d.minutes} minutes · {d.blocks.length} drills{isDone ? " · done" : ""}</span></span>
+                    <ChevronDown className={`h-5 w-5 shrink-0 text-[#85838F] transition-transform ${isOpen ? "rotate-180" : ""}`} data-print-hide aria-hidden />
+                  </button>
+                  <div className={`border-t border-white/[0.07] px-4 pb-4 print:!block ${isOpen ? "" : "hidden"}`}>
+                    {d.blocks.map((b) => (
+                      <div key={b.name} className="border-b border-white/[0.06] py-4">
+                        <p className="font-semibold">{b.name}</p>
+                        <p className="mt-0.5 text-[0.84rem] text-[#A9A7B2]">{b.minutes} min · {b.sets}</p>
+                        <p className="mt-2 text-[0.97rem] leading-relaxed text-[#E3E1E9]">{b.drill}</p>
+                        <p className="mt-2 text-[0.92rem] leading-relaxed text-[#C9C6D2]"><span className="font-semibold text-[#FCD34D]">Watch for: </span>{b.watchFor}</p>
+                      </div>
+                    ))}
+                    <button type="button" onClick={() => toggle(key)} className={`rx-btn rx-block mt-4 ${isDone ? "rx-btn-quiet" : "rx-btn-main"}`} data-print-hide>{isDone ? "Not done yet" : "Mark this day done"}</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+
+      <section className="mt-9">
+        <h2 className="rx-h2">Film these</h2>
+        <div className="rx-list mt-3.5">
+          {content.checkpoints.map((c) => (
+            <div key={c.when + c.test} className="rx-row !block">
+              <p className="text-[0.88rem] font-semibold text-[#FCD34D]">{c.when}</p>
+              <p className="mt-1 leading-relaxed">{c.test}</p>
+              <p className="mt-1.5 text-[0.92rem] leading-relaxed text-[#C9C6D2]"><span className="font-semibold text-white">You&apos;ve got it when: </span>{c.passSignal}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {content.parentTips?.length > 0 && (
+        <section className="mt-9">
+          <h2 className="rx-h2">For whoever is helping</h2>
+          <ul className="rx-list mt-3.5">{content.parentTips.map((t) => <li key={t} className="rx-row text-[0.95rem] leading-relaxed text-[#E3E1E9]">{t}</li>)}</ul>
+        </section>
+      )}
+
+      <p className="mt-9 font-[family-name:var(--font-display)] text-[1.25rem] leading-snug text-[#E3E1E9]">{content.motivation}</p>
+      <Link href={againHref} className="rx-btn rx-btn-main rx-block mt-6" data-print-hide><Plus className="h-5 w-5" aria-hidden /> Score {dancerName ? `${dancerName}'s` : "the"} next run</Link>
     </div>
   );
 }

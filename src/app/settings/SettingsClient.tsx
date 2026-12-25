@@ -1,229 +1,245 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Sparkles, Trash2, LogOut, Shield, ChevronRight, RefreshCw } from "lucide-react";
 import Link from "next/link";
+import { ChevronRight, CreditCard, FileText, LifeBuoy, Loader2, LogOut, MessageCircle, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
+import GetTheApp from "@/components/app/GetTheApp";
+import Sheet from "@/components/app/Sheet";
+import { openBayda } from "@/lib/bayda-open";
+import { haptics } from "@/lib/haptics";
 import { isIosShell, restoreNativePurchases } from "@/lib/native-iap";
+import { createClient } from "@/lib/supabase/client";
+import { USER_ROLES, type UserRole } from "@/lib/user-role";
 
-interface SettingsClientProps {
-  email: string;
-  createdAt: string;
+export interface Membership {
+  billedBy: "web" | "apple";
+  until: string | null;
+  ending: boolean;
 }
 
-export default function SettingsClient({ email, createdAt }: SettingsClientProps) {
-  const router = useRouter();
-  const [deleteStep, setDeleteStep] = useState<"idle" | "confirm" | "deleting" | "done">("idle");
-  const [error, setError] = useState("");
+const longDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric" });
 
-  // Restore Purchases — Apple App Store Review Guideline 3.1.1 requires
-  // a user-initiated restore button anywhere we sell restorable IAPs.
-  // We surface it inside the iOS shell only; on the web Stripe handles
-  // entitlements server-side, so a "restore" button has nothing to do.
-  const [showRestore, setShowRestore] = useState(false);
-  const [restoreState, setRestoreState] = useState<"idle" | "restoring">("idle");
-  const [restoreMessage, setRestoreMessage] = useState("");
+/** The Profile tab: who you are, what you have, invites, help, and the way out. */
+export default function SettingsClient({
+  email,
+  createdAt,
+  role: savedRole,
+  reports,
+  sampleNext,
+  studio,
+  membership,
+}: {
+  email: string;
+  createdAt: string;
+  role: UserRole | null;
+  /** Full reports left. Null = unlimited (admin). */
+  reports: number | null;
+  /** The one report on the account is the free sample. */
+  sampleNext: boolean;
+  studio: boolean;
+  membership: Membership | null;
+}) {
+  const [app, setApp] = useState(false);
+  const [role, setRole] = useState(savedRole);
+  const [busy, setBusy] = useState<"billing" | "restore" | "out" | null>(null);
+  const [note, setNote] = useState("");
+  const [deleting, setDeleting] = useState<"closed" | "confirm" | "working" | "done">("closed");
+  const [deleteError, setDeleteError] = useState("");
 
-  useEffect(() => {
-    // isIosShell() reads window.Capacitor — only safe in useEffect.
-    setShowRestore(isIosShell());
-  }, []);
+  useEffect(() => setApp(isIosShell()), []);
 
-  const handleSignOut = async () => {
-    await fetch("/auth/callback?logout=true", { method: "POST" });
-    router.push("/login");
+  const pickRole = async (next: UserRole) => {
+    if (next === role) return;
+    const before = role;
+    haptics.tap();
+    setRole(next);
+    const { error } = await createClient().auth.updateUser({ data: { role: next } });
+    if (error) setRole(before);
   };
 
-  const handleRestore = async () => {
-    setRestoreState("restoring");
-    setRestoreMessage("");
-    const result = await restoreNativePurchases();
-    setRestoreState("idle");
-    if (result.ok) {
-      setRestoreMessage(result.message);
-    } else {
-      setRestoreMessage(result.error);
+  const manageBilling = async () => {
+    setBusy("billing");
+    setNote("");
+    try {
+      const res = await fetch("/api/billing-portal", { method: "POST" });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.url) {
+        window.location.href = data.url;
+        return;
+      }
+      setNote("We couldn't open billing just now. Try again, or email danceroutinex@gmail.com.");
+    } catch {
+      setNote("No connection. Try again in a moment.");
     }
-    // Auto-clear the message after a few seconds so the row resets.
-    setTimeout(() => setRestoreMessage(""), 6000);
+    setBusy(null);
   };
 
-  const handleDeleteAccount = async () => {
-    setDeleteStep("deleting");
-    setError("");
+  const restore = async () => {
+    setBusy("restore");
+    setNote("");
+    const result = await restoreNativePurchases();
+    setNote(result.ok ? result.message : result.error);
+    setBusy(null);
+  };
 
+  const signOut = async () => {
+    setBusy("out");
+    await createClient().auth.signOut().catch(() => {});
+    // A full page load, so nothing from this account is left on the screen.
+    window.location.href = app ? "/" : "/login";
+  };
+
+  const deleteAccount = async () => {
+    setDeleting("working");
+    setDeleteError("");
     try {
       const res = await fetch("/api/account", { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
-        throw new Error(data?.error || "Failed to delete account");
+        throw new Error(data?.error || "We couldn't delete the account. Try again.");
       }
-      setDeleteStep("done");
-      setTimeout(() => router.push("/"), 2000);
+      setDeleting("done");
+      await createClient().auth.signOut().catch(() => {});
+      setTimeout(() => (window.location.href = "/"), 1800);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-      setDeleteStep("confirm");
+      setDeleteError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setDeleting("confirm");
     }
   };
 
-  const memberSince = new Date(createdAt).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
+  const planLine = membership
+    ? membership.ending
+      ? `Ends ${membership.until ? longDay(membership.until) : "after this month"}`
+      : membership.until
+        ? `Renews ${longDay(membership.until)}`
+        : "Active"
+    : null;
 
   return (
-    <div className="min-h-screen px-4 py-8 pb-24">
-      <div className="mx-auto max-w-lg">
-        <div className="flex items-center gap-2 mb-8">
-          <Link href="/dashboard" className="inline-flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary-400" />
-            <span className="text-lg font-bold">
-              Routine<span className="gradient-text">X</span>
-            </span>
-          </Link>
-          <span className="text-surface-200/50 mx-2">/</span>
-          <span className="text-surface-200">Settings</span>
-        </div>
+    <div className="rx-screen">
+      <h1 className="rx-h1">Profile</h1>
+      <p className="rx-sub mt-1.5 break-all">{email}</p>
 
-        {/* Profile */}
-        <div className="glass rounded-2xl p-6 mb-6">
-          <div className="flex items-center gap-4 mb-4">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-600 to-accent-500 flex items-center justify-center text-white text-xl font-bold">
-              {email.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <p className="text-white font-medium">{email}</p>
-              <p className="text-sm text-surface-200">Member since {memberSince}</p>
-            </div>
-          </div>
+      <section className="rx-card rx-card-lit rx-pad mt-5">
+        <div className="flex items-center justify-between gap-4">
+          {sampleNext ? (
+            <>
+              <p className="min-w-0">
+                <span className="block font-[family-name:var(--font-display)] text-[1.5rem] font-semibold leading-tight">Your first routine is free</span>
+                <span className="mt-1 block text-[0.9rem] leading-snug text-[#C9C6D2]">The score, the judge sheet and the first circled moment.</span>
+              </p>
+              <Link href="/upload" className="rx-btn rx-btn-main rx-btn-sm shrink-0">Score it</Link>
+            </>
+          ) : (
+            <>
+              <div className="min-w-0">
+                <p className="text-[0.88rem] text-[#C9C6D2]">{studio ? "Reports left in the studio pool" : "Full reports left"}</p>
+                <p className="mt-0.5 font-[family-name:var(--font-display)] text-[3.2rem] font-semibold leading-none tabular-nums">{reports ?? "Unlimited"}</p>
+              </div>
+              {!studio && reports !== null && <Link href="/dashboard#get-reports" className="rx-btn rx-btn-quiet rx-btn-sm shrink-0">Get more</Link>}
+            </>
+          )}
         </div>
-
-        {/* Restore Purchases — iOS only.
-            Required by App Store Review Guideline 3.1.1 (Business — Payments — IAP). */}
-        {showRestore && (
-          <div className="glass rounded-2xl overflow-hidden mb-6">
-            <button
-              onClick={handleRestore}
-              disabled={restoreState === "restoring"}
-              aria-label="Restore Purchases"
-              className="w-full flex items-center justify-between p-4 hover:bg-white/5 transition-colors disabled:opacity-60"
-            >
-              <div className="flex items-center gap-3">
-                <RefreshCw
-                  className={`h-4 w-4 text-primary-400 ${restoreState === "restoring" ? "animate-spin" : ""}`}
-                />
-                <span className="text-[15px] text-white">
-                  {restoreState === "restoring" ? "Restoring..." : "Restore Purchases"}
-                </span>
-              </div>
-              <ChevronRight className="h-4 w-4 text-surface-200/50" />
-            </button>
-            {restoreMessage && (
-              <div className="px-4 pb-3 -mt-1">
-                <p className="text-xs text-surface-200">{restoreMessage}</p>
-              </div>
+        {membership && (
+          <div className="mt-4 flex items-center justify-between gap-4 border-t border-white/10 pt-4">
+            <p className="min-w-0">
+              <span className="block font-semibold">Season Member</span>
+              <span className="block text-[0.86rem] text-[#C9C6D2]">{planLine}</span>
+            </p>
+            {membership.billedBy === "web" ? (
+              <button type="button" onClick={manageBilling} disabled={busy === "billing"} className="rx-btn rx-btn-quiet rx-btn-sm shrink-0">
+                {busy === "billing" ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Opening" /> : "Manage"}
+              </button>
+            ) : (
+              <a href={app ? "itms-apps://apps.apple.com/account/subscriptions" : "https://apps.apple.com/account/subscriptions"} className="rx-btn rx-btn-quiet rx-btn-sm shrink-0">Manage</a>
             )}
           </div>
         )}
+      </section>
 
-        {/* Links */}
-        <div className="glass rounded-2xl overflow-hidden mb-6">
-          <Link href="/privacy" className="flex items-center justify-between p-4 hover:bg-white/5 transition-colors">
-            <div className="flex items-center gap-3">
-              <Shield className="h-4 w-4 text-surface-200" />
-              <span className="text-[15px] text-white">Privacy Policy</span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-surface-200/50" />
-          </Link>
-          <div className="h-px bg-white/5 mx-4" />
-          <Link href="/terms" className="flex items-center justify-between p-4 hover:bg-white/5 transition-colors">
-            <div className="flex items-center gap-3">
-              <Shield className="h-4 w-4 text-surface-200" />
-              <span className="text-[15px] text-white">Terms of Service</span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-surface-200/50" />
-          </Link>
-          <div className="h-px bg-white/5 mx-4" />
-          <Link href="/support" className="flex items-center justify-between p-4 hover:bg-white/5 transition-colors">
-            <div className="flex items-center gap-3">
-              <Shield className="h-4 w-4 text-surface-200" />
-              <span className="text-[15px] text-white">Support</span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-surface-200/50" />
-          </Link>
+      <section className="mt-6">
+        <p className="rx-label mb-2">You are a</p>
+        <div className="rx-seg" role="radiogroup" aria-label="Who uses this account">
+          {(Object.keys(USER_ROLES) as UserRole[]).map((r) => (
+            <button key={r} type="button" role="radio" aria-checked={role === r} onClick={() => pickRole(r)}>{USER_ROLES[r].label}</button>
+          ))}
         </div>
+      </section>
 
-        {/* Sign Out */}
-        <div className="glass rounded-2xl overflow-hidden mb-6">
-          <button
-            onClick={handleSignOut}
-            className="w-full flex items-center gap-3 p-4 hover:bg-white/5 transition-colors"
-          >
-            <LogOut className="h-4 w-4 text-surface-200" />
-            <span className="text-[15px] text-white">Sign Out</span>
-          </button>
-        </div>
-
-        {/* Delete Account */}
-        <div className="glass rounded-2xl overflow-hidden border border-red-500/10">
-          {deleteStep === "done" ? (
-            <div className="p-6 text-center">
-              <p className="text-green-400 font-medium">Account deleted.</p>
-              <p className="text-sm text-surface-200 mt-1">Redirecting...</p>
-            </div>
-          ) : deleteStep === "confirm" ? (
-            <div className="p-6">
-              <p className="text-red-400 font-medium mb-2">
-                This will permanently delete:
-              </p>
-              <ul className="text-sm text-surface-200 space-y-1 mb-4 ml-4 list-disc">
-                <li>Your account and login</li>
-                <li>All uploaded videos and analyses</li>
-                <li>Payment history and remaining credits</li>
-                <li>Dancer profiles and season history</li>
-              </ul>
-              <p className="text-sm text-surface-200 mb-3">
-                A Season Member subscription started on routinex.org is cancelled right away, with no further charges.
-              </p>
-              <p className="text-sm text-surface-200 mb-3">
-                Subscribed in the iPhone app? Cancel it first in Settings &gt; Apple ID &gt; Subscriptions. Apple bills that one, and deleting your account here does not stop it.
-              </p>
-              <p className="text-sm text-surface-200 mb-4">This cannot be undone.</p>
-              {error && <p className="text-sm text-red-400 mb-4">{error}</p>}
-              <div className="flex gap-3">
-                <button
-                  onClick={() => setDeleteStep("idle")}
-                  className="flex-1 rounded-xl border border-white/10 px-4 py-2.5 text-sm font-medium text-white hover:bg-white/5 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleDeleteAccount}
-                  className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 transition-colors"
-                >
-                  Delete Everything
-                </button>
-              </div>
-            </div>
-          ) : deleteStep === "deleting" ? (
-            <div className="p-6 text-center">
-              <p className="text-surface-200">Deleting account...</p>
-            </div>
-          ) : (
-            <button
-              onClick={() => setDeleteStep("confirm")}
-              className="w-full flex items-center gap-3 p-4 hover:bg-red-500/5 transition-colors"
-            >
-              <Trash2 className="h-4 w-4 text-red-400" />
-              <span className="text-[15px] text-red-400">Delete Account</span>
-            </button>
-          )}
-        </div>
-
-        <p className="text-xs text-surface-200/40 text-center mt-8">
-          RoutineX v1.0.0
-        </p>
+      <div className="rx-list mt-6">
+        <Row href="/referrals" icon={Users} title="Invite a teammate" detail="You each get a report when they buy their first one" />
+        {!membership && !studio && <Row href="/dashboard#get-reports" icon={CreditCard} title="Season Member" detail="4 full reports a month, practice plans and the Season Tracker" />}
+        {app && <Row onClick={restore} icon={RefreshCw} spin={busy === "restore"} title={busy === "restore" ? "Checking with the App Store" : "Restore purchases"} detail="If something you bought in the app is missing" />}
       </div>
+      {note && <p role="status" className="mt-3 px-1 text-[0.92rem] leading-relaxed text-[#E3E1E9]">{note}</p>}
+
+      <div className="mt-6"><GetTheApp from="profile" /></div>
+
+      <div className="rx-list mt-6">
+        <Row onClick={() => openBayda()} icon={MessageCircle} title="Ask Bayda" detail="Scoring, your reports, competition day" />
+        <Row href="/support" icon={LifeBuoy} title="Help and support" />
+        <Row href="/privacy" icon={ShieldCheck} title="Privacy" />
+        <Row href="/terms" icon={FileText} title="Terms" />
+      </div>
+
+      <div className="rx-list mt-6">
+        <Row onClick={signOut} icon={LogOut} spin={busy === "out"} title="Log out" />
+        <Row onClick={() => setDeleting("confirm")} icon={Trash2} title="Delete account" danger />
+      </div>
+
+      <p className="rx-note mt-6 text-center">Member since {new Date(createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
+
+      <Sheet open={deleting !== "closed"} onClose={() => deleting === "confirm" && setDeleting("closed")} title={deleting === "done" ? "Account deleted" : "Delete this account?"}>
+        {deleting === "done" ? (
+          <p className="rx-sub">Everything has been removed. Taking you back to the start.</p>
+        ) : (
+          <>
+            <p className="rx-sub">This removes your login, every report and score, the season history, your purchases and any reports you have left. It cannot be undone.</p>
+            {membership?.billedBy === "web" && <p className="mt-3 text-[0.95rem] leading-relaxed text-[#E3E1E9]">Your Season Member plan is cancelled right away. No further charges.</p>}
+            {membership?.billedBy === "apple" && (
+              <p className="mt-3 rounded-2xl bg-[#FBBF24]/10 px-4 py-3 text-[0.95rem] leading-relaxed text-amber-100">
+                Cancel your Season Member plan first: Settings, your name, Subscriptions. Apple bills it, and deleting this account does not stop it.
+              </p>
+            )}
+            {!membership && <p className="mt-3 text-[0.92rem] leading-relaxed text-[#A9A7B2]">If you subscribed in the iPhone app, cancel that in your Apple ID settings too.</p>}
+            {deleteError && <p role="alert" className="mt-3 text-[0.92rem] text-rose-200">{deleteError}</p>}
+            <button type="button" onClick={deleteAccount} disabled={deleting === "working"} className="rx-btn rx-block mt-5 !border-0 !bg-rose-600 !text-white">
+              {deleting === "working" ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Deleting" /> : "Delete everything"}
+            </button>
+            <button type="button" onClick={() => setDeleting("closed")} disabled={deleting === "working"} className="rx-btn rx-btn-quiet rx-block mt-2.5">Keep my account</button>
+          </>
+        )}
+      </Sheet>
     </div>
   );
+}
+
+function Row({
+  href,
+  onClick,
+  icon: Icon,
+  title,
+  detail,
+  danger,
+  spin,
+}: {
+  href?: string;
+  onClick?: () => void;
+  icon: typeof Users;
+  title: string;
+  detail?: string;
+  danger?: boolean;
+  spin?: boolean;
+}) {
+  const inner = (
+    <>
+      <Icon className={`h-5 w-5 shrink-0 ${danger ? "text-rose-300" : "text-[#C9C6D2]"} ${spin ? "animate-spin" : ""}`} aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className={`block font-medium ${danger ? "text-rose-200" : ""}`}>{title}</span>
+        {detail && <span className="block text-[0.84rem] leading-snug text-[#A9A7B2]">{detail}</span>}
+      </span>
+      {!danger && <ChevronRight className="h-5 w-5 shrink-0 text-[#85838F]" aria-hidden />}
+    </>
+  );
+  return href ? <Link href={href} className="rx-row">{inner}</Link> : <button type="button" onClick={onClick} className="rx-row">{inner}</button>;
 }
