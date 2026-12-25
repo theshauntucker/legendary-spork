@@ -2,13 +2,11 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
-import { ArrowRight, Loader2, Eye, EyeOff } from "lucide-react";
+import Link from "next/link";
+import { Loader2 } from "lucide-react";
+import AuthShell from "@/components/app/AuthShell";
+import PasswordField from "@/components/app/PasswordField";
 import { createClient } from "@/lib/supabase/client";
-import RoutineXLogo from "@/components/RoutineXLogo";
-
-const inputCls =
-  "w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 pr-10 text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors";
 
 function ResetForm() {
   const router = useRouter();
@@ -16,7 +14,6 @@ function ResetForm() {
   const [phase, setPhase] = useState<"verifying" | "ready" | "invalid" | "done">("verifying");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -65,103 +62,33 @@ function ResetForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="fixed inset-0 -z-10">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent-500/10 rounded-full blur-3xl" />
-      </div>
+    <AuthShell title={phase === "done" ? "Password updated" : phase === "invalid" ? "That link has expired" : "Choose a new password"}>
+      {phase === "verifying" && (
+        <p className="rx-sub flex items-center gap-2.5" role="status">
+          <Loader2 className="h-5 w-5 animate-spin text-[#F0ABFC]" aria-hidden /> Checking your reset link…
+        </p>
+      )}
 
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md"
-      >
-        <div className="text-center mb-8">
-          <a href="/" className="inline-flex mb-4">
-            <RoutineXLogo size="md" />
-          </a>
-          <h1 className="text-3xl font-bold font-[family-name:var(--font-display)]">Choose a new password</h1>
-        </div>
+      {phase === "invalid" && (
+        <>
+          <p className="rx-sub">Reset links work once and expire after about an hour.</p>
+          <Link href="/forgot-password" className="rx-btn rx-btn-main rx-block mt-6">Send a new link</Link>
+        </>
+      )}
 
-        {phase === "verifying" && (
-          <div className="glass rounded-3xl p-8 text-center">
-            <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary-400" />
-            <p className="mt-3 text-sm text-surface-200">Checking your reset link…</p>
-          </div>
-        )}
+      {phase === "done" && <p className="rx-sub" role="status">Taking you to your reports…</p>}
 
-        {phase === "invalid" && (
-          <div className="glass rounded-3xl p-6 sm:p-8 text-center">
-            <p className="font-semibold text-white">This link has expired or was already used.</p>
-            <p className="mt-2 text-sm text-surface-200">Reset links work once and expire after about an hour.</p>
-            <a
-              href="/forgot-password"
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-6 py-3 text-sm font-bold text-white"
-            >
-              Send a new link <ArrowRight className="h-4 w-4" />
-            </a>
-          </div>
-        )}
-
-        {phase === "done" && (
-          <div className="glass rounded-3xl p-8 text-center">
-            <p className="font-semibold text-white">Password updated.</p>
-            <p className="mt-2 text-sm text-surface-200">Taking you to your dashboard…</p>
-          </div>
-        )}
-
-        {phase === "ready" && (
-          <form onSubmit={handleSubmit} className="glass rounded-3xl p-6 sm:p-8 space-y-5">
-            <div>
-              <label className="block text-sm font-medium mb-2">New password</label>
-              <div className="relative">
-                <input
-                  type={show ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
-                  required
-                  autoComplete="new-password"
-                  className={inputCls}
-                  style={{ fontSize: 16 }}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShow(!show)}
-                  aria-label={show ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-surface-200 hover:text-white"
-                >
-                  {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Confirm new password</label>
-              <input
-                type={show ? "text" : "password"}
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                required
-                autoComplete="new-password"
-                className={inputCls}
-                style={{ fontSize: 16 }}
-              />
-            </div>
-
-            {error && <p className="text-sm text-red-400 text-center">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-6 py-3.5 font-bold text-white hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <>Save Password <ArrowRight className="h-4 w-4" /></>}
-            </button>
-          </form>
-        )}
-      </motion.div>
-    </div>
+      {phase === "ready" && (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <PasswordField id="new-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" placeholder="At least 6 characters" />
+          <PasswordField id="confirm-password" label="Type it again" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+          {error && <p role="alert" className="text-sm leading-relaxed text-rose-300">{error}</p>}
+          <button type="submit" disabled={loading} className="rx-btn rx-btn-main rx-block !mt-6">
+            {loading ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Saving" /> : "Save password"}
+          </button>
+        </form>
+      )}
+    </AuthShell>
   );
 }
 

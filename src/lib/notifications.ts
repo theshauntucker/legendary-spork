@@ -138,7 +138,7 @@ async function sendEmail(subject: string, html: string, dedupeKey?: string) {
   }
 }
 
-export async function notifyNewSignup(email: string, userIdOrName: string = "", source: string = "") {
+export async function notifyNewSignup(email: string, userIdOrName: string = "", source: string = "", who: string = "") {
   const now = ownerNow();
   await sendEmail(
     `🎉 New Signup: ${email}`,
@@ -146,7 +146,8 @@ export async function notifyNewSignup(email: string, userIdOrName: string = "", 
     <div style="font-family: sans-serif; max-width: 500px;">
       <h2 style="color: #7c3aed;">New User Signed Up</h2>
       <p><strong>Email:</strong> ${email}</p>
-      <p><strong>Name / ID:</strong> ${userIdOrName || "Not provided"}</p>
+      ${who ? `<p><strong>Who:</strong> ${who}</p>` : ""}
+      ${userIdOrName ? `<p><strong>Name / ID:</strong> ${userIdOrName}</p>` : ""}
       <p><strong>Source:</strong> ${source || "No campaign tag"}</p>
       <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />

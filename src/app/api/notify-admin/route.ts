@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { notifyNewSignup } from "@/lib/notifications";
 import { rateLimit, clientKey, escapeHtml } from "@/lib/internal-auth";
 import { UTM_COOKIE, decodeFirstTouch, sourceLabel } from "@/lib/attribution";
+import { NATIVE_SHELL_UA_TOKEN } from "@/lib/native-shell";
 
 export const dynamic = "force-dynamic";
 
@@ -27,14 +28,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    const { type, email, name } = await request.json();
+    const { type, email, name, role } = await request.json();
 
     if (type === "signup" && typeof email === "string" && email.includes("@")) {
       const safeEmail = escapeHtml(email.slice(0, 200));
-      const safeName = escapeHtml(String(name ?? "Unknown").slice(0, 120));
+      const safeName = escapeHtml(String(name ?? "").slice(0, 120));
+      const who = role === "dancer" ? "Dancer" : role === "parent" ? "Parent" : role === "coach" ? "Coach" : "Not said";
+      const where = (request.headers.get("user-agent") ?? "").includes(NATIVE_SHELL_UA_TOKEN) ? "iPhone app" : "Website";
       // Where they came from: the first-touch campaign cookie, if any.
       const source = escapeHtml(sourceLabel(decodeFirstTouch(request.cookies.get(UTM_COOKIE)?.value)));
-      await notifyNewSignup(safeEmail, safeName, source);
+      await notifyNewSignup(safeEmail, safeName, source, `${who}, on the ${where === "Website" ? "website" : where}`);
     }
 
     return NextResponse.json({ ok: true });

@@ -2,12 +2,9 @@
 
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
-import { ArrowRight, Loader2, MailCheck } from "lucide-react";
-import RoutineXLogo from "@/components/RoutineXLogo";
-
-const inputCls =
-  "w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors";
+import Link from "next/link";
+import { Loader2, MailCheck } from "lucide-react";
+import AuthShell from "@/components/app/AuthShell";
 
 function ForgotForm() {
   const searchParams = useSearchParams();
@@ -40,81 +37,50 @@ function ForgotForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="fixed inset-0 -z-10">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent-500/10 rounded-full blur-3xl" />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md"
-      >
-        <div className="text-center mb-8">
-          <a href="/" className="inline-flex mb-4">
-            <RoutineXLogo size="md" />
-          </a>
-          <h1 className="text-3xl font-bold font-[family-name:var(--font-display)]">Forgot your password?</h1>
-          <p className="mt-2 text-surface-200">We&apos;ll email you a link to set a new one.</p>
+    <AuthShell
+      title={sent ? "Check your email" : "Forgot your password?"}
+      sub={sent ? undefined : "We'll email you a link to set a new one."}
+      foot={
+        <>
+          {sent ? "Got the link?" : "Remembered it?"}{" "}
+          <Link href="/login" className="font-semibold text-white underline decoration-white/30 underline-offset-4">
+            {sent ? "Back to log in" : "Log in"}
+          </Link>
+        </>
+      }
+    >
+      {sent ? (
+        <div className="rx-card rx-card-lit rx-pad" role="status">
+          <MailCheck className="h-7 w-7 text-[#FBBF24]" aria-hidden />
+          <p className="rx-sub mt-3">
+            If there&apos;s a RoutineX account for <span className="break-all text-white">{email}</span>, a reset link is on its
+            way. It can take a minute. Check spam if you don&apos;t see it.
+          </p>
         </div>
-
-        {sent ? (
-          <div className="glass rounded-3xl p-6 sm:p-8 text-center">
-            <MailCheck className="mx-auto h-10 w-10 text-green-400" />
-            <p className="mt-4 font-semibold text-white">Check your email</p>
-            <p className="mt-2 text-sm text-surface-200 leading-relaxed">
-              If there&apos;s a RoutineX account for <span className="text-white">{email}</span>, a reset link is on its
-              way. It can take a minute — check spam if you don&apos;t see it.
-            </p>
-            <a href="/login" className="mt-6 inline-block text-sm text-primary-400 hover:underline font-medium">
-              Back to log in
-            </a>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="email" className="rx-label mb-1.5 block">Email</label>
+            <input
+              id="email"
+              type="email"
+              inputMode="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              required
+              autoComplete="email"
+              autoCapitalize="none"
+              className="rx-field"
+            />
           </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="glass rounded-3xl p-6 sm:p-8 space-y-5">
-            <div>
-              <label className="block text-sm font-medium mb-2">Email</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-                autoComplete="email"
-                className={inputCls}
-                style={{ fontSize: 16 }}
-              />
-            </div>
-
-            {error && <p className="text-sm text-red-400 text-center">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-6 py-3.5 font-bold text-white hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              {loading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <>
-                  Send Reset Link
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </form>
-        )}
-
-        <p className="mt-6 text-center text-sm text-surface-200">
-          Remembered it?{" "}
-          <a href="/login" className="text-primary-400 hover:underline font-medium">
-            Log in
-          </a>
-        </p>
-      </motion.div>
-    </div>
+          {error && <p role="alert" className="text-sm leading-relaxed text-rose-300">{error}</p>}
+          <button type="submit" disabled={loading} className="rx-btn rx-btn-main rx-block !mt-6">
+            {loading ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Sending" /> : "Send reset link"}
+          </button>
+        </form>
+      )}
+    </AuthShell>
   );
 }
 

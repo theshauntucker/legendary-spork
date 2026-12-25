@@ -13,6 +13,8 @@ import FinalCurtain from "@/components/stage/FinalCurtain";
 import StickyBottomCTA from "@/components/StickyBottomCTA";
 import StageMotion from "@/components/stage/StageMotion";
 import { HERO_IMAGE } from "@/lib/stage-assets";
+import AppWelcome from "@/components/app/AppWelcome";
+import { isNativeIosShell } from "@/lib/native-shell";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -37,7 +39,10 @@ const faqJsonLd = {
  * One primary action throughout — score your first routine free. SEO copy
  * lives in the FAQ at the bottom and on /guides, /events and /pricing.
  */
-export default function Home() {
+export default async function Home() {
+  // The iPhone app opens here signed out. It gets its own first screen;
+  // signed-in people are sent to their dashboard by the middleware.
+  if (await isNativeIosShell()) return <AppWelcome />;
   return (
     <div data-stage-page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
