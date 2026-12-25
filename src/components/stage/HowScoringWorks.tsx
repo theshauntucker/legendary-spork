@@ -15,7 +15,7 @@ const STEPS = [
   {
     n: "2",
     title: "Choose the video",
-    body: "Create your free account, choose the video, pick the style, age division and solo or group, and tap Analyze My Routine. No card. The video stays on your phone — only still frames are sent.",
+    body: "Create your free account, choose the video, pick the style, solo or group and the age division, and tap Score my routine. No card. The video stays on your phone — only still frames are sent.",
   },
   {
     n: "3",

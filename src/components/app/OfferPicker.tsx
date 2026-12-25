@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { startCheckout, type CheckoutType } from "@/lib/checkout";
-import { getNativePrices } from "@/lib/native-iap";
+import { getNativePrices, isIosShell } from "@/lib/native-iap";
 import { haptics } from "@/lib/haptics";
 import { useQuietCorner } from "@/lib/quiet-corner";
 import { track } from "@/lib/track";
@@ -40,29 +40,50 @@ const COPY: Record<"unlock" | "buy", Record<Offer, { title: string; detail: stri
 
 const ORDER: Offer[] = ["single", "subscription", "pack"];
 
-/** Apple's price for this person in the iPhone app, ours on the web. */
-export function useOfferPrice(): (o: Priced) => string {
+const FIRST_USD = "$0.99";
+const FIRST_APPLE_ID = "routinex_intro";
+
+/**
+ * Apple's price for this person in the iPhone app, ours on the web.
+ *
+ * `first`: this account may open its first report at the first-report price.
+ * The server only ever says so while INTRO_OFFER=1 is set in Vercel (it is off).
+ * In the app it also needs Apple's own 99¢ product to be on sale; without it
+ * the normal price is shown and charged.
+ */
+export function useOfferPrices(first = false): { price: (o: Priced) => string; intro: boolean } {
+  const [app, setApp] = useState(false);
   const [native, setNative] = useState<Record<string, string> | null>(null);
   useEffect(() => {
     let live = true;
+    setApp(isIosShell());
     getNativePrices().then((p) => live && setNative(p)).catch(() => {});
     return () => {
       live = false;
     };
   }, []);
-  return (o) => native?.[APPLE_ID[o]] ?? USD[o];
+  const intro = first && (app ? !!native?.[FIRST_APPLE_ID] : true);
+  return {
+    intro,
+    price: (o) => (o === "single" && intro ? (native?.[FIRST_APPLE_ID] ?? FIRST_USD) : (native?.[APPLE_ID[o]] ?? USD[o])),
+  };
 }
+
+export const useOfferPrice = (first = false) => useOfferPrices(first).price;
 
 export default function OfferPicker({
   mode,
   unlockVideoId,
   initial = "single",
+  first = false,
   onDone,
   children,
 }: {
   mode: "unlock" | "buy";
   unlockVideoId?: string;
   initial?: Offer;
+  /** The first-report price applies to "This report" (see useOfferPrices). */
+  first?: boolean;
   /** The purchase finished here (iPhone app). On the web the browser is already on its way to Stripe. */
   onDone: () => void;
   /** Anything that belongs right under the button. */
@@ -71,7 +92,7 @@ export default function OfferPicker({
   const [pick, setPick] = useState<Offer>(initial);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: "error" | "pending"; text: string } | null>(null);
-  const price = useOfferPrice();
+  const { price, intro } = useOfferPrices(first);
   const quiet = useQuietCorner<HTMLDivElement>();
 
   const buy = async () => {
@@ -79,7 +100,7 @@ export default function OfferPicker({
     setBusy(true);
     setNote(null);
     track("unlock_tapped", { offer: pick, where: mode });
-    const result = await startCheckout(pick, unlockVideoId ? { unlockVideoId } : undefined);
+    const result = await startCheckout(pick === "single" && intro ? "intro" : pick, unlockVideoId ? { unlockVideoId } : undefined);
     if (!result.ok) {
       setBusy(false);
       if (result.pending) setNote({ kind: "pending", text: result.error });
@@ -120,7 +141,7 @@ export default function OfferPicker({
                   {c.title}
                   {o === "subscription" && <span className="rx-tag">Lowest price per report</span>}
                 </span>
-                <span className="mt-0.5 block text-[0.84rem] leading-snug text-[#A9A7B2]">{c.detail}</span>
+                <span className="mt-0.5 block text-[0.84rem] leading-snug text-[#A9A7B2]">{o === "single" && intro ? `Your first full report. ${USD.single} after that.` : c.detail}</span>
               </span>
               <span className="shrink-0 text-right text-[1.05rem] font-bold tabular-nums text-white">
                 {price(o)}

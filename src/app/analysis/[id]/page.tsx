@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { isSeasonMember } from "@/lib/practice-plan";
-import { getUserCredits, unlockSampleReport } from "@/lib/credits";
+import { getUserCredits, isIntroOfferEligible, unlockSampleReport } from "@/lib/credits";
 import { isLockedSample, redactForSample, type SampleSummary } from "@/lib/sample-report";
 import { isNativeIosShell } from "@/lib/native-shell";
 import { signLink } from "@/lib/signed-link";
@@ -181,6 +181,8 @@ export default async function AnalysisPage({
           ? new Date(new Date(analysis.created_at).getTime() + 24 * 60 * 60 * 1000).toISOString()
           : null,
       };
+
+      analysisData.firstPrice = locked && (await isIntroOfferEligible(serviceClient, user.id, user.email));
 
       // Practice Plan upsell state
       const { data: planRow } = await serviceClient

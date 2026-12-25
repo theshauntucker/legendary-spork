@@ -2,20 +2,16 @@
 
 import { motion } from "framer-motion";
 import { Heart, Star, Sparkles, ArrowRight } from "lucide-react";
-import RoutineXLogo from "@/components/RoutineXLogo";
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen py-20 px-4">
+    <div className="rx-screen">
       <div className="fixed inset-0 -z-10">
         <div className="absolute top-1/4 left-1/3 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
         <div className="absolute bottom-1/4 right-1/3 w-96 h-96 bg-gold-500/10 rounded-full blur-3xl" />
       </div>
 
       <div className="mx-auto max-w-2xl">
-        <a href="/" className="inline-flex mb-10">
-          <RoutineXLogo size="md" />
-        </a>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}

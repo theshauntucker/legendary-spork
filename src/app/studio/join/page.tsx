@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, Loader2, CheckCircle, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import RoutineXLogo from "@/components/RoutineXLogo";
 
 /**
  * Join flow:
@@ -122,9 +121,6 @@ function JoinForm() {
         className="w-full max-w-md"
       >
         <div className="text-center mb-8">
-          <a href="/" className="inline-flex justify-center mb-4">
-            <RoutineXLogo size="md" />
-          </a>
           <Users className="mx-auto h-8 w-8 text-primary-400 mb-3" />
           <h1 className="text-3xl font-bold font-[family-name:var(--font-display)]">
             Join Your Studio

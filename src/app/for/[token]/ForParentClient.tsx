@@ -7,7 +7,7 @@ import { track } from "@/lib/track";
 type Offer = "single" | "pack";
 
 export default function ForParentClient({
-  token, sessionId, open: openAtLoad, who, noteCount, fixCount,
+  token, sessionId, open: openAtLoad, who, noteCount, fixCount, first,
 }: {
   token: string;
   /** Back from the card page: this payment is being confirmed. */
@@ -16,6 +16,8 @@ export default function ForParentClient({
   who: string | null;
   noteCount: number;
   fixCount: number;
+  /** The first-report price applies (INTRO_OFFER=1). */
+  first: boolean;
 }) {
   const [open, setOpen] = useState(openAtLoad);
   const [confirming, setConfirming] = useState(!!sessionId && !openAtLoad);
@@ -100,13 +102,14 @@ export default function ForParentClient({
     );
   }
 
+  const one = first ? "$0.99" : "$1.99";
   const rows = [
     noteCount > 1 ? `${noteCount} judge notes, each tied to a moment in the video` : "Every judge note, tied to a moment in the video",
     fixCount > 0 ? `${fixCount} fixes in order of points, with a drill for each` : "The fixes in order of points, with a drill for each",
     "A PDF to hand to the teacher or coach",
   ];
   const offers: Array<{ id: Offer; title: string; detail: string; price: string }> = [
-    { id: "single", title: "This report", detail: "One payment.", price: "$1.99" },
+    { id: "single", title: "This report", detail: "One payment.", price: one },
     { id: "pack", title: "5 reports", detail: "This one and 4 more this season. They never expire.", price: "$9.99" },
   ];
 
@@ -133,7 +136,7 @@ export default function ForParentClient({
         ))}
       </div>
       <button type="button" onClick={pay} disabled={busy} className="rx-btn rx-btn-main rx-block mt-4">
-        {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Opening the payment page" /> : <><CreditCard className="h-5 w-5" aria-hidden /> {offer === "single" ? "Open it for $1.99" : "Get 5 reports for $9.99"}</>}
+        {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Opening the payment page" /> : <><CreditCard className="h-5 w-5" aria-hidden /> {offer === "single" ? `Open it for ${one}` : "Get 5 reports for $9.99"}</>}
       </button>
       {error && <p role="alert" className="mt-3 rounded-2xl bg-rose-500/10 px-4 py-3 text-sm leading-relaxed text-rose-200">{error}</p>}
       <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[0.84rem] text-[#C9C6D2]">

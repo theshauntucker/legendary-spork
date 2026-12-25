@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { US_STATES } from "@/lib/studio/us-states";
-import RoutineXLogo from "@/components/RoutineXLogo";
 
 export default function StudioSignupPage() {
   const router = useRouter();
@@ -132,7 +131,6 @@ export default function StudioSignupPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <a href="/" className="inline-flex flex-col items-center gap-2 mb-4">
-            <RoutineXLogo size="md" />
             <span className="text-xs uppercase tracking-[0.25em] text-surface-200">
               for Studios
             </span>

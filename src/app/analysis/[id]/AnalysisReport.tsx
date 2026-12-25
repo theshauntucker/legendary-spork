@@ -46,8 +46,8 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
   const line = `${kind || "Routine"}: ${a.totalScore} out of 300, ${award}`;
   const parentMessage =
     a.role === "dancer"
-      ? `Can you open my RoutineX report? My ${kind.toLowerCase() || "routine"} scored ${a.totalScore} out of 300 and this shows what to fix. It's $1.99, no account needed.`
-      : `Can you open this RoutineX report? The ${kind.toLowerCase() || "routine"} scored ${a.totalScore} out of 300 and this shows what to fix. It's $1.99, no account needed.`;
+      ? `Can you open my RoutineX report? My ${kind.toLowerCase() || "routine"} scored ${a.totalScore} out of 300 and this shows what to fix. It's ${a.firstPrice ? "$0.99" : "$1.99"}, no account needed.`
+      : `Can you open this RoutineX report? The ${kind.toLowerCase() || "routine"} scored ${a.totalScore} out of 300 and this shows what to fix. It's ${a.firstPrice ? "$0.99" : "$1.99"}, no account needed.`;
   const again = `/upload?${new URLSearchParams({
     parentVideoId: a.id,
     routineName: a.routineName,
@@ -150,6 +150,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
               role={a.role}
               parentUrl={a.links?.parent}
               parentMessage={parentMessage}
+              first={a.firstPrice}
             />
           </div>
         </>
@@ -215,7 +216,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
       {!a.demo && <DeleteFrames videoId={a.id} />}
       <p className="rx-note mt-6 text-center">AI practice score, not an official competition score.</p>
 
-      {locked && <SampleUnlockBar creditsRemaining={a.creditsRemaining ?? 0} />}
+      {locked && <SampleUnlockBar creditsRemaining={a.creditsRemaining ?? 0} first={a.firstPrice} />}
     </div>
   );
 }

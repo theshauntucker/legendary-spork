@@ -16,6 +16,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const PARENT_OFFERS = {
   single: { paymentType: "single", credits: 1, cents: 199, name: "RoutineX: one full report", description: "Opens the full report for this routine: every judge note, the ranked fixes with drills, and a PDF for the teacher." },
+  /** "This report" while the first-report price is switched on (INTRO_OFFER=1). The server picks it, never the browser. */
+  intro: { paymentType: "intro", credits: 1, cents: 99, name: "RoutineX: the first full report", description: "Opens the full report for this routine: every judge note, the ranked fixes with drills, and a PDF for the teacher." },
   pack: { paymentType: "video_analysis", credits: 5, cents: 999, name: "RoutineX Competition Pack: 5 full reports", description: "Opens this report and adds 4 more for the season. They never expire." },
 } as const;
 

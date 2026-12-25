@@ -5,6 +5,7 @@ import {
   getUserCredits,
   applyPaymentCredits,
   grantSubscriptionCycle,
+  isIntroOfferEligible,
   isSampleRun,
   grantFreeCreditIfNew,
   BETA_CREDITS,
@@ -322,6 +323,7 @@ export default async function DashboardPage({
         unlimited: creditStatus.isAdmin,
       }}
       sampleNext={sampleNext}
+      firstPrice={await isIntroOfferEligible(serviceClient, user.id, user.email)}
     />
   );
 }

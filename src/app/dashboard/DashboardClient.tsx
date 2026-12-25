@@ -52,15 +52,19 @@ export default function DashboardClient({
   videos,
   credits,
   sampleNext = false,
+  firstPrice = false,
 }: {
   videos: VideoRecord[];
   credits: { remaining: number; total: number; used: number; studio?: boolean; unlimited?: boolean };
   /** The next report on this account is the free sample. */
   sampleNext?: boolean;
+  /** The first-report price applies to the locked sample (INTRO_OFFER=1). */
+  firstPrice?: boolean;
 }) {
   const router = useRouter();
   const [buying, setBuying] = useState(false);
   const price = useOfferPrice();
+  const openFrom = useOfferPrice(firstPrice);
 
   // "Get more" on the Profile tab lands here with the choices already open.
   useEffect(() => {
@@ -149,7 +153,7 @@ export default function DashboardClient({
           line={
             credits.remaining > 0
               ? `The score is in. You have ${credits.remaining} ${credits.remaining === 1 ? "report" : "reports"} left, and one opens the fixes, the notes and the PDF.`
-              : `The score is in. The fixes, the notes and the PDF open from ${price("single")}.`
+              : `The score is in. The fixes, the notes and the PDF open from ${openFrom("single")}.`
           }
         />
       )}
@@ -189,13 +193,14 @@ export default function DashboardClient({
 
       {!credits.unlimited && !credits.studio && (
         <section className="mt-9 scroll-mt-20" id="get-reports">
-          <h2 className="rx-h2">{out ? "Get more reports" : "Reports for the season"}</h2>
-          {out || buying ? (
+          <h2 className="rx-h2">{out && !locked ? "Get more reports" : "Reports for the season"}</h2>
+          {/* With a locked report on the screen, opening that one is the only ask. */}
+          {(out && !locked) || buying ? (
             <div className="mt-3.5"><OfferPicker mode="buy" initial={reports.length > 1 ? "subscription" : "single"} onDone={() => router.refresh()} /></div>
           ) : (
             <button type="button" onClick={() => setBuying(true)} className="rx-list rx-row mt-3.5">
               <span className="min-w-0 flex-1">
-                <span className="block font-semibold">{sampleNext ? "After your free one" : `You have ${credits.remaining} left`}</span>
+                <span className="block font-semibold">{sampleNext ? "After your free one" : credits.remaining ? `You have ${credits.remaining} left` : "Get more reports"}</span>
                 <span className="block text-[0.84rem] text-[#A9A7B2]">One for {price("single")}, five for {price("pack")}, or 4 a month for {price("subscription")}</span>
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-[#85838F]" aria-hidden />

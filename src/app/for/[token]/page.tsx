@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import JudgeRows from "@/components/app/JudgeRows";
 import ScoreScale from "@/components/app/ScoreScale";
 import { distanceLine } from "@/lib/award";
+import { isIntroOfferEligible } from "@/lib/credits";
 import { loadSharedRoutine, routineKind } from "@/lib/shared-score";
 import { readLink } from "@/lib/signed-link";
+import { createServiceClient } from "@/lib/supabase/server";
 import ForParentClient from "./ForParentClient";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +49,7 @@ export default async function ForParentPage({ params, searchParams }: { params: 
         who={r.who}
         noteCount={r.noteCount}
         fixCount={r.fixCount}
+        first={r.locked && (await isIntroOfferEligible(await createServiceClient(), r.userId))}
       />
 
       {r.categories.length > 0 && (

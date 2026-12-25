@@ -155,8 +155,8 @@ export async function POST(request: NextRequest) {
     const isBogo = type === "bogo";
     const productConfig = isIntro
       ? {
-          name: "RoutineX — First Analysis (Welcome Offer)",
-          description: "Your first full AI-powered routine analysis for just 99¢ — a one-time welcome price. Your video never leaves your device — only still-frame thumbnails are analyzed. Email us what was off and we credit your account.",
+          name: "RoutineX — your first full report",
+          description: "One full dance or cheer report at the first-report price. Your video never leaves your device; only still frames are analyzed. Email us what was off and we credit your account.",
           unit_amount: 99, // $0.99
           payment_type: "intro",
         }

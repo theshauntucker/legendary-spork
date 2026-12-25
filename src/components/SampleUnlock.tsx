@@ -20,7 +20,7 @@ export type { SampleSummaryProps };
  * dancer without a card can hand it to a parent instead.
  */
 export default function SampleUnlock({
-  videoId, score, sample, creditsRemaining, framesExpireAt, asked, role, parentUrl, parentMessage,
+  videoId, score, sample, creditsRemaining, framesExpireAt, asked, role, parentUrl, parentMessage, first,
 }: {
   videoId: string;
   score: number;
@@ -31,6 +31,7 @@ export default function SampleUnlock({
   role?: UserRole | null;
   parentUrl?: string | null;
   parentMessage: string;
+  first?: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -118,7 +119,7 @@ export default function SampleUnlock({
             {error && <p role="alert" className="mt-3 text-center text-sm text-rose-200">{error}</p>}
           </>
         ) : (
-          <OfferPicker mode="unlock" unlockVideoId={videoId} onDone={show}>
+          <OfferPicker mode="unlock" unlockVideoId={videoId} first={first} onDone={show}>
             {parentUrl && role !== "parent" && role !== "coach" && (
               <AskParent videoId={videoId} url={parentUrl} message={parentMessage} main={role === "dancer"} />
             )}
@@ -134,9 +135,9 @@ export default function SampleUnlock({
 }
 
 /** The bar at the bottom of a locked report. Steps aside while the offer itself is on screen. */
-export function SampleUnlockBar({ creditsRemaining }: { creditsRemaining: number }) {
+export function SampleUnlockBar({ creditsRemaining, first }: { creditsRemaining: number; first?: boolean }) {
   const [offerVisible, setOfferVisible] = useState(false);
-  const price = useOfferPrice();
+  const price = useOfferPrice(first);
   useEffect(() => {
     const el = document.getElementById("unlock");
     if (!el) return;

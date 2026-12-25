@@ -1,5 +1,4 @@
 import { Heart, Brain, Shield, DollarSign, ArrowRight, Lock } from "lucide-react";
-import RoutineXLogo from "@/components/RoutineXLogo";
 
 export const metadata = {
   title: "Our Approach",
@@ -11,11 +10,8 @@ export const metadata = {
 
 export default function OurApproachPage() {
   return (
-    <div className="min-h-screen py-20 px-4">
+    <div className="rx-screen">
       <div className="mx-auto max-w-2xl">
-        <a href="/" className="inline-flex mb-10">
-          <RoutineXLogo size="md" />
-        </a>
 
         <h1 className="text-3xl sm:text-4xl font-bold font-[family-name:var(--font-display)] mb-2">
           A Note From Dance Parents

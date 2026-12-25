@@ -2,14 +2,15 @@ import crypto from "node:crypto";
 
 /**
  * Links that open one thing without a login: a page for the parent who is
- * paying ("parent"), and a page that shows a score and nothing else ("score").
+ * paying ("parent"), a page that shows a score and nothing else ("score"), and
+ * the page that turns our reminder emails off ("emails", for an account id).
  *
- * The token is the video's id plus a signature over the id AND the kind of
+ * The token is the video's (or account's) id plus a signature over the id AND the kind of
  * page, so a score link cannot be turned into a parent link, and nobody can
  * make one for a routine they were not given. Nothing is stored; the signing
  * key is derived from a secret the server already has.
  */
-export type LinkKind = "parent" | "score";
+export type LinkKind = "parent" | "score" | "emails";
 
 const MAC_BYTES = 12;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -30,7 +31,7 @@ export function signLink(kind: LinkKind, videoId: string): string | null {
   return Buffer.concat([id, mac(kind, id, k)]).toString("base64url");
 }
 
-/** The video id a token is for, or null if it was not signed by us for this kind of page. */
+/** The id a token is for, or null if it was not signed by us for this kind of page. */
 export function readLink(kind: LinkKind, token: string): string | null {
   const k = key();
   if (!k || typeof token !== "string" || token.length > 64) return null;

@@ -97,8 +97,8 @@ select.rx-field[data-empty] { color: #75737E; }
 
 /* A still from their own routine while it is read */
 .rx-scan { position: relative; height: clamp(12.5rem, 32svh, 21rem); overflow: hidden; background: #050507; }
-.rx-scan img { height: 100%; width: 100%; object-fit: cover; object-position: 50% 30%; }
-.rx-scan:not([data-still]) { background: radial-gradient(60% 80% at 50% -10%, rgba(249,115,22,.34), rgba(236,72,153,.12) 55%, transparent 82%), #08070A; }
+.rx-scan[data-still] img { height: 100%; width: 100%; object-fit: cover; object-position: 50% 30%; }
+.rx-scan:not([data-still]) { height: 11rem; background: radial-gradient(60% 80% at 50% -10%, rgba(249,115,22,.34), rgba(236,72,153,.12) 55%, transparent 82%), #08070A; }
 .rx-scan[data-idle]::after { animation: none; opacity: 0; }
 .rx-scan::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 20%, rgba(236,72,153,.10) 40%, rgba(249,115,22,.30) 49.4%, #FFE3B0 50%, transparent 50.5%); background-size: 100% 200%; animation: rxScan 2.8s linear infinite; }
 @keyframes rxScan { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
@@ -197,6 +197,16 @@ body:has(.app-welcome) .rx-main { padding: 0 !important; }
 @media (prefers-reduced-motion: reduce) { .app-welcome-copy > * { animation: none; } }
 
 /* ── Small helpers ───────────────────────────────────────────────────── */
+/* Privacy and Terms: long reading text. */
+.rx-legal { margin-top: 1.25rem; color: #C9C6D2; font-size: 1rem; line-height: 1.7; }
+.rx-legal > * + * { margin-top: 1rem; }
+.rx-legal h2 { margin-top: 2.4rem; font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; line-height: 1.25; color: #fff; }
+.rx-legal h3 { margin-top: 1.6rem; font-weight: 600; color: #fff; }
+.rx-legal strong { color: #fff; }
+.rx-legal ul { list-style: disc; padding-left: 1.2rem; }
+.rx-legal li + li { margin-top: .45rem; }
+.rx-legal a { color: #fff; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: rgba(255,255,255,.35); }
+
 /* The Bayda bubble steps aside while prices are on screen (lib/quiet-corner.ts). */
 .rx-float { transition: opacity .2s ease, transform .2s ease; }
 [data-quiet-corner] .rx-float { opacity: 0; transform: scale(.85); pointer-events: none; }

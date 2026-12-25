@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clientKey, rateLimit } from "@/lib/internal-auth";
+import { isIntroOfferEligible } from "@/lib/credits";
 import { PARENT_OFFERS, settleParentCheckout, type ParentOffer } from "@/lib/parent-checkout";
 import { loadSharedRoutine } from "@/lib/shared-score";
 import { readLink } from "@/lib/signed-link";
@@ -26,8 +27,9 @@ export async function POST(request: NextRequest) {
     if (!videoId || !routine) return NextResponse.json({ error: "This link isn't valid any more. Ask for a new one." }, { status: 404 });
     if (!routine.locked) return NextResponse.json({ error: "This report is already open.", open: true }, { status: 409 });
 
-    const offer = PARENT_OFFERS[(body.offer === "pack" ? "pack" : "single") satisfies ParentOffer];
     const svc = await createServiceClient();
+    const pick: ParentOffer = body.offer === "pack" ? "pack" : (await isIntroOfferEligible(svc, routine.userId)) ? "intro" : "single";
+    const offer = PARENT_OFFERS[pick];
     const { data: row } = await svc.from("user_credits").select("referral_code").eq("user_id", routine.userId).maybeSingle();
 
     const base = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";

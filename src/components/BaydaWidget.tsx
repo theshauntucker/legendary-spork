@@ -32,11 +32,11 @@ function baydaSessionKey(): string {
 const CTAS: Record<CtaKey, { label: string; href: string }> = {
   signup: { label: "Score my first routine free →", href: "/signup?utm_source=bayda" },
   // On a report page this jumps to the prices on that report (see ctaHref).
-  unlock: { label: "Unlock my full report →", href: "/dashboard" },
+  unlock: { label: "Open my full report →", href: "/dashboard" },
   spotlight: { label: "Get the Spotlight breakdown — $14.99 →", href: "/spotlight?utm_source=bayda" },
   sample: { label: "See a sample report →", href: "/sample-analysis" },
   pricing: { label: "See plans & pricing →", href: "/pricing#pricing" },
-  upload: { label: "Upload a routine →", href: "/upload" },
+  upload: { label: "Score a routine →", href: "/upload" },
   season: { label: "Become a Season Member — $4.99/mo →", href: "/pricing#pricing" },
   studio: { label: "Talk to us about Studio →", href: "/studio/signup" },
   founder: {

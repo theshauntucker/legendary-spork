@@ -110,6 +110,8 @@ export interface AnalysisData {
   locked?: boolean;
   sample?: SampleSummaryProps | null;
   creditsRemaining?: number;
+  /** The first report on this account opens at the first-report price. Off unless INTRO_OFFER=1. */
+  firstPrice?: boolean;
   justUnlocked?: boolean;
   framesExpireAt?: string | null;
   /** What they said they most wanted to know, while it was being scored. */
