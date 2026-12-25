@@ -15,14 +15,15 @@ export const FAQ_ITEMS: Array<{ q: string; a: string }> = [
   { q: "What if the report misses the mark?", a: "Email us what was off and we credit your account. The founder answers those emails himself." },
 ];
 
-export default function StageFAQ() {
+export default function StageFAQ({ heading = true }: { /** Off on /faq, which has its own. */ heading?: boolean }) {
   return (
-    <section id="faq" className="relative scroll-mt-24 py-20 sm:py-28">
-      <div className="st-wrap grid gap-10 lg:grid-cols-[minmax(0,20rem)_1fr] lg:gap-16">
-        <div data-reveal>
-          <p className="st-runner">Questions</p>
-          <h2 className="st-h2 mt-3">Things families ask before they upload.</h2>
-        </div>
+    <section id="faq" className={`relative scroll-mt-24 ${heading ? "py-20 sm:py-28" : "pb-20 pt-8 sm:pb-28"}`}>
+      <div className={`st-wrap ${heading ? "grid gap-10 lg:grid-cols-[minmax(0,20rem)_1fr] lg:gap-16" : ""}`}>
+        {heading && (
+          <div data-reveal>
+            <h2 className="st-h2">What families ask first.</h2>
+          </div>
+        )}
         <div className="divide-y divide-white/10" data-reveal="fade">
           {FAQ_ITEMS.map((f) => (
             <details key={f.q} className="group py-5">

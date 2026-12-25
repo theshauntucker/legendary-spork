@@ -63,12 +63,16 @@ export default function DashboardClient({
 }) {
   const router = useRouter();
   const [buying, setBuying] = useState(false);
+  const [wanted, setWanted] = useState<"single" | "subscription" | "pack" | null>(null);
   const price = useOfferPrice();
   const openFrom = useOfferPrice(firstPrice);
 
   // "Get more" on the Profile tab lands here with the choices already open.
   useEffect(() => {
     if (window.location.hash !== "#get-reports") return;
+    // ?get=pack: they tapped that price before they had an account.
+    const get = new URLSearchParams(window.location.search).get("get");
+    if (get === "single" || get === "subscription" || get === "pack") setWanted(get);
     setBuying(true);
     requestAnimationFrame(() => document.getElementById("get-reports")?.scrollIntoView({ block: "start" }));
   }, []);
@@ -196,7 +200,7 @@ export default function DashboardClient({
           <h2 className="rx-h2">{out && !locked ? "Get more reports" : "Reports for the season"}</h2>
           {/* With a locked report on the screen, opening that one is the only ask. */}
           {(out && !locked) || buying ? (
-            <div className="mt-3.5"><OfferPicker mode="buy" initial={reports.length > 1 ? "subscription" : "single"} onDone={() => router.refresh()} /></div>
+            <div className="mt-3.5"><OfferPicker key={wanted ?? "own"} mode="buy" initial={wanted ?? (reports.length > 1 ? "subscription" : "single")} onDone={() => router.refresh()} /></div>
           ) : (
             <button type="button" onClick={() => setBuying(true)} className="rx-list rx-row mt-3.5">
               <span className="min-w-0 flex-1">

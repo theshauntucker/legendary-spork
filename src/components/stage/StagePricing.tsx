@@ -11,28 +11,33 @@ import { startCheckout, type CheckoutType } from "@/lib/checkout";
  */
 const LADDER: Array<[string, string, string, CheckoutType]> = [
   ["One full report", "$1.99", "Unlock your sample, or score any routine in full. Credits never expire.", "single"],
-  ["Season Member", "$4.99/mo", "Four full reports every month, practice plans and the Season Tracker. Renews monthly until you cancel. Cancel any time from your dashboard.", "subscription"],
+  ["Season Member", "$4.99/mo", "Four full reports every month, practice plans and the Season Tracker. Renews monthly until you cancel. Cancel any time from your profile.", "subscription"],
   ["Five full reports", "$9.99", "The Competition Pack. No subscription. Credits never expire.", "pack"],
 ];
 
-export default function StagePricing({ hasSpotlightSample = false }: { hasSpotlightSample?: boolean }) {
+export default function StagePricing({ hasSpotlightSample = false, heading = true }: { hasSpotlightSample?: boolean; /** Off on /pricing, which has its own. */ heading?: boolean }) {
   const [busy, setBusy] = useState<CheckoutType | null>(null);
   const [err, setErr] = useState("");
   const buy = async (type: CheckoutType) => {
     setBusy(type); setErr("");
     const r = await startCheckout(type);
-    if (!r.ok) { if (!r.cancelled) setErr(r.error === "Not authenticated" || /401/.test(r.error) ? "Create your free account first — your first routine is free." : r.error); setBusy(null); return; }
+    // No account yet: make one, and come back to this same purchase.
+    if (!r.ok && (r.error === "Not authenticated" || /401/.test(r.error))) { window.location.href = `/signup?get=${type}`; return; }
+    if (!r.ok) { if (!r.cancelled) setErr(r.error); setBusy(null); return; }
     if (!r.redirected) window.location.href = type === "spotlight" ? "/spotlight/new" : "/dashboard?from=iap";
   };
 
   return (
-    <section id="pricing" className="relative scroll-mt-24 py-20 sm:py-28">
+    <section id="pricing" className={`relative scroll-mt-24 ${heading ? "py-20 sm:py-28" : "pb-20 pt-12 sm:pb-28"}`}>
       <div className="st-wrap">
-        <p className="st-runner" data-reveal>Pricing</p>
-        <h2 className="st-h2 mt-3" data-reveal style={{ "--d": 1 } as CSSProperties}>Free to start. $1.99 for a full report.</h2>
-        <p className="st-lede mt-5" data-reveal style={{ "--d": 2 } as CSSProperties}>No card to start, no subscription required. Pay only when you want the whole report.</p>
+        {heading && (
+          <>
+            <h2 className="st-h2" data-reveal>Free to start. $1.99 for a full report.</h2>
+            <p className="st-lede mb-12 mt-5" data-reveal style={{ "--d": 1 } as CSSProperties}>No card to start, no subscription required. Pay only when you want the whole report.</p>
+          </>
+        )}
 
-        <div className="mt-12 grid gap-8 lg:grid-cols-2 lg:gap-10">
+        <div className="grid gap-8 lg:grid-cols-2 lg:gap-10">
           <div data-reveal className="relative overflow-hidden rounded-3xl border border-pink-400/25 bg-[linear-gradient(160deg,rgba(147,51,234,0.12),rgba(236,72,153,0.08)_50%,transparent)] p-7 sm:p-9">
             <div className="st-pool -right-10 -top-10 h-56 w-56 bg-[radial-gradient(closest-side,rgba(236,72,153,0.25),transparent)]" />
             <p className="text-sm text-pink-200/90">Routine scoring · start here</p>
@@ -59,7 +64,7 @@ export default function StagePricing({ hasSpotlightSample = false }: { hasSpotli
                 </li>
               ))}
             </ul>
-            {err && <p className="mt-3 text-sm text-pink-300">{err} <Link href="/signup" className="underline">Create an account</Link></p>}
+            {err && <p role="alert" className="mt-3 text-sm text-pink-300">{err}</p>}
           </div>
 
           <div data-reveal style={{ "--d": 1.5 } as CSSProperties} className="relative self-start overflow-hidden rounded-3xl border border-amber-300/25 bg-[linear-gradient(160deg,rgba(251,191,36,0.08),rgba(236,72,153,0.06)_50%,transparent)] p-7 sm:p-9">

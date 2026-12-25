@@ -209,7 +209,7 @@ body:has(.app-welcome) .rx-main { padding: 0 !important; }
 
 /* The Bayda bubble steps aside while prices are on screen (lib/quiet-corner.ts). */
 .rx-float { transition: opacity .2s ease, transform .2s ease; }
-[data-quiet-corner] .rx-float { opacity: 0; transform: scale(.85); pointer-events: none; }
+[data-quiet-corner] .rx-float, .rx-float[data-aside] { opacity: 0; transform: scale(.85); pointer-events: none; }
 
 [data-native-shell="ios"] .web-only { display: none !important; }
 html:not([data-native-shell="ios"]) .shell-only { display: none !important; }

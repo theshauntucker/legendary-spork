@@ -127,7 +127,9 @@ function SignupForm() {
       }).catch(() => {});
     }
 
-    router.push("/upload?welcome=free");
+    // Came from a price on the pricing page: straight back to buying that.
+    const get = searchParams.get("get") ?? "";
+    router.push(get === "spotlight" ? "/spotlight/new" : /^(single|subscription|pack)$/.test(get) ? `/dashboard?get=${get}#get-reports` : "/upload?welcome=free");
     router.refresh();
   };
 

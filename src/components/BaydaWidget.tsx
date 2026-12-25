@@ -222,6 +222,8 @@ export default function BaydaWidget({ inIosApp = false }: { inIosApp?: boolean }
   const [isFirstUserMessage, setIsFirstUserMessage] = useState(true);
   const [showPulse, setShowPulse] = useState(true);
   const [teaser, setTeaser] = useState<string | null>(null);
+  const [aside, setAside] = useState(false);
+  const bubbleRef = useRef<HTMLButtonElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -229,6 +231,33 @@ export default function BaydaWidget({ inIosApp = false }: { inIosApp?: boolean }
   useEffect(() => {
     setMessages([WELCOMES[Math.floor(Math.random() * WELCOMES.length)]]);
   }, []);
+
+  // The bubble never sits on top of a button somebody is about to press: when
+  // one scrolls under it, it fades out until the button has moved on.
+  useEffect(() => {
+    if (!showBubble || isOpen) return;
+    let queued = 0;
+    const look = () => {
+      queued = 0;
+      const r = bubbleRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const spots = [[r.left + 2, r.top + r.height / 2], [r.right - 2, r.top + r.height / 2], [r.left + r.width / 2, r.top + 2], [r.left + r.width / 2, r.bottom - 2], [r.left + r.width / 2, r.top + r.height / 2]];
+      setAside(spots.some(([x, y]) => document.elementsFromPoint(x, y).some((el) => !el.closest(".rx-float") && el.closest(".st-btn, .rx-btn, .rx-offer"))));
+    };
+    const soon = () => {
+      if (!queued) queued = requestAnimationFrame(look);
+    };
+    look();
+    const every = setInterval(look, 900);
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    return () => {
+      clearInterval(every);
+      cancelAnimationFrame(queued);
+      window.removeEventListener("scroll", soon);
+      window.removeEventListener("resize", soon);
+    };
+  }, [showBubble, isOpen, pathname]);
 
   // Teaser bubble: one gentle nudge per browser session, never auto-opens the
   // panel (auto-open caused the iOS zoom jump — see 2026-05-07 note).
@@ -429,6 +458,8 @@ export default function BaydaWidget({ inIosApp = false }: { inIosApp?: boolean }
             </div>
           )}
           <button
+            ref={bubbleRef}
+            data-aside={aside || undefined}
             onClick={openChat}
             aria-label="Ask Bayda"
             className="rx-float fixed z-50 flex items-center justify-center rounded-full text-white shadow-2xl active:scale-95 hover:scale-105"
