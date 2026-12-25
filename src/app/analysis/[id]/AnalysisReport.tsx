@@ -15,7 +15,9 @@ import ReportActions from "@/components/report/ReportActions";
 import SeasonProgress from "@/components/report/SeasonProgress";
 import type { AnalysisData } from "@/components/report/types";
 import SpotlightUpsell from "@/components/spotlight/SpotlightUpsell";
+import { SCORE_BANDS } from "@/data/score-bands";
 import { awardFor, distanceLine } from "@/lib/award";
+import { elsewhere } from "@/lib/score-across";
 
 /**
  * The report (rebuilt Dec 24 2026).
@@ -131,6 +133,17 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
       <Section title="The judge sheet">
         <div className="rx-card rx-pad"><JudgeRows rows={a.judgeScores} /></div>
       </Section>
+
+      {/* The next thing a dance parent asks. The charts are dance companies', so not for cheer. */}
+      {!locked && !/cheer|stunt/i.test(`${a.style} ${a.entryType}`) && (
+        <Section title={`What a ${a.totalScore} is called elsewhere`}>
+          <div className="rx-card rx-pad">
+            <p className="text-[1.02rem] leading-relaxed text-[#ECEAF1]">{elsewhere(a.totalScore, a.competition)}</p>
+            <Link href={`/guides/scoring-by-company?score=${a.totalScore}`} className="rx-link mt-2 inline-flex min-h-11 items-center text-[0.98rem] font-semibold">See all {SCORE_BANDS.length} competitions</Link>
+            <p className="rx-note mt-1">From each company&apos;s own rules. Yours is an AI practice score, and a panel may score it differently.</p>
+          </div>
+        </Section>
+      )}
 
       {locked ? (
         <>

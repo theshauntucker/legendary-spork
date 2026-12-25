@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+import { RETIRED_EVENT_IDS } from "./src/data/competitions";
+
+const RETIRED_TO: Record<string, string> = { "press-play": "/events/pressplay", uda: "/events/uda-nationals" };
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -47,6 +50,8 @@ const nextConfig: NextConfig = {
       { source: "/principles", destination: "/our-approach" },
       { source: "/principles/:path*", destination: "/our-approach" },
       { source: "/design-preview", destination: "/" },
+      // A tour of made-up data, with a revenue dashboard Studio does not have.
+      { source: "/studio/demo", destination: "/studio/signup" },
     ];
     return [
       ...gone.map((source) => ({
@@ -60,6 +65,12 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       ...retired.map((r) => ({ ...r, permanent: true })),
+      // Event pages for competitions we could not confirm, or that repeated another entry.
+      ...RETIRED_EVENT_IDS.map((id) => ({
+        source: `/events/${id}`,
+        destination: RETIRED_TO[id] ?? "/events",
+        permanent: true,
+      })),
     ];
   },
   async headers() {

@@ -40,10 +40,10 @@ export const CATEGORY_ORDER: GuideCategory[] = ["dance", "cheer", "money", "comp
 export const GUIDES: Guide[] = [
   {
     slug: "dance-competition-award-levels-explained",
-    title: "Dance Competition Award Levels Explained: Gold, Platinum, Diamond and Beyond",
-    metaTitle: "Dance Competition Award Levels Explained: Gold, Platinum & Diamond",
+    title: "Dance competition award levels, explained with real scores",
+    metaTitle: "Dance Competition Award Levels by Score: Platinum to Gold",
     metaDescription:
-      "A friendly, honest guide to dance competition award levels — Gold, High Gold, Platinum, Diamond and beyond — how the tiers work, and why they vary by company.",
+      "Platinum starts at 265.5 at StarQuest and 290 at NYCDA. What every dance award level means, with the real score ranges from 16 competitions.",
     category: "dance",
     readingTime: "7 min read",
     sections: [
@@ -75,7 +75,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Typical award tiers, in general terms",
         paragraphs: [
-          "While every company differs, the family of names tends to be similar. A common ladder runs from Gold at the base, up through High Gold, then Platinum, then a top tier often called Diamond, Elite, or Titanium. Some companies add extra rungs above or between these. The exact point cutoffs vary by company and season, so treat the ranges below as a general sketch rather than a rule — always check the company's current rules.",
+          "While every company differs, the family of names tends to be similar. A common ladder runs from Gold at the base, up through High Gold, then Platinum, then a top tier often called Diamond, Elite, or Titanium. Some companies add extra rungs above or between these. The cutoffs are different at every company, and most use a separate grid for each level. The chart above has the published scores for sixteen of them. The list below is what the names usually mean.",
           "The key insight is that these tiers describe a range of quality, not a pass or fail. Every routine that earns an adjudicated award has met a real standard of achievement. The difference between one tier and the next is usually a matter of consistency and polish, not of one dancer being good and another being bad.",
         ],
         list: [
@@ -102,7 +102,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "A quick, calm way to read your results",
         paragraphs: [
-          "If you want an objective second opinion before you ever step on stage, RoutineX can score a practice video of your dancer's routine using a competition-style rubric and give you specific, timestamped notes on what to polish. Your first analysis is just $1.99, and the frames never leave your control — it is simply a low-pressure way to see roughly where a routine stands and what to work on. Think of it as a rehearsal for reading a real score sheet.",
+          "If you want a second opinion before you ever step on stage, RoutineX scores a practice video out of 300 and shows you the moments to polish, with timestamps. Your first routine is scored free. The video never leaves your phone, and the still frames it reads are deleted within 24 hours. It is an AI practice score, not an official one. Think of it as a rehearsal for reading a real score sheet.",
         ],
       },
     ],
@@ -121,7 +121,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: "What is the highest award level in dance?",
-        a: "It depends on the company. Many use Diamond, Elite, or Titanium as their top tier, and some add extra rungs above that. There is no universal top level, so check the company's current rulebook for the season you are competing in.",
+        a: "There isn't one for the whole sport. For the 2026–27 season the top award is Ultimate Platinum at StarQuest, Mic Drop at Encore DCS, Walk-Off at Hall of Fame, Titanium at Inferno, Crystal at Showstopper and simply Platinum at NYCDA. Each company sets its own, so check the rules for the event you're going to.",
       },
       {
         q: "Should I be upset if my dancer only got Gold?",
@@ -191,7 +191,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "A specific, objective second look",
         paragraphs: [
-          "If you want to see roughly where a routine stands before the next competition, RoutineX can score a practice video against a competition-style rubric and point to the exact moments — with timestamps — where the top tier is won or lost. Your first analysis is $1.99, and it is designed to give you the same kind of specific, actionable notes a judge's critique offers, so you can rehearse the right things. It will not replace your dancer's coach, but it is a helpful extra set of eyes between lessons.",
+          "If you want to see roughly where a routine stands before the next competition, RoutineX can score a practice video against a competition-style rubric and point to the exact moments — with timestamps — where the top tier is won or lost. Your first routine is scored free. The notes are written to be specific and usable, so you can rehearse the right things. It will not replace your dancer's coach, but it is a helpful extra set of eyes between lessons.",
           "Remember: Platinum is a wonderful result, and Diamond is close. A few focused refinements, a little patience, and the gap tends to close on its own.",
         ],
       },
@@ -277,7 +277,7 @@ export const GUIDES: Guide[] = [
         heading: "How to keep it in perspective",
         paragraphs: [
           "The steadiest families learn to watch their own trend line, not the label from any single event. Over a season, are the critiques getting shorter? Are the same notes disappearing? Is the dancer more consistent? That trajectory is the real story, and it is far more meaningful than any one weekend's tier.",
-          "If you want a consistent baseline that does not change from venue to venue, RoutineX scores a practice video against the same competition-style rubric every time, so you can track genuine progress independent of which company or panel you happen to draw. Your first analysis is $1.99. It is simply a stable reference point between live events — a calm way to see growth clearly.",
+          "If you want a consistent baseline that does not change from venue to venue, RoutineX scores a practice video against the same competition-style rubric every time, so you can track genuine progress independent of which company or panel you happen to draw. Your first routine is scored free. It is simply a stable reference point between live events — a calm way to see growth clearly.",
         ],
       },
     ],
@@ -376,7 +376,7 @@ export const GUIDES: Guide[] = [
         heading: "Understanding critiques without discouragement",
         paragraphs: [
           "Critiques can feel blunt, but they are written under time pressure and meant kindly — a judge only bothers to note what a dancer is close enough to fix. Read them as a coach would: as a short list of the next things to master, not as criticism of your child. The families who improve fastest are the ones who greet critiques with a pen and a plan rather than a knot in the stomach.",
-          "If you want to practice reading this kind of feedback between events, RoutineX scores a practice video against these same categories — technique, performance, choreography, and overall — and returns timestamped notes just like a critique. Your first analysis is $1.99. It will not replace the studio, but it is a low-pressure way to see the score sheet's logic applied to your own dancer's routine.",
+          "If you want to practice reading this kind of feedback between events, RoutineX scores a practice video against these same categories — technique, performance, choreography, and overall — and returns timestamped notes, the way a critique does. Your first routine is scored free. It will not replace the studio, but it is a low-pressure way to see the score sheet's logic applied to your own dancer's routine.",
         ],
       },
     ],
@@ -471,7 +471,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "A neutral second opinion, if you want one",
         paragraphs: [
-          "If the uncertainty ever gnaws at you, one calming option is a neutral baseline. RoutineX scores a practice video against a competition-style rubric with no panel, no favorites, and no bad day — just the same consistent read every time. Your first analysis is $1.99. It is not a substitute for live judging or your dancer's coach, but it can be a reassuring reference point that helps a result make sense, and it keeps the focus squarely on growth. That, more than any argument about fairness, is what carries families through a long, wonderful season.",
+          "If the uncertainty ever gnaws at you, one calming option is a neutral baseline. RoutineX scores a practice video against a competition-style rubric with no panel, no favorites, and no bad day — just the same consistent read every time. Your first routine is scored free. It is not a substitute for live judging or your dancer's coach, but it can be a reassuring reference point that helps a result make sense, and it keeps the focus squarely on growth. That, more than any argument about fairness, is what carries families through a long, wonderful season.",
         ],
       },
     ],
@@ -555,7 +555,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Tracking the measure that matters most",
         paragraphs: [
-          "Because adjudication reflects your dancer against a standard rather than against a fluctuating field, it is the cleaner signal of real improvement. If you want a consistent version of that signal between events, RoutineX scores a practice video against a competition-style rubric the same way every time — an adjudication-style read with no shifting field of competitors. Your first analysis is $1.99. It is a simple way to watch the number that best reflects your own dancer's growth, independent of how tough any given category turns out to be.",
+          "Because adjudication reflects your dancer against a standard rather than against a fluctuating field, it is the cleaner signal of real improvement. If you want a consistent version of that signal between events, RoutineX scores a practice video against a competition-style rubric the same way every time — an adjudication-style read with no shifting field of competitors. Your first routine is scored free. It is a simple way to watch the number that best reflects your own dancer's growth, independent of how tough any given category turns out to be.",
         ],
       },
     ],
@@ -654,7 +654,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "A small line item that saves bigger ones",
         paragraphs: [
-          "One inexpensive way to stretch a competitive budget is to make each competition entry count more by walking in better prepared. RoutineX scores a practice video against a competition-style rubric and returns specific notes on what to polish, for $1.99 a look — a fraction of a single entry fee or private lesson. It does not replace coaching or classes, but using it between lessons can help a dancer arrive at each paid event sharper, so the money you are already spending on entries goes further.",
+          "One inexpensive way to stretch a competitive budget is to make each competition entry count more by walking in better prepared. RoutineX scores a practice video against a competition-style rubric and returns specific notes on what to polish. The first routine is scored free, and a full report is $1.99, a fraction of a single entry fee or private lesson. It does not replace coaching or classes, but using it between lessons can help a dancer arrive at each paid event sharper, so the money you are already spending on entries goes further.",
           "Most of all, remember that the point of all this spending is joy and growth. A thoughtful budget is not about doing less; it is about doing what matters, sustainably, so the season stays a gift rather than a strain.",
         ],
       },
@@ -750,7 +750,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Walking in prepared, wherever you compete",
         paragraphs: [
-          "Whichever companies you choose, your dancer benefits from arriving prepared and confident. RoutineX scores a practice video against a competition-style rubric and gives specific feedback before you ever pick an event, for $1.99 a look. It is not affiliated with any company and does not replace your studio's guidance — it is simply a neutral way to see roughly where a routine stands, so you can walk into any company's event, regional or national, feeling ready.",
+          "Whichever companies you choose, your dancer benefits from arriving prepared and confident. RoutineX scores a practice video against a competition-style rubric and gives specific feedback before you ever pick an event. Your first routine is scored free. It is not affiliated with any company and does not replace your studio's guidance — it is simply a neutral way to see roughly where a routine stands, so you can walk into any company's event, regional or national, feeling ready.",
         ],
       },
     ],
@@ -840,7 +840,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "A calm way to see your athlete's routine",
         paragraphs: [
-          "Cheer is a team sport, and much of the score reflects the whole squad, but individual skills — tumbling passes, jumps, stunt technique — still benefit from an outside eye. RoutineX can score a practice video against a competition-style rubric and return specific, timestamped notes on execution details like timing, sharpness, and control, for $1.99 a look. It does not replace your gym's coaching, but it is a low-pressure way to see roughly where things stand between practices and to understand the execution side of the score sheet through your own athlete's routine.",
+          "Cheer is a team sport, and much of the score reflects the whole squad, but individual skills — tumbling passes, jumps, stunt technique — still benefit from an outside eye. RoutineX can score a practice video against a competition-style rubric and return specific, timestamped notes on execution details like timing, sharpness, and control. Your first routine is scored free. It does not replace your gym's coaching, but it is a low-pressure way to see roughly where things stand between practices and to understand the execution side of the score sheet through your own athlete's routine.",
         ],
       },
     ],
@@ -935,7 +935,7 @@ export const GUIDES: Guide[] = [
       {
         heading: "Supporting your athlete along the way",
         paragraphs: [
-          "Whether or not a bid is on the horizon, the path to it is paved with clean, confident routines. RoutineX can score a practice video against a competition-style rubric and highlight execution details — timing, sharpness, control — that help an athlete sharpen individual skills between practices, for $1.99 a look. It is not affiliated with any event producer and does not replace your gym's coaching or official guidance; it is simply a neutral extra set of eyes as your athlete works toward whatever the season holds.",
+          "Whether or not a bid is on the horizon, the path to it is paved with clean, confident routines. RoutineX can score a practice video against a competition-style rubric and highlight execution details — timing, sharpness, control — that help an athlete sharpen individual skills between practices. Your first routine is scored free. It is not affiliated with any event producer and does not replace your gym's coaching or official guidance; it is simply a neutral extra set of eyes as your athlete works toward whatever the season holds.",
         ],
       },
     ],

@@ -119,6 +119,8 @@ export interface AnalysisData {
   role?: UserRole | null;
   /** Signed links: the public score page, and the page a parent pays on. */
   links?: { score: string | null; card: string | null; parent: string | null };
+  /** The competition they typed on the upload form, if any. */
+  competition?: string | null;
   /** Running inside the iPhone app. */
   inIosApp?: boolean;
   /** The public sample: the whole report, nothing to share, save or delete. */

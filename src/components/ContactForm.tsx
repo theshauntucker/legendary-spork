@@ -7,10 +7,10 @@ import { createClient } from "@/lib/supabase/client";
 const TOPICS = ["Billing or refund", "A report didn't work", "Account or login", "Studio plan", "An idea", "Press or partnerships", "Something else"];
 
 /** The message form on Contact and Support. It lands in the RoutineX inbox. */
-export default function ContactForm({ topics = false }: { topics?: boolean }) {
+export default function ContactForm({ topics = false, about = "", ask = "Message", hint, send: sendLabel = "Send it" }: { topics?: boolean; /** The topic, when the page already knows it. */ about?: string; ask?: string; hint?: string; send?: string }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(about);
   const [message, setMessage] = useState("");
   const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
 
@@ -62,9 +62,9 @@ export default function ContactForm({ topics = false }: { topics?: boolean }) {
           </select>
         </label>
       )}
-      <label className="block"><span className="rx-label mb-1.5 block">Message</span><textarea className="rx-field !min-h-[8.5rem] resize-y" required value={message} onChange={(e) => setMessage(e.target.value)} /></label>
+      <label className="block"><span className="rx-label mb-1.5 block">{ask}</span><textarea className="rx-field !min-h-[8.5rem] resize-y" required placeholder={hint} value={message} onChange={(e) => setMessage(e.target.value)} /></label>
       {state === "failed" && <p role="alert" className="rounded-2xl bg-rose-500/10 px-4 py-3 text-sm leading-relaxed text-rose-200">That didn&apos;t send. Try again, or email danceroutinex@gmail.com.</p>}
-      <button type="submit" disabled={state === "sending"} className="rx-btn rx-btn-main rx-block">{state === "sending" ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Sending" /> : "Send it"}</button>
+      <button type="submit" disabled={state === "sending"} className="rx-btn rx-btn-main rx-block">{state === "sending" ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Sending" /> : sendLabel}</button>
     </form>
   );
 }

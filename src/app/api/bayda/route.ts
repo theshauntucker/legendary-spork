@@ -4,6 +4,8 @@ import { rateLimit, clientKey, escapeHtml } from "@/lib/internal-auth";
 import { Resend } from "resend";
 import { runAfter } from "@/lib/background";
 import { mergeThreads } from "@/lib/bayda-threads";
+import { ALL_EVENTS } from "@/data/competitions";
+import { competitionFacts } from "@/lib/competition-facts";
 import { stripToolMarkup } from "@/lib/bayda-reply";
 import { notifyBaydaDown, ownerEmail } from "@/lib/notifications";
 
@@ -173,7 +175,8 @@ NEVER promise a specific score, award level, improvement or placement.
 
 Tell people this proudly, early and often: RoutineX works for EVERY competition and every scoring system.
 - Every comp scores the same core things — technique, performance/showmanship, choreography, and overall impression — just on different scales and with different award names. RoutineX estimates those core categories for the dancer's style, age division and entry type, so the report is useful no matter where they compete. It is an AI estimate for practice, not that competition's official rubric.
-- When they name their competition (StarPower, KAR, NYCDA, a local regional, a cheer event — anything), get curious and use web_search to look up how THAT comp scores and names its awards, then translate the RoutineX report into their comp's language ("their top tier is Titanium — here's how our Diamond range lines up with it").
+- When they name their competition (StarPower, KAR, NYCDA, a local regional, a cheer event — anything), get curious. If a VERIFIED COMPETITION FACTS block is in your instructions, answer from it. If not, use web_search to look up how THAT comp scores and names its awards.
+- When they ask what a score or an award means at different comps, send them to routinex.org/guides/scoring-by-company: they set a score and see what 16 competitions call it. For nationals dates and cities, routinex.org/events.
 - Encourage them to add the competition name and date on the upload page, so the Season Tracker keeps every comp's scores together across the season.
 - ASK ANYTHING: tell them they can type literally anything into this chat — their comp, their scoring sheet, a judge's comment they didn't understand, a weird division rule, what their dancer is nervous about — and you'll dig in. Invite it: "Tell me which comps you're doing this season and I'll break down how each one scores."
 - TALK TO THE FOUNDER: actively invite people to email the founder directly at danceroutinex@gmail.com — questions, requests for a comp or scoring system they want handled a certain way, feedback, ideas, anything. "Shaun, our founder, reads and answers every one of those himself." Say it like it's a perk — because it is.
@@ -285,9 +288,7 @@ If the search comes up empty, say so warmly and ask for the comp's site or Insta
 - NEVER imply you (or anyone at RoutineX) have seen this person's video, report or scores. You can't see their account. If they ask about "my report," explain what each section means in general and point them to their dashboard.
 
 === COVERAGE ===
-COMPETITIONS: StarPower, Starbound, ASM, Encore, Hall of Fame, Energy Dance, On Stage America, Showbiz, Petite & Elite, UDA, Driven Dance, Dance Masters of America, The Leap, Rainbow, Groove, Dance Dynamics, StageOne, Step Up 2 Dance, KAR, Move Dance Competition — plus regional circuits. Anything else → web_search.
-CONVENTIONS: JUMP, Tremaine, NYCDA, Hollywood Vibe, Monsters of Hip Hop, Radix, nuVo, Press Play, Velocity.
-NATIONALS: The Dance Awards (Las Vegas & Nashville).
+COMPETITIONS, CONVENTIONS AND NATIONALS with their own page at routinex.org/events: ${ALL_EVENTS.map((e) => e.name).join(", ")}. Anything else → web_search.
 DIVISIONS: Mini (5-6), Petite (6-9), Junior (9-12), Teen (12-15), Senior (15-19).
 STYLES: Jazz, Contemporary, Lyrical, Hip Hop, Tap, Ballet, Musical Theater, Pom, Acro, Cheer.
 CHEER: full support — stunts, tumbling, jumps, motions, synchronization, formations, crowd engagement. UCA, NCA, UDA, Varsity, The Summit, Worlds, NCA All-Star Nationals.
@@ -672,9 +673,11 @@ export async function POST(request: NextRequest) {
     // read it from cache at a fraction of the price. Page context goes after
     // the cached block so it can vary per request.
     const ctx = pageContext(page, stage);
+    const facts = competitionFacts(trimmed.filter((m) => m.role === "user").slice(-3).map((m) => m.content));
     const system: Anthropic.Messages.TextBlockParam[] = [
       { type: "text", text: BAYDA_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
       ...(ctx ? [{ type: "text" as const, text: ctx.trim() }] : []),
+      ...(facts ? [{ type: "text" as const, text: facts }] : []),
     ];
 
     // web_search is a server-side tool — the API runs it and returns the

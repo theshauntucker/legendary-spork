@@ -164,6 +164,7 @@ export default async function AnalysisPage({
         ageGroup: video.age_group,
         style: video.style,
         entryType: video.entry_type,
+        competition: video.competition_name ?? null,
         duration: durationFormatted,
         totalScore: analysis.total_score,
         awardLevel: analysis.award_level,
