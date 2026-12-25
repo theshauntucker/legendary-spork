@@ -32,6 +32,7 @@ export default function FinalCurtain({ lead = "spotlight" }: { lead?: "spotlight
             <RoutineXLogo size="sm" wordmarkClassName="text-white" />
           </div>
           <nav className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link href="/download" className="hover:text-zinc-300">iPhone app</Link>
             <Link href="/sample-analysis" className="hover:text-zinc-300">Sample report</Link>
             <Link href="/spotlight" className="hover:text-zinc-300">Spotlight</Link>
             <Link href="/pricing" className="hover:text-zinc-300">Pricing</Link>
@@ -40,6 +41,7 @@ export default function FinalCurtain({ lead = "spotlight" }: { lead?: "spotlight
             <Link href="/studio/signup" className="hover:text-zinc-300">For studios</Link>
             <Link href="/privacy" className="hover:text-zinc-300">Privacy</Link>
             <Link href="/terms" className="hover:text-zinc-300">Terms</Link>
+            <Link href="/support" className="hover:text-zinc-300">Help</Link>
             <Link href="/contact" className="hover:text-zinc-300">Contact</Link>
           </nav>
           <p>© {new Date().getFullYear()} RoutineX · danceroutinex@gmail.com</p>

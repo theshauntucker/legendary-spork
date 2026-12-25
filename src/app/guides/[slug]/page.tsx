@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ArrowLeft } from "lucide-react";
-import Footer from "@/components/Footer";
+import FinalCurtain from "@/components/stage/FinalCurtain";
 import { GUIDES, getGuide } from "@/data/guides";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
@@ -223,7 +223,7 @@ export default async function GuidePage({
           </div>
         </div>
       </article>
-      <Footer />
+      <FinalCurtain lead="scoring" />
     </main>
   );
 }

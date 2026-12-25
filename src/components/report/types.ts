@@ -119,4 +119,6 @@ export interface AnalysisData {
   links?: { score: string | null; card: string | null; parent: string | null };
   /** Running inside the iPhone app. */
   inIosApp?: boolean;
+  /** The public sample: the whole report, nothing to share, save or delete. */
+  demo?: boolean;
 }

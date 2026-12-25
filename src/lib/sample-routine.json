@@ -1,0 +1,80 @@
+{
+  "routineName": "Glass House",
+  "dancerName": "Ava",
+  "style": "Contemporary",
+  "entryType": "Solo",
+  "ageGroup": "Teen (12-15)",
+  "duration": "1:28",
+  "totalScore": 284,
+  "judgeScores": [
+    {
+      "category": "Technique", "max": 35, "judges": [33.0, 33.3, 33.2], "avg": 33.2,
+      "feedback": "Strong lines. The leg opens to hip height on a straight knee at 0:12, and by 0:33 it is close to a full split. The points are in two places: the standing knee gives at 0:26, and the feet relax at the top of the leap at 0:54.",
+      "styleNotes": "Contemporary lets you fall off balance on purpose. If the knee bends, make it look chosen. Otherwise keep it straight."
+    },
+    {
+      "category": "Performance", "max": 35, "judges": [33.0, 33.2, 33.1], "avg": 33.1,
+      "feedback": "The chest stays open and the arms carry all the way through the extension. After the landing at 1:01 the upper body gets careful. Keep the chest and the eyes up until the last picture is held."
+    },
+    {
+      "category": "Choreography", "max": 20, "judges": [18.8, 19.0, 18.9], "avg": 18.9,
+      "feedback": "It climbs well: extension, leap, then stillness. The second half has less in it than the first. One more travelling phrase after the landing would balance the piece."
+    },
+    {
+      "category": "Overall Impression", "max": 10, "judges": [9.5, 9.4, 9.6], "avg": 9.5,
+      "feedback": "A calm, finished solo with one picture that stays with you. The standing knee and the feet are the quickest way to more points."
+    }
+  ],
+  "timelineNotes": [
+    { "time": "0:05", "type": "positive", "note": "Calm, grounded start. The shoulders are down and the arms already have shape.", "focus": { "x": 52, "y": 43, "label": "shoulders" } },
+    { "time": "0:12", "type": "positive", "note": "The leg opens to hip height with a straight knee and a finished foot. A clean line on the way up.", "focus": { "x": 39, "y": 49, "label": "working foot" } },
+    { "time": "0:26", "type": "improvement", "note": "The leg is nearly at its highest, and the standing knee gives to get it there. The panel sees the bend before it sees the height.", "focus": { "x": 52, "y": 60, "label": "standing knee" } },
+    { "time": "0:33", "type": "positive", "note": "Close to a full split, with the standing knee straight again and both arms up. This is the picture a judge remembers.", "focus": { "x": 48, "y": 27, "label": "top of the extension" } },
+    { "time": "0:40", "type": "improvement", "note": "The leg comes down faster than it went up. Hold it through hip height and keep the foot pointed until it lands.", "focus": { "x": 41, "y": 38, "label": "leg on the way down" } },
+    { "time": "0:47", "type": "positive", "note": "Full split in the air with both knees straight and the chest lifted.", "focus": { "x": 52, "y": 42, "label": "split leap" } },
+    { "time": "0:54", "type": "improvement", "note": "The feet relax at the top of the leap. Point through the toes before they leave the floor.", "focus": { "x": 38, "y": 37, "label": "feet in the air" } },
+    { "time": "1:01", "type": "improvement", "note": "Lands wide on straight knees. A deeper plié takes the noise out and buys time for the next step.", "focus": { "x": 53, "y": 74, "label": "landing" } },
+    { "time": "1:15", "type": "positive", "note": "Feet close together, high on relevé. The ending is balanced, not rushed.", "focus": { "x": 52, "y": 78, "label": "relevé" } },
+    { "time": "1:22", "type": "improvement", "note": "The arms stop at the wrist. Let the line run out through the fingertips and the last picture is finished.", "focus": { "x": 40, "y": 47, "label": "fingertips" } }
+  ],
+  "improvementPriorities": [
+    { "priority": 1, "impact": "High", "timeToFix": "2 to 3 weeks", "item": "Keep the standing knee straight as the leg passes hip height", "trainingTip": "Développé to the side with one hand on the barre. Stop the second the standing knee softens, hold there for 5 counts, lower in 5. Eight each side, every practice." },
+    { "priority": 2, "impact": "High", "timeToFix": "1 to 2 weeks", "item": "Point the feet before the leap leaves the floor", "trainingTip": "20 small jumps in second a day, toes last to leave the floor. Then five leaps filmed from the front. Pause at the top and check both feet." },
+    { "priority": 3, "impact": "Medium", "timeToFix": "1 to 2 weeks", "item": "Land the leap in a deeper plié", "trainingTip": "Step off a low stair and land without a sound, 10 times. Use the same landing after every leap." },
+    { "priority": 4, "impact": "Low", "timeToFix": "About a week", "item": "Finish the arms through the fingertips", "trainingTip": "Run the last eight counts at half speed in front of a mirror and hold the final picture for a full breath." }
+  ],
+  "progression": {
+    "isTracked": true, "submissionNumber": 3, "baselineScore": 277, "baselineAwardLevel": "High Gold", "baselineDate": "Dec 6", "baselineIsSameRoutine": true,
+    "currentScore": 284, "totalDelta": 7, "direction": "up",
+    "categoryDeltas": [
+      { "category": "Technique", "current": 33.2, "previous": 32.1, "delta": 1.1, "direction": "up" },
+      { "category": "Performance", "current": 33.1, "previous": 32.4, "delta": 0.7, "direction": "up" },
+      { "category": "Choreography", "current": 18.9, "previous": 18.7, "delta": 0.2, "direction": "up" },
+      { "category": "Overall Impression", "current": 9.5, "previous": 9.2, "delta": 0.3, "direction": "up" }
+    ],
+    "awardLevelChanged": true, "isPersonalBest": true, "bestScore": 284, "firstScore": 271, "pointsGainedAllTime": 13, "seasonAverage": 277,
+    "resolvedPriorities": ["Straight knees in the leap"], "carriedPriorities": ["Standing knee in the extension"],
+    "scoreHistory": [
+      { "n": 1, "score": 271, "date": "Nov 14", "routineName": "Glass House", "awardLevel": "High Gold" },
+      { "n": 2, "score": 277, "date": "Dec 6", "routineName": "Glass House", "awardLevel": "High Gold" },
+      { "n": 3, "score": 284, "date": "Dec 20", "routineName": "Glass House", "awardLevel": "Platinum" }
+    ],
+    "seasonReport": {
+      "whatImproved": ["The leap: both knees are straight now", "The extension is higher and the foot finishes"],
+      "whatSlipped": ["The arms lose their length in the last eight counts"],
+      "nextFocus": "Keep the standing knee straight as the leg passes hip height."
+    }
+  },
+  "frames": [
+    { "timestamp": 5, "label": "0:05", "file": "000" },
+    { "timestamp": 12, "label": "0:12", "file": "002" },
+    { "timestamp": 26, "label": "0:26", "file": "005" },
+    { "timestamp": 33, "label": "0:33", "file": "007" },
+    { "timestamp": 40, "label": "0:40", "file": "009" },
+    { "timestamp": 47, "label": "0:47", "file": "016" },
+    { "timestamp": 54, "label": "0:54", "file": "017" },
+    { "timestamp": 61, "label": "1:01", "file": "020" },
+    { "timestamp": 75, "label": "1:15", "file": "028" },
+    { "timestamp": 82, "label": "1:22", "file": "031" }
+  ]
+}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ArrowLeft } from "lucide-react";
-import Footer from "@/components/Footer";
+import FinalCurtain from "@/components/stage/FinalCurtain";
 import ScoreLookup from "@/components/ScoreLookup";
 import { AWARD_LADDERS, AWARD_LADDER_DISCLAIMER } from "@/data/award-ladders";
 
@@ -375,7 +375,7 @@ export default function ScoringByCompanyPage() {
           </div>
         </div>
       </article>
-      <Footer />
+      <FinalCurtain lead="scoring" />
     </main>
   );
 }

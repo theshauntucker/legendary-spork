@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Gift, Loader2, Share2, Star, Trophy, Users } from "lucide-react";
+import { Check, Gift, Loader2, Share2, Trophy, Users } from "lucide-react";
 import Confetti from "@/components/Confetti";
 import Sheet from "@/components/app/Sheet";
-import { APP_STORE_ID } from "@/lib/app-store";
 import { haptics } from "@/lib/haptics";
 import { isIosShell } from "@/lib/native-iap";
 import { shareLink } from "@/lib/share";
@@ -16,7 +15,7 @@ import { shareLink } from "@/lib/share";
  * down the ones this account has not seen, highest value first; the first is
  * shown and marked spent. One ask on each, never two.
  */
-export type MilestoneAsk = "review" | "share" | "refer" | "feedback";
+export type MilestoneAsk = "share" | "refer" | "feedback";
 
 export interface Milestone {
   key: string;
@@ -94,7 +93,6 @@ export default function MilestoneCelebration({
     setResult(granted ? "granted" : "sent");
   };
 
-  const app = isIosShell();
   return (
     <Sheet open={visible} onClose={close} title={active.title}>
       <Confetti count={26} seed={active.key.length} />
@@ -106,17 +104,6 @@ export default function MilestoneCelebration({
       <p className="rx-sub mt-2">{active.body}</p>
 
       <div className="relative mt-5">
-        {active.ask === "review" && (
-          <a
-            href={app ? `itms-apps://apps.apple.com/app/id${APP_STORE_ID}?action=write-review` : `https://apps.apple.com/us/app/routinex-dance-cheer-ai/id${APP_STORE_ID}?action=write-review`}
-            target={app ? undefined : "_blank"}
-            rel="noopener noreferrer"
-            onClick={close}
-            className="rx-btn rx-btn-main rx-block"
-          >
-            <Star className="h-5 w-5" aria-hidden /> Review RoutineX on the App Store
-          </a>
-        )}
         {active.ask === "share" && (
           <button type="button" onClick={share} className="rx-btn rx-btn-main rx-block">
             {copied ? <><Check className="h-5 w-5" aria-hidden /> Link copied</> : <><Share2 className="h-5 w-5" aria-hidden /> Share the score</>}

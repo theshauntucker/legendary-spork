@@ -25,16 +25,20 @@ export function matchFrames(notes: TimelineNote[], frames: AnalysisFrame[] | und
   });
 }
 
-/** The frame with the judge's circle. The circle is placed by percent, so the frame is never cropped here. */
-function Marked({ frame, note, ratio, className = "" }: { frame: AnalysisFrame; note: TimelineNote; ratio?: number; className?: string }) {
+/**
+ * The frame with the judge's circle. The circle is placed by percent, so the
+ * frame is never cropped to fit. `zoom` closes in on the circled spot: it stays
+ * where it is and everything grows around it, so the circle is still right.
+ */
+function Marked({ frame, note, ratio, zoom = 1, className = "" }: { frame: AnalysisFrame; note: TimelineNote; ratio?: number; zoom?: number; className?: string }) {
   const circled = note.focus && Math.abs(frame.timestamp - seconds(note.time)) <= 1;
   return (
     // The space is held before the picture arrives, so the page never jumps.
     <span className={`rx-marked ${className}`} style={ratio ? { aspectRatio: ratio } : undefined}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={frame.url} alt={`The routine at ${note.time}${note.focus?.label ? `, ${note.focus.label} circled` : ""}`} loading="lazy" />
+      <img src={frame.url} alt={`The routine at ${note.time}${note.focus?.label ? `, ${note.focus.label} circled` : ""}`} loading="lazy" style={circled && zoom > 1 ? { transform: `scale(${zoom})`, transformOrigin: `${note.focus!.x}% ${note.focus!.y}%` } : undefined} />
       {circled && note.focus && (
-        <span className="rx-circle" data-good={note.type === "positive" || undefined} style={{ left: `${note.focus.x}%`, top: `${note.focus.y}%` }} />
+        <span className="rx-circle" data-good={note.type === "positive" || undefined} style={{ left: `${note.focus.x}%`, top: `${note.focus.y}%`, ...(ratio && ratio >= 1 ? { width: "24%" } : {}) }} />
       )}
     </span>
   );
@@ -50,11 +54,11 @@ export function Blurred({ children }: { children: React.ReactNode }) {
 }
 
 /** One note, large: the open one on a free sample. */
-export function OpenMoment({ note, frame, ratio }: { note: TimelineNote; frame?: AnalysisFrame; ratio?: number }) {
+export function OpenMoment({ note, frame, ratio, zoom }: { note: TimelineNote; frame?: AnalysisFrame; ratio?: number; zoom?: number }) {
   const tall = !!ratio && ratio < 1;
   return (
     <article className={`rx-card ${tall && frame ? "flex" : ""}`}>
-      {frame && <Marked frame={frame} note={note} ratio={ratio} className={tall ? "w-[44%] max-w-[15rem] shrink-0 self-start" : "w-full"} />}
+      {frame && <Marked frame={frame} note={note} ratio={ratio} zoom={tall ? 1 : zoom} className={tall ? "w-[44%] max-w-[15rem] shrink-0 self-start" : "w-full"} />}
       <div className="min-w-0 flex-1 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[0.95rem] font-bold tabular-nums text-white">{note.time}</span>
@@ -71,7 +75,7 @@ export function OpenMoment({ note, frame, ratio }: { note: TimelineNote; frame?:
  * Upright videos sit beside their note; wide ones sit above it, so neither the
  * picture nor the words end up squeezed on a phone.
  */
-export default function Moments({ notes, frames, ratio, onLocked }: { notes: TimelineNote[]; frames?: AnalysisFrame[]; ratio?: number; onLocked?: () => void }) {
+export default function Moments({ notes, frames, ratio, zoom, onLocked }: { notes: TimelineNote[]; frames?: AnalysisFrame[]; ratio?: number; zoom?: number; onLocked?: () => void }) {
   const tall = !!ratio && ratio < 1;
   const matched = useMemo(() => matchFrames(notes, frames), [notes, frames]);
   const [at, setAt] = useState<number | null>(null);
@@ -112,7 +116,7 @@ export default function Moments({ notes, frames, ratio, onLocked }: { notes: Tim
                   aria-label={n.locked ? `Unlock the note at ${n.time}` : `See the frame at ${n.time} larger`}
                   className={`relative block shrink-0 self-start ${tall ? "w-[38%] max-w-[12rem]" : "w-full sm:w-[46%]"}`}
                 >
-                  <Marked frame={frame} note={n} ratio={ratio} className="w-full" />
+                  <Marked frame={frame} note={n} ratio={ratio} zoom={tall ? 1 : zoom} className="w-full" />
                   {!n.locked && (
                     <span className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white"><Maximize2 className="h-3.5 w-3.5" aria-hidden /></span>
                   )}

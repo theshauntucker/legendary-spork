@@ -31,10 +31,8 @@ export const viewport: Viewport = {
   // overflow; the right fix is to make the layout actually fit.)
   minimumScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAF7F2" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090B" },
-  ],
+  // The site is dark for everyone, so the browser bar is too.
+  themeColor: "#09090B",
 };
 
 export const metadata: Metadata = {

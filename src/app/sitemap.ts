@@ -34,6 +34,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
         ]
       : []),
     {
+      url: `${BASE_URL}/download`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.8,
+    },
+    {
       url: `${BASE_URL}/terms`,
       lastModified: now,
       changeFrequency: "yearly",

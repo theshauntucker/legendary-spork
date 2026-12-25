@@ -225,8 +225,8 @@ export default async function AnalysisPage({
           eyebrow: "Top of the board",
           title: "That's a Diamond",
           stat: `${analysisData.totalScore}/300`,
-          body: "Only the cleanest routines land here. Every point of it was earned.",
-          ask: "review",
+          body: "Only the cleanest routines land here.",
+          ask: "share",
         });
       }
 

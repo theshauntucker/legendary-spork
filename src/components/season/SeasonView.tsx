@@ -35,12 +35,11 @@ function Chart({ entries }: { entries: SeasonEntry[] }) {
   const W = 360, H = 190, L = 16, GUTTER = 66, T = 26, B = 24;
   const scores = entries.map((e) => e.score);
   const lo = Math.min(270, Math.floor((Math.min(...scores) - 3) / 10) * 10);
-  const right = W - GUTTER;
-  const x = (i: number) => (entries.length === 1 ? (L + right) / 2 : L + (i * (right - L - 10)) / (entries.length - 1));
+  const right = W - GUTTER, last = entries.length - 1;
+  const x = (i: number) => (entries.length === 1 ? (L + right) / 2 : L + (i * (right - L - 26)) / last);
   const y = (s: number) => T + (1 - (s - lo) / (300 - lo)) * (H - T - B);
   const pts = entries.map((e, i) => `${x(i).toFixed(1)},${y(e.score).toFixed(1)}`);
   const best = Math.max(...scores);
-  const last = entries.length - 1;
   const every = Math.max(1, Math.ceil(entries.length / 4));
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`Scores over time: ${entries.map((e) => `${e.score} on ${day(e.date)}`).join(", ")}`}>

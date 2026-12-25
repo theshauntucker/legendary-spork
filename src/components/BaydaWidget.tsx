@@ -206,7 +206,7 @@ function trackCta(name: string) {
 }
 
 /** Screens with one job. The floating bubble sat on top of their main button. */
-const NO_BUBBLE = ["/login", "/signup", "/forgot-password", "/reset-password", "/upload", "/processing", "/for", "/download"];
+const NO_BUBBLE = ["/login", "/signup", "/forgot-password", "/reset-password", "/upload", "/processing", "/for", "/download", "/contact"];
 
 export default function BaydaWidget({ inIosApp = false }: { inIosApp?: boolean }) {
   const pathname = usePathname() || "/";

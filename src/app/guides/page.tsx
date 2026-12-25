@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import Footer from "@/components/Footer";
+import FinalCurtain from "@/components/stage/FinalCurtain";
 import {
   GUIDES,
   CATEGORY_LABELS,
@@ -144,7 +144,7 @@ export default function GuidesHubPage() {
           </p>
         </div>
       </div>
-      <Footer />
+      <FinalCurtain lead="scoring" />
     </main>
   );
 }

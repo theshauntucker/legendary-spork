@@ -38,6 +38,9 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
   const free = locked ? a.timelineNotes.findIndex((n) => !n.locked) : -1;
   const heroIdx = [openIdx, free, 0].find((i) => i >= 0 && frames[i]) ?? frames.findIndex(Boolean);
   const hero = heroIdx >= 0 ? frames[heroIdx] : undefined;
+  // One dancer in a wide shot is small on a phone, so close in on the circle.
+  // Groups are shown whole: the picture is the formation.
+  const zoom = /solo/i.test(a.entryType) ? 1.45 : /duo|duet|trio/i.test(a.entryType) ? 1.2 : 1;
   const rest = locked ? a.timelineNotes.filter((_, i) => i !== free) : a.timelineNotes;
 
   const line = `${kind || "Routine"}: ${a.totalScore} out of 300, ${award}`;
@@ -53,6 +56,8 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
     ageGroup: a.ageGroup,
     ...(named ? { dancerName: a.dancerName } : {}),
   })}`;
+
+  const Title = a.demo ? "h2" : "h1";
 
   if (!a.totalScore) {
     return (
@@ -76,7 +81,9 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
         )}
         <div className="rx-hero-copy">
           {locked && <span className="rx-tag mb-3 inline-block">Free sample</span>}
-          <h1 className="font-[family-name:var(--font-display)] text-[1.7rem] font-semibold leading-tight">{a.routineName}</h1>
+          {a.demo && <h1 className="rx-tag mb-3 inline-block">Sample dance score report</h1>}
+          {a.demo && <span className="rx-demo-tag mb-3 ml-2 inline-block">AI-generated dancer</span>}
+          <Title className="font-[family-name:var(--font-display)] text-[1.7rem] font-semibold leading-tight">{a.routineName}</Title>
           <p className="mt-1 text-[0.92rem] text-[#C9C6D2]">{[named ? a.dancerName : "", facts].filter(Boolean).join(" · ")}</p>
           <div className="mt-4 flex items-end justify-between gap-4">
             <p className="font-[family-name:var(--font-display)] text-[5.6rem] font-semibold leading-[0.92] tracking-[-0.04em] tabular-nums">
@@ -93,6 +100,9 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
 
       <div className="mt-5"><ScoreScale score={a.totalScore} /></div>
 
+      {a.demo ? (
+        <p className="rx-sub mt-5">This is a full report, start to finish. The dancer is AI-generated and the score is an example, so no real dancer is on show. Yours reads the same way, on your own frames.</p>
+      ) : (
       <div className="mt-5">
         <ReportActions
           videoId={a.id}
@@ -103,6 +113,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
           fileName={`${(a.routineName.replace(/[^a-zA-Z0-9 ]/g, "").trim() || "Routine").replace(/\s+/g, "-")}-RoutineX-Report.pdf`}
         />
       </div>
+      )}
 
       {a.justUnlocked && (
         <p className="mt-5 flex items-center gap-2.5 rounded-2xl bg-[#FBBF24]/10 px-4 py-3.5 text-[0.96rem] font-medium text-amber-100" role="status">
@@ -125,7 +136,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
         <>
           {free >= 0 && (
             <Section title="One note, open" sub="This is how every moment in the report reads.">
-              <OpenMoment note={a.timelineNotes[free]} frame={frames[free]} ratio={a.ratio} />
+              <OpenMoment note={a.timelineNotes[free]} frame={frames[free]} ratio={a.ratio} zoom={zoom} />
             </Section>
           )}
           <div className="mt-8">
@@ -155,7 +166,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
           title={locked ? "The other moments" : "The moments"}
           sub={locked ? `${rest.length} more notes, locked. The circled spots are from your video.` : a.frames?.length ? "Tap a frame to see it large." : "Times are from your video."}
         >
-          <Moments notes={rest} frames={a.frames} ratio={a.ratio} onLocked={goToUnlock} />
+          <Moments notes={rest} frames={a.frames} ratio={a.ratio} zoom={zoom} onLocked={goToUnlock} />
         </Section>
       )}
 
@@ -182,7 +193,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
         </div>
       </Section>
 
-      {!locked && (
+      {!locked && !a.demo && (
         <Section title="What's next">
           <div className="rx-list">
             <NextRow href={again} icon={<RefreshCw />} title="Score the next version" line="Film it again after some practice. The judges tell you what moved." />
@@ -200,8 +211,8 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
         </Section>
       )}
 
-      <AppStoreReviewLink />
-      <DeleteFrames videoId={a.id} />
+      {!a.demo && <AppStoreReviewLink />}
+      {!a.demo && <DeleteFrames videoId={a.id} />}
       <p className="rx-note mt-6 text-center">AI practice score, not an official competition score.</p>
 
       {locked && <SampleUnlockBar creditsRemaining={a.creditsRemaining ?? 0} />}
