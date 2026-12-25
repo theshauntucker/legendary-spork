@@ -26,7 +26,7 @@ function presentClosing(closing: string): string {
 
 // ── Fonts ────────────────────────────────────────────────────────────────────
 let fontsReady = false;
-function registerFonts() {
+export function registerFonts() {
   if (fontsReady) return;
   const base = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
   const local = path.join(process.cwd(), "public", "fonts");
@@ -53,8 +53,14 @@ function registerFonts() {
   fontsReady = true;
 }
 
+/** The X mark for dark pages: the bundled file, or the live one if it was not packed. */
+export function logoPath(): string {
+  const local = path.join(process.cwd(), "public", "sunset-x-on-dark.png");
+  return fs.existsSync(local) ? local : `${process.env.NEXT_PUBLIC_SITE_URL || "https://routinex.org"}/sunset-x-on-dark.png`;
+}
+
 // ── Palette ──────────────────────────────────────────────────────────────────
-const C = {
+export const C = {
   bg: "#09090B", panel: "#121214", panel2: "#18181B", line: "#27272A",
   text: "#FAFAFA", muted: "#A1A1AA", faint: "#71717A", label: "#C084FC",
   pink: "#EC4899", orange: "#F97316", gold: "#FBBF24", good: "#FBBF24", fix: "#F472B6",
@@ -79,7 +85,7 @@ const s = StyleSheet.create({
 });
 
 /** Sunset gradient as three stacked bars — react-pdf has no CSS gradients. */
-const GradBar = ({ width = 72 }: { width?: number }) => (
+export const GradBar = ({ width = 72 }: { width?: number }) => (
   <Svg width={width} height={3}>
     <Rect x={0} y={0} width={width * 0.4} height={3} fill={C.pink} />
     <Rect x={width * 0.38} y={0} width={width * 0.3} height={3} fill={C.orange} />
@@ -175,8 +181,7 @@ function SpotlightDoc({ row, report, imgs, sample = false }: { row: SpotlightRow
     return momentPrimitives(f.pose, m.annotations, f.w && f.h ? f.w / f.h : 16 / 9, true);
   };
   const frameW = PAGE_W - M * 2;
-  const logo = path.join(process.cwd(), "public", "sunset-x-on-dark.png");
-  const logoSrc = fs.existsSync(logo) ? logo : `${process.env.NEXT_PUBLIC_SITE_URL || "https://routinex.org"}/sunset-x-on-dark.png`;
+  const logoSrc = logoPath();
 
   return (
     <Document title={`RoutineX Spotlight — ${report.dancer.name}`} author="RoutineX" subject={report.headline}>

@@ -2,45 +2,42 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Check, Loader2, Clock, ShieldCheck } from "lucide-react";
-import { startCheckout, type CheckoutType } from "@/lib/checkout";
+import { Check, Loader2, LockOpen } from "lucide-react";
+import OfferPicker, { useOfferPrice } from "@/components/app/OfferPicker";
+import AskParent from "@/components/report/AskParent";
+import type { SampleSummaryProps } from "@/components/report/types";
+import { nextAward } from "@/lib/award";
+import { haptics } from "@/lib/haptics";
+import type { UserRole } from "@/lib/user-role";
 
-export interface SampleSummaryProps {
-  noteCount: number;
-  lockedNoteCount: number;
-  fixCount: number;
-  highImpactFixes: number;
-}
+export type { SampleSummaryProps };
 
 /**
  * The one ask on a free sample report: open the rest of it.
  *
- * Shown twice on a locked report — once right under the judge sheet and once
- * at the bottom — plus a slim bar pinned to the bottom of the screen. Every
- * button goes through startCheckout(), so the web pays with Stripe and the
- * iPhone app pays with Apple, and both land back on this report, open.
+ * Every payment goes through startCheckout(), so the web pays with Stripe and
+ * the iPhone app pays with Apple, and both land back on this report, open. A
+ * dancer without a card can hand it to a parent instead.
  */
 export default function SampleUnlock({
-  videoId,
-  dancerName,
-  sample,
-  creditsRemaining,
-  framesExpireAt,
-  id,
+  videoId, score, sample, creditsRemaining, framesExpireAt, asked, role, parentUrl, parentMessage,
 }: {
   videoId: string;
-  dancerName: string;
+  score: number;
   sample: SampleSummaryProps | null;
   creditsRemaining: number;
   framesExpireAt?: string | null;
-  id?: string;
+  asked?: { label: string; answer: string } | null;
+  role?: UserRole | null;
+  parentUrl?: string | null;
+  parentMessage: string;
 }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<CheckoutType | "credit" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [timeLeft, setTimeLeft] = useState<string | null>(null);
 
-  // Real deadline, not a marketing one: frames are deleted 24h after the run.
+  // A real deadline: the frames are deleted 24 hours after the run.
   useEffect(() => {
     if (!framesExpireAt) return;
     const end = new Date(framesExpireAt).getTime();
@@ -48,18 +45,24 @@ export default function SampleUnlock({
       const ms = end - Date.now();
       if (ms <= 0) return setTimeLeft(null);
       const h = Math.floor(ms / 3_600_000);
-      const m = Math.floor((ms % 3_600_000) / 60_000);
-      setTimeLeft(h > 0 ? `${h}h ${m}m` : `${m}m`);
+      const m = Math.max(1, Math.floor((ms % 3_600_000) / 60_000));
+      setTimeLeft(h > 0 ? `${h} ${h === 1 ? "hour" : "hours"}` : `${m} ${m === 1 ? "minute" : "minutes"}`);
     };
     tick();
     const t = setInterval(tick, 30_000);
     return () => clearInterval(t);
   }, [framesExpireAt]);
 
-  const useExistingCredit = async () => {
+  const show = () => {
+    haptics.success();
+    router.replace(`/analysis/${videoId}?unlocked=1`);
+    router.refresh();
+  };
+
+  const spendCredit = async () => {
     if (busy) return;
-    setBusy("credit");
-    setError(null);
+    setBusy(true);
+    setError("");
     try {
       const res = await fetch("/api/unlock-report", {
         method: "POST",
@@ -67,176 +70,91 @@ export default function SampleUnlock({
         body: JSON.stringify({ videoId }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data.ok) {
-        router.replace(`/analysis/${videoId}?unlocked=1`);
-        router.refresh();
-        return;
-      }
-      setError(data?.error || "Could not unlock the report. Nothing was charged.");
+      if (res.ok && data.ok) return show();
+      setError(data?.error || "The report didn't open. Nothing was used. Try again.");
     } catch {
-      setError("Network problem. Nothing was charged — try again.");
+      setError("The connection dropped. Nothing was used. Try again.");
     }
-    setBusy(null);
+    setBusy(false);
   };
 
-  const buy = async (type: CheckoutType) => {
-    if (busy) return;
-    setBusy(type);
-    setError(null);
-    const result = await startCheckout(type, { unlockVideoId: videoId });
-    if (!result.ok) {
-      if (!result.cancelled) setError(result.error);
-      setBusy(null);
-      return;
-    }
-    // Web: the browser is already on its way to Stripe and comes back to this
-    // report through /success. iPhone: the purchase is done — reload it open.
-    if (!result.redirected) {
-      router.replace(`/analysis/${videoId}?unlocked=1`);
-      router.refresh();
-    }
-  };
-
-  const who = dancerName && dancerName !== "Dancer" ? `${dancerName}'s` : "the";
+  const next = nextAward(score);
   const notes = sample?.lockedNoteCount ?? 0;
   const fixes = sample?.fixCount ?? 0;
-
+  const title =
+    next && next.points <= 4
+      ? `${next.points} ${next.points === 1 ? "point" : "points"} from ${next.label}. See what's holding it back`
+      : `See why it scored ${score}, and what to fix first`;
   const rows = [
-    notes > 0
-      ? `${notes} more timestamped ${notes === 1 ? "note" : "notes"} — what the judges saw at each circled moment`
-      : "Every timestamped note — what the judges saw at each circled moment",
-    fixes > 0
-      ? `${fixes} ${fixes === 1 ? "fix" : "fixes"} ranked by how much each one is worth, with a drill for each`
-      : "The fixes, ranked by how much each one is worth, with a drill for each",
-    "Written feedback from the panel on Technique, Performance, Choreography and Overall Impression",
-    "A PDF to hand to the teacher, and a place in the Season Tracker",
+    fixes > 0 ? `${fixes} fixes in order of points, with a drill for each` : "The fixes in order of points, with a drill for each",
+    notes > 0 ? `${notes} more judge notes on the circled moments` : "Every judge note on the circled moments",
+    "What the panel wrote on technique, performance and choreography",
+    "A PDF for the teacher or coach",
   ];
 
   return (
-    <div id={id} className="scroll-mt-24" data-print-hide>
-      <div className="rounded-2xl border border-gold-400/30 bg-gradient-to-br from-primary-600/20 via-accent-500/10 to-gold-500/15 p-5 sm:p-7">
-        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-gold-400">
-          <Lock className="h-3.5 w-3.5" />
-          Free sample report
-        </div>
-        <h2 className="mt-2 text-xl sm:text-2xl font-bold text-white">
-          You have the score. Unlock {who} full report to see why.
-        </h2>
-
-        <ul className="mt-4 space-y-2">
-          {rows.map((r) => (
-            <li key={r} className="flex items-start gap-2.5 text-sm text-surface-200 leading-relaxed">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-400" />
-              <span>{r}</span>
-            </li>
-          ))}
-        </ul>
-
-        {timeLeft && (
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-black/30 px-3 py-1.5 text-xs font-semibold text-gold-400">
-            <Clock className="h-3.5 w-3.5" />
-            The frames and circles are deleted for privacy in {timeLeft}
-          </div>
-        )}
-
-        {creditsRemaining > 0 ? (
-          <div className="mt-5">
-            <button
-              onClick={useExistingCredit}
-              disabled={!!busy}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-8 py-4 text-base font-bold text-white disabled:opacity-60"
-            >
-              {busy === "credit" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
-              Unlock with 1 credit
-            </button>
-            <p className="mt-2 text-xs text-surface-200">
-              You have {creditsRemaining} {creditsRemaining === 1 ? "credit" : "credits"} on your account.
-            </p>
-          </div>
-        ) : (
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <button
-              onClick={() => buy("single")}
-              disabled={!!busy}
-              className="rounded-2xl border border-white/15 bg-white/5 p-4 text-left hover:bg-white/10 transition-colors disabled:opacity-60"
-            >
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary-300">This report</p>
-              <p className="mt-1 text-2xl font-extrabold text-white">$1.99</p>
-              <p className="mt-1 text-xs text-surface-200 leading-relaxed">Unlock this one report. One-time.</p>
-              <span className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-sm font-bold text-white">
-                {busy === "single" && <Loader2 className="h-4 w-4 animate-spin" />}
-                Unlock — $1.99
-              </span>
-            </button>
-
-            <button
-              onClick={() => buy("subscription")}
-              disabled={!!busy}
-              className="relative rounded-2xl border border-gold-400/50 bg-gradient-to-br from-primary-600/30 to-accent-500/20 p-4 text-left hover:opacity-95 transition-opacity disabled:opacity-60"
-            >
-              <span className="absolute -top-2.5 left-4 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                Best value
-              </span>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-gold-400">Season Member</p>
-              <p className="mt-1 text-2xl font-extrabold text-white">
-                $4.99<span className="text-sm font-semibold text-surface-200">/mo</span>
-              </p>
-              <p className="mt-1 text-xs text-surface-200 leading-relaxed">
-                This report + 3 more every month. Practice plans included. Renews monthly until you cancel.
-              </p>
-              <span className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-4 py-2.5 text-sm font-bold text-white">
-                {busy === "subscription" && <Loader2 className="h-4 w-4 animate-spin" />}
-                Unlock + join
-              </span>
-            </button>
-
-            <button
-              onClick={() => buy("pack")}
-              disabled={!!busy}
-              className="rounded-2xl border border-white/15 bg-white/5 p-4 text-left hover:bg-white/10 transition-colors disabled:opacity-60"
-            >
-              <p className="text-[11px] font-bold uppercase tracking-wider text-primary-300">Competition Pack</p>
-              <p className="mt-1 text-2xl font-extrabold text-white">$9.99</p>
-              <p className="mt-1 text-xs text-surface-200 leading-relaxed">This report + 4 more. No subscription. Never expire.</p>
-              <span className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-sm font-bold text-white">
-                {busy === "pack" && <Loader2 className="h-4 w-4 animate-spin" />}
-                Unlock + 4 more
-              </span>
-            </button>
-          </div>
-        )}
-
-        {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
-
-        <p className="mt-4 flex items-start gap-2 text-xs text-surface-200/80 leading-relaxed">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-400" />
-          The report opens the second payment clears. Your video never left your phone. If something in the report is off, email us and we credit your account.
+    <section id="unlock" className="rx-card rx-card-lit rx-pad scroll-mt-24" aria-label="Open the full report" data-print-hide>
+      <h2 className="rx-h2 !text-[1.6rem]">{title}</h2>
+      {asked && (
+        <p className="mt-3 rounded-2xl bg-white/[0.06] px-4 py-3 text-[0.95rem] leading-relaxed text-[#ECEAF1]">
+          You asked: <span className="font-semibold text-white">{asked.label}</span> {asked.answer}
         </p>
+      )}
+      <ul className="mt-4 space-y-2">
+        {rows.map((r) => (
+          <li key={r} className="flex items-start gap-2.5 text-[0.96rem] leading-snug text-[#E3E1E9]">
+            <Check className="mt-0.5 h-[1.1rem] w-[1.1rem] shrink-0 text-[#FBBF24]" aria-hidden /> {r}
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-5">
+        {creditsRemaining > 0 ? (
+          <>
+            <button type="button" onClick={spendCredit} disabled={busy} className="rx-btn rx-btn-main rx-block">
+              {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Opening" /> : <><LockOpen className="h-5 w-5" aria-hidden /> Open it with 1 report</>}
+            </button>
+            <p className="rx-note mt-2 text-center">You have {creditsRemaining} {creditsRemaining === 1 ? "report" : "reports"} on your account.</p>
+            {error && <p role="alert" className="mt-3 text-center text-sm text-rose-200">{error}</p>}
+          </>
+        ) : (
+          <OfferPicker mode="unlock" unlockVideoId={videoId} onDone={show}>
+            {parentUrl && role !== "parent" && role !== "coach" && (
+              <AskParent videoId={videoId} url={parentUrl} message={parentMessage} main={role === "dancer"} />
+            )}
+          </OfferPicker>
+        )}
       </div>
+
+      <p className="rx-note mt-4 text-center">
+        {timeLeft ? `The circled frames are deleted for privacy in ${timeLeft}. ` : ""}Something off in the report? Email us and we credit your account.
+      </p>
+    </section>
+  );
+}
+
+/** The bar at the bottom of a locked report. Steps aside while the offer itself is on screen. */
+export function SampleUnlockBar({ creditsRemaining }: { creditsRemaining: number }) {
+  const [offerVisible, setOfferVisible] = useState(false);
+  const price = useOfferPrice();
+  useEffect(() => {
+    const el = document.getElementById("unlock");
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setOfferVisible(e.isIntersecting), { rootMargin: "0px 0px -20% 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div className="rx-unlock-bar" data-hidden={offerVisible || undefined} aria-hidden={offerVisible} data-print-hide>
+      <button type="button" tabIndex={offerVisible ? -1 : 0} onClick={goToUnlock} className="rx-btn rx-btn-main rx-block">
+        <LockOpen className="h-[1.15rem] w-[1.15rem]" aria-hidden /> {creditsRemaining > 0 ? "Open the full report" : `Full report from ${price("single")}`}
+      </button>
     </div>
   );
 }
 
-/** Slim bar pinned to the bottom of a locked report. Scrolls to the prices. */
-export function SampleUnlockBar({ targetId, creditsRemaining }: { targetId: string; creditsRemaining: number }) {
-  return (
-    <div
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#09090B]/95 backdrop-blur pl-4 pr-[4.9rem] py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-      data-print-hide
-    >
-      <div className="mx-auto flex max-w-4xl items-center justify-between gap-3">
-        <div className="hidden min-w-0 sm:block">
-          <p className="truncate text-sm font-bold text-white">Free sample report</p>
-          <p className="truncate text-xs text-surface-200">The notes, fixes and feedback are locked</p>
-        </div>
-        <a
-          href={`#${targetId}`}
-          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-5 py-3 text-sm font-bold text-white"
-        >
-          <Lock className="h-3.5 w-3.5" />
-          {creditsRemaining > 0 ? "Unlock the full report with 1 credit" : "Unlock the full report — from $1.99"}
-        </a>
-      </div>
-    </div>
-  );
+/** Scroll to the offer. Used by every locked note, fix and category. */
+export function goToUnlock() {
+  haptics.tap();
+  document.getElementById("unlock")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }

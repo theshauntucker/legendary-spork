@@ -12,8 +12,9 @@
  * you don't advertise the App Store to someone already in the app.
  */
 
-export const APP_STORE_URL =
-  "https://apps.apple.com/us/app/routinex-dance-cheer-ai/id6763345348";
+import { APP_STORE_URL } from "@/lib/app-store";
+
+export { APP_STORE_URL };
 
 export default function AppStoreBadge({
   variant = "black",

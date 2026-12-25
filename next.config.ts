@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/spotlight/process": ["./public/fonts/**", "./public/sunset-x-on-dark.png"],
     "/api/spotlight/pdf": ["./public/fonts/**", "./public/sunset-x-on-dark.png"],
+    "/api/report-pdf": ["./public/fonts/**", "./public/sunset-x-on-dark.png"],
+    "/api/score-card/[token]": ["./public/fonts/**"],
   },
   experimental: {
     serverActions: {

@@ -18,6 +18,7 @@ import {
   notifyWebhookError,
 } from "@/lib/notifications";
 import { sendWelcomeOnce } from "@/lib/welcome";
+import { openPurchasedReport } from "@/lib/parent-checkout";
 import { runAfter } from "@/lib/background";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -707,6 +708,10 @@ export async function POST(request: NextRequest) {
           );
         }
 
+        // Bought from a locked report: open it even if they never come back to
+        // the site after paying.
+        await openPurchasedReport(serviceClient, userId, session.metadata);
+
         await fulfillReferralOnPayment(serviceClient, userId, session.id, session.amount_total || 499);
 
         if (referralCode) {
@@ -775,6 +780,7 @@ export async function POST(request: NextRequest) {
         try {
           const { applied } = await applyPaymentCredits(serviceClient, session.id);
           if (applied) console.log(`Webhook: Applied pending credits for ${userId}`);
+          await openPurchasedReport(serviceClient, userId, session.metadata);
           await fulfillReferralOnPayment(serviceClient, userId, session.id, session.amount_total || 0);
         } catch (err) {
           console.error("Webhook: Credit recovery failed:", {
@@ -864,6 +870,10 @@ export async function POST(request: NextRequest) {
     console.log(
       `Webhook: Granted ${creditsToGrant} credits to ${userId} (${paymentType})`
     );
+
+    // Bought from a locked report (by the dancer, or by a parent from a signed
+    // link): spend one of those credits on opening it.
+    await openPurchasedReport(serviceClient, userId, session.metadata);
 
     // Attribute revenue to affiliate if referral code present
     if (referralCode) {

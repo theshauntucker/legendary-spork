@@ -25,6 +25,8 @@ import {
   purchaseNative,
   submitReceiptToServer,
   markPurchaseFulfilled,
+  rememberUnlock,
+  forgetUnlock,
 } from "./native-iap";
 import { webTypeToIapProductId } from "./iap-products";
 
@@ -39,7 +41,7 @@ export type CheckoutType =
 
 export type CheckoutResult =
   | { ok: true; redirected: boolean }
-  | { ok: false; error: string; cancelled?: boolean };
+  | { ok: false; error: string; cancelled?: boolean; /** Waiting for a parent's approval (Ask to Buy). */ pending?: boolean };
 
 export async function startCheckout(
   type: CheckoutType,
@@ -48,9 +50,14 @@ export async function startCheckout(
   // ── iOS native path ──────────────────────────────────────────────────────
   if (isIosShell()) {
     const productId = webTypeToIapProductId(type);
+    // Kept until the report is really open, so a purchase that is approved or
+    // confirmed later still opens the report it was made for.
+    if (options?.unlockVideoId) rememberUnlock(options.unlockVideoId, productId);
     const purchase = await purchaseNative(productId);
     if (!purchase.ok) {
-      return { ok: false, error: purchase.error, cancelled: purchase.cancelled };
+      const charged = /went through/i.test(purchase.error);
+      if (!purchase.pending && !charged) forgetUnlock();
+      return { ok: false, error: purchase.error, cancelled: purchase.cancelled, pending: purchase.pending };
     }
     const fulfilled = await submitReceiptToServer({
       receipt: purchase.receipt,
@@ -78,11 +85,12 @@ export async function startCheckout(
     // offers a one-tap "Unlock with 1 credit", so the purchase is never lost.
     if (options?.unlockVideoId) {
       try {
-        await fetch("/api/unlock-report", {
+        const res = await fetch("/api/unlock-report", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ videoId: options.unlockVideoId }),
         });
+        if (res.ok) forgetUnlock();
       } catch {
         /* report page retries */
       }

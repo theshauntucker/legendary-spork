@@ -170,13 +170,13 @@ export default function DancerAutocomplete({
 
   // Always render a plain <input> so non-studio users get the exact same UX
   // as before. The roster dropdown only shows if the user is a studio member.
-  const baseInputClass =
-    "w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors disabled:opacity-50";
+  const baseInputClass = "rx-field disabled:opacity-50";
 
   return (
     <div className={`relative ${className ?? ""}`} ref={containerRef}>
       <input
         ref={inputRef}
+        id="dancer"
         type="text"
         value={value.displayName}
         onChange={(e) => {
@@ -187,7 +187,7 @@ export default function DancerAutocomplete({
           setOpen(true);
         }}
         onFocus={() => setOpen(true)}
-        placeholder="e.g., Emma R."
+        placeholder="Emma"
         disabled={disabled}
         className={baseInputClass}
         autoComplete="off"

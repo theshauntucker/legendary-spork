@@ -1,231 +1,180 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Loader2, CheckCircle, Video, BarChart3, Cpu, RotateCcw } from "lucide-react";
-import RoutineXLogo from "@/components/RoutineXLogo";
+import { Check, Loader2, RotateCcw } from "lucide-react";
+import GetTheApp from "@/components/app/GetTheApp";
 import WaitRoomPrompt from "@/components/WaitRoomPrompt";
+import { haptics } from "@/lib/haptics";
 
-const stages = [
-  { key: "uploaded", label: "Frames received", icon: Video },
-  { key: "processing", label: "Three judges are scoring your routine", icon: Cpu },
-  { key: "ready", label: "Building your report", icon: Cpu },
-  { key: "analyzed", label: "Report ready", icon: BarChart3 },
-];
+type Status = "processing" | "ready" | "uploaded" | "analyzed" | "error";
 
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** The wait: their own frame under the light, what is happening, one question. */
 export default function ProcessingPage() {
-  const params = useParams();
   const router = useRouter();
-  const videoId = params.id as string;
+  const videoId = useParams().id as string;
 
-  const [status, setStatus] = useState("processing");
-  const [analysisId, setAnalysisId] = useState<string | null>(null);
-  const [stuckMinutes, setStuckMinutes] = useState(0);
-  const [retrying, setRetrying] = useState(false);
+  const [status, setStatus] = useState<Status>("processing");
   const [queued, setQueued] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const [still, setStill] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState("");
+  const [run, setRun] = useState(0);
+  const opened = useRef(false);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    const startedAt = Date.now();
+    try {
+      setStill(sessionStorage.getItem(`rx_still_${videoId}`));
+    } catch {
+      /* private mode, or opened on another device */
+    }
+  }, [videoId]);
 
-    const checkStatus = async () => {
+  useEffect(() => {
+    const startedAt = Date.now();
+    let stop = false;
+
+    const check = async () => {
       try {
         const res = await fetch(`/api/videos/${videoId}/status`);
-        if (!res.ok) return;
-
+        if (!res.ok || stop) return;
         const data = await res.json();
-        setStatus(data.status);
-        setQueued(Boolean(data.retryQueued));
+        setQueued(!!data.retryQueued);
 
         if (data.status === "analyzed" && data.analysisId) {
-          setAnalysisId(data.analysisId);
-          clearInterval(interval);
-          setTimeout(() => {
-            router.push(`/analysis/${videoId}`);
-          }, 2000);
+          if (opened.current) return;
+          opened.current = true;
+          stop = true;
+          setStatus("analyzed");
+          haptics.success();
+          setTimeout(() => router.push(`/analysis/${videoId}`), 1100);
         } else if (data.status === "error") {
-          // Queued videos keep polling (slowly) — the cron will finish them.
-          if (!data.retryQueued) clearInterval(interval);
-        } else if (data.status === "processing") {
-          const elapsedMs = Date.now() - startedAt;
-          const elapsed = Math.floor(elapsedMs / 60000);
-          setStuckMinutes(elapsed);
-
-          if (elapsedMs > 6 * 60 * 1000) {
+          setStatus("error");
+          // A queued routine keeps being checked: the cron finishes it.
+          if (!data.retryQueued) stop = true;
+        } else {
+          setStatus(data.status);
+          if (Date.now() - startedAt > 6 * 60 * 1000) {
             setStatus("error");
-            clearInterval(interval);
+            stop = true;
           }
         }
       } catch {
-        // Silently retry
+        /* offline for a moment: the next check picks it up */
       }
     };
 
-    checkStatus();
-    interval = setInterval(checkStatus, 3000);
+    void check();
+    const poll = setInterval(() => (stop ? clearInterval(poll) : void check()), 3000);
+    const tick = setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => {
+      stop = true;
+      clearInterval(poll);
+      clearInterval(tick);
+    };
+  }, [videoId, router, run]);
 
-    return () => clearInterval(interval);
-  }, [videoId, router]);
-
-  const handleRetry = useCallback(async () => {
+  const retry = useCallback(async () => {
     setRetrying(true);
+    setRetryError("");
     try {
       const res = await fetch(`/api/videos/${videoId}/retry`, { method: "POST" });
       if (res.ok) {
         setStatus("processing");
-        setStuckMinutes(0);
-        // Restart polling by reloading
-        window.location.reload();
+        setQueued(false);
+        setSeconds(0);
+        setRun((n) => n + 1);
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Retry failed. Please try uploading again.");
+        setRetryError(data.error || "That didn't start. Pick the video again and we'll score it fresh.");
       }
     } catch {
-      alert("Network error. Please try again.");
+      setRetryError("The connection dropped. Check it and try again.");
     } finally {
       setRetrying(false);
     }
   }, [videoId]);
 
-  const currentStageIndex = stages.findIndex((s) => s.key === status);
+  const done = status === "analyzed";
+  const failed = status === "error" && !queued;
+  const working = !done && !failed && !queued;
+
+  const title = done ? "Your report is ready" : queued ? "You're in the queue" : failed ? "This one didn't finish" : "The judges are scoring";
+  const line = done
+    ? "Opening it now."
+    : queued
+      ? "The judges are busy. Your routine is safe and gets scored automatically. We'll email you when the report is ready, so you can close this."
+      : failed
+        ? "Something went wrong while scoring. Nothing extra was used from your account."
+        : seconds >= 180
+          ? "Longer routines take a few extra minutes. It still opens here by itself."
+          : "Usually 1 to 3 minutes. It opens here by itself, and we email you when it's ready.";
+
+  const steps = [
+    { label: "Still frames received", state: "done" },
+    { label: "Three judges scoring technique, performance and choreography", state: done ? "done" : working ? "now" : "next" },
+    { label: "Your report", state: done ? "done" : "next" },
+  ] as const;
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      {/* The wait is 1-3 minutes of dead air. Fill it with one good question. */}
-      {status === "processing" && <WaitRoomPrompt videoId={videoId} />}
+    <div className="rx-screen">
+      <h1 className="rx-h1" aria-live="polite">{title}</h1>
+      <p className="rx-sub mt-2.5">{line}</p>
 
-      <div className="fixed inset-0 -z-10">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent-500/10 rounded-full blur-3xl" />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md text-center"
-      >
-        <a href="/" className="inline-flex justify-center mb-8">
-          <RoutineXLogo size="md" />
-        </a>
-
-        {/* Main spinner / check */}
-        <div className="mb-8">
-          {status === "analyzed" ? (
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={{ type: "spring", duration: 0.5 }}
-            >
-              <CheckCircle className="mx-auto h-20 w-20 text-green-400" />
-            </motion.div>
-          ) : status === "error" && !queued ? (
-            <div className="mx-auto h-20 w-20 rounded-full bg-red-500/10 flex items-center justify-center">
-              <span className="text-3xl">!</span>
-            </div>
-          ) : (
-            <Loader2 className="mx-auto h-20 w-20 text-primary-400 animate-spin" />
-          )}
+      {!failed && (
+        <div className="rx-card rx-card-lit mt-6">
+          <div className="rx-scan" data-still={still ? "" : undefined} data-idle={done || queued || undefined}>
+            {still ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={still} alt="A still from the routine being scored" />
+            ) : (
+              <span className="flex h-full items-center justify-center">
+                <Image src="/sunset-x.png" alt="" width={92} height={92} />
+              </span>
+            )}
+          </div>
+          <ol className="rx-pad space-y-3.5">
+            {steps.map((s) => (
+              <li key={s.label} className="flex items-start gap-3 text-[0.96rem] leading-snug">
+                <span className="mt-px flex h-6 w-6 shrink-0 items-center justify-center">
+                  {s.state === "done" ? (
+                    <Check className="h-5 w-5 text-[#FBBF24]" aria-hidden />
+                  ) : s.state === "now" ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-[#F472B6]" aria-hidden />
+                  ) : (
+                    <span className="h-2 w-2 rounded-full bg-white/25" />
+                  )}
+                </span>
+                <span className={s.state === "next" ? "text-[#85838F]" : "text-white"}>{s.label}</span>
+                {s.state === "now" && <span className="ml-auto shrink-0 tabular-nums text-[#A9A7B2]">{clock(seconds)}</span>}
+              </li>
+            ))}
+          </ol>
         </div>
+      )}
 
-        <h1 className="text-2xl font-bold font-[family-name:var(--font-display)] mb-2">
-          {status === "analyzed"
-            ? "Your Report Is Ready"
-            : status === "error" && queued
-            ? "The Judges Are Backed Up"
-            : status === "error"
-            ? "Something Went Wrong"
-            : "The Judges Are Scoring Your Routine"}
-        </h1>
+      {failed && (
+        <div className="mt-6 space-y-3">
+          <button type="button" onClick={retry} disabled={retrying} className="rx-btn rx-btn-main rx-block">
+            {retrying ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Starting again" /> : <><RotateCcw className="h-5 w-5" aria-hidden /> Score it again</>}
+          </button>
+          <Link href="/upload" className="rx-btn rx-btn-quiet rx-block">Pick another video</Link>
+          {retryError && <p role="alert" className="text-center text-sm text-rose-200">{retryError}</p>}
+        </div>
+      )}
 
-        <p className="text-surface-200 mb-8">
-          {status === "analyzed"
-            ? "Opening it now..."
-            : status === "error" && queued
-            ? "Your routine is safely in the queue and will be scored automatically. We'll email you the moment your report is ready — you can close this page."
-            : status === "error"
-            ? "There was an issue processing your video. You can retry or re-upload."
-            : stuckMinutes >= 3
-            ? "Still scoring — longer routines take a few extra minutes. No need to refresh. Your report opens here by itself, and we email it to you too."
-            : "Hang tight — this takes 1 to 3 minutes. Stay on this page and your report opens by itself."}
-        </p>
-
-        {status === "processing" && (
-          <div className="-mt-4 mb-8 space-y-1 text-xs text-surface-200/80">
-            <p>Need to go? That&apos;s fine. We&apos;ll email you the moment it&apos;s ready.</p>
-            <p>Your video is still on your phone. Only still frames were sent.</p>
-          </div>
-        )}
-
-        {/* Stage progress */}
-        {(status !== "error" || queued) && (
-          <div className="glass rounded-2xl p-6 text-left space-y-4">
-            {stages.map((stage, i) => {
-              const isComplete = i < currentStageIndex || status === "analyzed";
-              const isCurrent = i === currentStageIndex && status !== "analyzed";
-              const StageIcon = stage.icon;
-
-              return (
-                <div key={stage.key} className="flex items-center gap-3">
-                  <div
-                    className={`shrink-0 flex h-8 w-8 items-center justify-center rounded-full ${
-                      isComplete
-                        ? "bg-green-500/20"
-                        : isCurrent
-                        ? "bg-primary-500/20"
-                        : "bg-white/5"
-                    }`}
-                  >
-                    {isComplete ? (
-                      <CheckCircle className="h-4 w-4 text-green-400" />
-                    ) : isCurrent ? (
-                      <Loader2 className="h-4 w-4 text-primary-400 animate-spin" />
-                    ) : (
-                      <StageIcon className="h-4 w-4 text-surface-200" />
-                    )}
-                  </div>
-                  <span
-                    className={`text-sm ${
-                      isComplete
-                        ? "text-green-400"
-                        : isCurrent
-                        ? "text-white font-medium"
-                        : "text-surface-200"
-                    }`}
-                  >
-                    {stage.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Error actions */}
-        {status === "error" && !queued && (
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-6">
-            <button
-              onClick={handleRetry}
-              disabled={retrying}
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 to-accent-500 px-6 py-3 font-semibold text-white hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              {retrying ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <RotateCcw className="h-4 w-4" />
-              )}
-              {retrying ? "Retrying..." : "Retry Analysis"}
-            </button>
-            <a
-              href="/upload"
-              className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 font-semibold text-white hover:bg-white/5 transition-colors"
-            >
-              Re-upload Video
-            </a>
-          </div>
-        )}
-      </motion.div>
+      {(working || queued) && (
+        <div className="mt-5 space-y-4">
+          <WaitRoomPrompt videoId={videoId} />
+          <GetTheApp from="waiting" line="Same login. This report will be there too." />
+          <p className="rx-note text-center">Your video is still on your device. Only still frames were sent.</p>
+        </div>
+      )}
     </div>
   );
 }

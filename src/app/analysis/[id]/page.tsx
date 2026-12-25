@@ -3,7 +3,12 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { isSeasonMember } from "@/lib/practice-plan";
 import { getUserCredits, unlockSampleReport } from "@/lib/credits";
 import { isLockedSample, redactForSample, type SampleSummary } from "@/lib/sample-report";
+import { isNativeIosShell } from "@/lib/native-shell";
+import { signLink } from "@/lib/signed-link";
+import { readRole } from "@/lib/user-role";
+import { waitRoomChoice } from "@/lib/wait-room";
 import AnalysisReport from "./AnalysisReport";
+import type { AnalysisData } from "@/components/report/types";
 import type { Milestone } from "@/components/MilestoneCelebration";
 
 function formatDurationFromSeconds(seconds: number | undefined): string {
@@ -13,8 +18,8 @@ function formatDurationFromSeconds(seconds: number | undefined): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-// Fallback for when no analysis data exists
-function generateFallbackAnalysis(id: string) {
+// No such report on this account. The page says so (a zero score is its cue).
+function generateFallbackAnalysis(id: string): AnalysisData {
   return {
     id,
     routineName: "Routine",
@@ -25,15 +30,9 @@ function generateFallbackAnalysis(id: string) {
     duration: "—",
     totalScore: 0,
     awardLevel: "Pending",
-    judgeScores: [
-      { category: "Technique", max: 35, judges: [0, 0, 0], avg: 0, feedback: "Analysis not yet available. Please re-upload your routine." },
-      { category: "Performance", max: 35, judges: [0, 0, 0], avg: 0, feedback: "Analysis not yet available." },
-      { category: "Choreography", max: 20, judges: [0, 0, 0], avg: 0, feedback: "Analysis not yet available." },
-      { category: "Overall Impression", max: 10, judges: [0, 0, 0], avg: 0, feedback: "Analysis not yet available." },
-    ],
+    judgeScores: [],
     timelineNotes: [],
     improvementPriorities: [],
-    competitionComparison: { yourScore: 0, avgRegional: 261, top10Threshold: 282, top5Threshold: 288 },
   };
 }
 
@@ -50,7 +49,7 @@ export default async function AnalysisPage({
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) redirect("/login");
+  if (!user) redirect(`/login?redirect=${encodeURIComponent(`/analysis/${id}`)}`);
 
   // Use service client for data reads (bypasses RLS issues)
   const serviceClient = await createServiceClient();
@@ -63,7 +62,8 @@ export default async function AnalysisPage({
     .eq("user_id", user.id)
     .single();
 
-  let analysisData;
+  const inIosApp = await isNativeIosShell();
+  let analysisData: AnalysisData;
 
   if (video) {
     if (video.status !== "analyzed") {
@@ -113,6 +113,25 @@ export default async function AnalysisPage({
       // Detect if analysis was done by AI or simulated
       const analysisMethod = (preprocessMeta?.analyzedWithAI === true) ? "ai" as const : "simulated" as const;
 
+      // Upright or wide: the report lays the two out differently.
+      const [w, h] = String(preprocessMeta?.resolution ?? "").split("x").map(Number);
+
+      // What they said they wanted to know while it was being scored.
+      const { data: askedRow } = await serviceClient
+        .from("feedback_notes")
+        .select("choice")
+        .eq("user_id", user.id)
+        .eq("video_id", video.id)
+        .eq("kind", "pre_analysis")
+        .not("choice", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      const base = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
+      const scoreToken = signLink("score", video.id);
+      const parentToken = locked ? signLink("parent", video.id) : null;
+
       // Build signed URLs for saved frames
       const rawFrames = (preprocessMeta?.frames ?? []) as Array<{ timestamp: number; label: string; path: string }>;
       const frameUrls: Array<{ timestamp: number; label: string; url: string }> = [];
@@ -126,11 +145,19 @@ export default async function AnalysisPage({
       }
 
       analysisData = {
-        practicePlanStatus: "none" as string,
-        isSeasonMember: false as boolean,
-        showReviewPrompt: false as boolean,
-        milestones: [] as Milestone[],
-        shareLine: "" as string,
+        practicePlanStatus: "none",
+        isSeasonMember: false,
+        showReviewPrompt: false,
+        milestones: [],
+        inIosApp,
+        ratio: w > 0 && h > 0 ? w / h : undefined,
+        asked: waitRoomChoice(askedRow?.choice),
+        role: readRole(user.user_metadata),
+        links: {
+          score: scoreToken ? `${base}/s/${scoreToken}` : null,
+          card: scoreToken ? `/api/score-card/${scoreToken}` : null,
+          parent: parentToken ? `${base}/for/${parentToken}` : null,
+        },
         id: video.id,
         routineName: video.routine_name,
         dancerName: video.dancer_name || "Dancer",
@@ -143,7 +170,6 @@ export default async function AnalysisPage({
         judgeScores: analysis.judge_scores,
         timelineNotes: analysis.timeline_notes,
         improvementPriorities: analysis.improvement_priorities,
-        competitionComparison: analysis.competition_comparison,
         progression: analysis.progression ?? null,
         analysisMethod,
         frames: frameUrls,
@@ -189,16 +215,17 @@ export default async function AnalysisPage({
         | { isPersonalBest?: boolean; submissionNumber?: number; awardLevelChanged?: boolean; direction?: string; totalDelta?: number; baselineAwardLevel?: string }
         | null;
       const award = String(analysisData.awardLevel || "");
-      const dancer = analysisData.dancerName || "Our dancer";
+      const named = analysisData.dancerName !== "Dancer";
+      const dancer = named ? analysisData.dancerName : "This routine";
       const milestones: Milestone[] = [];
 
       if (/diamond/i.test(award)) {
         milestones.push({
           key: "diamond_first",
           eyebrow: "Top of the board",
-          title: "That's a Diamond.",
+          title: "That's a Diamond",
           stat: `${analysisData.totalScore}/300`,
-          body: `Only the cleanest routines land here. ${dancer} earned every point of it.`,
+          body: "Only the cleanest routines land here. Every point of it was earned.",
           ask: "review",
         });
       }
@@ -209,7 +236,7 @@ export default async function AnalysisPage({
           eyebrow: "Level up",
           title: `${progression.baselineAwardLevel || "Last time"} → ${award}`,
           stat: progression.totalDelta ? `+${progression.totalDelta} pts` : undefined,
-          body: "A whole award level, on the same routine. That's not luck — that's the work showing up.",
+          body: "A whole award level up. That's the work showing.",
           ask: "share",
         });
       }
@@ -218,9 +245,9 @@ export default async function AnalysisPage({
         milestones.push({
           key: "personal_best",
           eyebrow: "Personal best",
-          title: `${dancer}'s highest score yet.`,
+          title: named ? `${dancer}'s highest score yet` : "The highest score yet",
           stat: `${analysisData.totalScore}/300`,
-          body: "Every rep between those two uploads is in this number. Go tell somebody.",
+          body: "Every rep since the last run is in this number.",
           ask: "share",
         });
       }
@@ -229,8 +256,8 @@ export default async function AnalysisPage({
         milestones.push({
           key: "three_analyses",
           eyebrow: "Three routines in",
-          title: "You're running a real season.",
-          body: "Most parents stop at one. You're tracking progress like a coach does.",
+          title: "Now there's a season to look at",
+          body: "Three scores show a direction, and that's what a coach watches.",
           ask: "refer",
         });
       }
@@ -239,8 +266,8 @@ export default async function AnalysisPage({
         milestones.push({
           key: "first_report",
           eyebrow: "Your first report",
-          title: "Three judges just scored your routine.",
-          body: "Before you close it — what's the one thing in here you didn't expect?",
+          title: "Three judges just scored your routine",
+          body: "What's the one thing in here you didn't expect?",
           ask: "feedback",
         });
       }
@@ -258,8 +285,6 @@ export default async function AnalysisPage({
       const unseen = milestones.filter((m) => !seen.has(m.key));
 
       analysisData.milestones = unseen;
-      analysisData.shareLine = `${dancer} scored ${analysisData.totalScore}/300 — ${award}`;
-
       // One popup per report. A celebration outranks the star prompt — the
       // review ask will still be waiting on the next report, it never expires.
       if (unseen.length) analysisData.showReviewPrompt = false;

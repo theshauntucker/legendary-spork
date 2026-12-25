@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { bootNativeIap, isIosShell, recoverPendingPurchases } from "@/lib/native-iap";
+import { useRouter } from "next/navigation";
+import { PURCHASES_UPDATED_EVENT, bootNativeIap, isIosShell, recoverPendingPurchases } from "@/lib/native-iap";
 
 /**
  * Pre-warms the StoreKit (cdv-purchase) store at app boot so the
@@ -32,6 +33,17 @@ import { bootNativeIap, isIosShell, recoverPendingPurchases } from "@/lib/native
  * fixes #2 (initialize errors are captured and surfaced).
  */
 export default function NativeIapBoot() {
+  const router = useRouter();
+
+  // A purchase was confirmed with no buy button waiting (a parent approved it,
+  // or the start-up sweep finished one): show the new credits or open report.
+  useEffect(() => {
+    if (!isIosShell()) return;
+    const onUpdated = () => router.refresh();
+    window.addEventListener(PURCHASES_UPDATED_EVENT, onUpdated);
+    return () => window.removeEventListener(PURCHASES_UPDATED_EVENT, onUpdated);
+  }, [router]);
+
   useEffect(() => {
     if (!isIosShell()) return;
     // Fire and forget — bootNativeIap never throws, only logs. It also

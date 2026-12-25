@@ -83,7 +83,13 @@ export function isIosShell(): boolean {
 /** Outcome of a native IAP purchase attempt. */
 export type IapPurchaseResult =
   | { ok: true; receipt: string; jws: string; transactionId: string; productId: string }
-  | { ok: false; error: string; cancelled: boolean };
+  | {
+      ok: false;
+      error: string;
+      cancelled: boolean;
+      /** Ask to Buy: the request went to a parent. Nothing is charged yet. */
+      pending?: boolean;
+    };
 
 /** Outcome of a native IAP restore attempt. */
 export type IapRestoreResult =
@@ -94,6 +100,62 @@ export type IapRestoreResult =
 // app session. We track init status so subsequent purchases reuse the
 // same store instance.
 let storeInitialized: Promise<void> | null = null;
+
+/** Products with a payment sheet open right now. purchaseNative() owns their
+ *  result; the store-wide listener below leaves them alone. */
+const inFlight = new Set<string>();
+
+/** Fired on window after a purchase was confirmed outside a buy button (a
+ *  parent approved it later, or a start-up sweep finished an old one). */
+export const PURCHASES_UPDATED_EVENT = "rx:purchases-updated";
+
+/* ────────────────────────────────────────────────────────────────────────
+ * Which locked report a purchase was for
+ *
+ * A teenager's purchase usually needs a parent's approval (Ask to Buy), which
+ * can come minutes or days later, long after this page is gone. Without this,
+ * the credit landed on the account and the report they bought it for stayed
+ * locked. Remember it, and open it when the purchase really arrives.
+ * ──────────────────────────────────────────────────────────────────────── */
+const UNLOCK_KEY = "routinex.iap.unlock.v1";
+const UNLOCK_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+export function rememberUnlock(videoId: string, productId: string): void {
+  try {
+    localStorage.setItem(UNLOCK_KEY, JSON.stringify({ videoId, productId, at: Date.now() }));
+  } catch {
+    /* private mode: the report page still offers "Unlock with 1 credit" */
+  }
+}
+
+export function forgetUnlock(): void {
+  try {
+    localStorage.removeItem(UNLOCK_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Open the remembered report if one of these purchases was the one for it. */
+async function openRememberedReport(productIds: Set<string>): Promise<void> {
+  try {
+    const raw = localStorage.getItem(UNLOCK_KEY);
+    if (!raw) return;
+    const want = JSON.parse(raw) as { videoId?: string; productId?: string; at?: number };
+    if (!want.videoId || !want.at || Date.now() - want.at > UNLOCK_TTL_MS) return forgetUnlock();
+    if (!want.productId || !productIds.has(want.productId)) return;
+    const res = await fetch("/api/unlock-report", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ videoId: want.videoId }),
+    });
+    // 4xx is final (already open, gone, or no credit). Only a network or server
+    // problem is worth another try at the next launch.
+    if (res.ok || res.status < 500) forgetUnlock();
+  } catch (err) {
+    console.warn("[native-iap] could not open the remembered report yet:", err);
+  }
+}
 
 /**
  * Pull a useful error message out of an arbitrary thrown value. cdv-purchase
@@ -471,6 +533,23 @@ async function ensureStoreInitialized(): Promise<void> {
       console.error("[native-iap] store error:", err);
     });
 
+    // A purchase that arrives with no buy button waiting for it: a parent just
+    // approved an Ask to Buy request, or it was made on another device. Nothing
+    // listened for these before, so an approved purchase did nothing until the
+    // app was closed and opened again.
+    store.when().approved((transaction: any) => {
+      const productId = extractProductId(transaction);
+      const transactionId = extractTransactionId(transaction);
+      if (!productId || !transactionId || inFlight.has(productId) || !IAP_PRODUCTS[productId]) return;
+      queuePendingPurchase({
+        transactionId,
+        productId,
+        receipt: extractTransactionReceipt(transaction, store),
+        jws: extractTransactionJws(transaction),
+      });
+      setTimeout(() => void recoverPendingPurchases(), 1500);
+    });
+
     // Register every product we know about. The plugin needs all of
     // them registered up-front so Apple returns their pricing/state.
     const products = Object.values(IAP_PRODUCTS).map((p) => ({
@@ -635,11 +714,13 @@ export async function purchaseNative(
   // `approved` when the user completes the StoreKit dialog and Apple has
   // accepted the transaction; `cancelled` when the user dismisses; and
   // `error` for everything else.
+  inFlight.add(productId);
   return new Promise<IapPurchaseResult>(async (resolve) => {
     let resolved = false;
     const safeResolve = (r: IapPurchaseResult) => {
       if (resolved) return;
       resolved = true;
+      inFlight.delete(productId);
       resolve(r);
     };
 
@@ -760,9 +841,25 @@ export async function purchaseNative(
         cleanup();
       };
 
+      // Ask to Buy. Apple closes the sheet and the request goes to a parent;
+      // no approval, no error, no cancel event ever follows for this tap, so
+      // the button used to spin until the app was closed.
+      const pendingHandler = (transaction: any) => {
+        if (extractProductId(transaction) !== productId) return;
+        safeResolve({
+          ok: false,
+          pending: true,
+          cancelled: false,
+          error: "Your request was sent to your parent to approve. Nothing is charged until they say yes, and it opens here by itself when they do.",
+        });
+        cleanup();
+      };
+
       // Subscribe to events. cdv-purchase v13 uses `store.when()` chains.
       const subscription = store.when().approved(approvedHandler);
+      const pendingSub = store.when().pending?.(pendingHandler);
       const errorSub = store.error(errorHandler);
+      offHandlers.push(() => pendingSub?.unregister?.());
       offHandlers.push(() => subscription?.unregister?.());
       offHandlers.push(() => errorSub?.unregister?.());
 
@@ -907,7 +1004,20 @@ export async function markPurchaseFulfilled(transactionId: string): Promise<void
  *
  * Never throws — boot must not be able to crash the app.
  */
-export async function recoverPendingPurchases(): Promise<number> {
+let sweep: Promise<number> | null = null;
+
+export function recoverPendingPurchases(): Promise<number> {
+  // Start-up, coming back to the app and a late approval can all ask at once.
+  // One sweep at a time; whoever asks during one gets that one's result.
+  if (!sweep) {
+    sweep = sweepPendingPurchases().finally(() => {
+      sweep = null;
+    });
+  }
+  return sweep;
+}
+
+async function sweepPendingPurchases(): Promise<number> {
   if (!isIosShell()) return 0;
 
   let store: any;
@@ -962,7 +1072,9 @@ export async function recoverPendingPurchases(): Promise<number> {
   console.info(`[native-iap] recovery: ${byTxnId.size} unconfirmed purchase(s) to replay`);
 
   let recovered = 0;
+  const fulfilledProducts = new Set<string>();
   for (const pending of byTxnId.values()) {
+    if (inFlight.has(pending.productId)) continue; // its own buy button is on it
     // A pending entry queued without a receipt can usually be completed
     // now — the device-wide app receipt is available once the store has
     // initialized, and it covers every transaction on the device.
@@ -988,6 +1100,7 @@ export async function recoverPendingPurchases(): Promise<number> {
       clearPendingPurchase(pending.transactionId);
       await finishTransaction(pending.transactionId);
       recovered++;
+      fulfilledProducts.add(pending.productId);
       console.info("[native-iap] recovery: fulfilled", pending.transactionId);
     } else if (/not authenticated/i.test(result.error)) {
       // Signed out right now. Keep it queued — it'll go through on the
@@ -1008,8 +1121,56 @@ export async function recoverPendingPurchases(): Promise<number> {
 
   if (recovered > 0) {
     console.info(`[native-iap] recovery: ${recovered} purchase(s) fulfilled`);
+    await openRememberedReport(fulfilledProducts);
+    try {
+      window.dispatchEvent(new Event(PURCHASES_UPDATED_EVENT));
+    } catch {
+      /* the next page load shows it anyway */
+    }
   }
   return recovered;
+}
+
+/**
+ * Apple's own price for each product, as text in the customer's currency
+ * ("$1.99", "£1.99"). The app is sold in more than one country and the store
+ * price is what they will be charged, so screens show this when it is known.
+ * Null on the website, or when the App Store has not answered.
+ */
+export async function getNativePrices(): Promise<Record<string, string> | null> {
+  if (!isIosShell()) return null;
+  try {
+    const mod: any = await importCdvPurchase();
+    const CdvPurchase = mod.CdvPurchase ?? mod.default?.CdvPurchase ?? mod;
+    await ensureStoreInitialized();
+    const prices: Record<string, string> = {};
+    for (const id of Object.keys(IAP_PRODUCTS)) {
+      const product = CdvPurchase.store.get(id);
+      const price = product?.getOffer?.()?.pricingPhases?.[0]?.price ?? product?.pricing?.price;
+      if (typeof price === "string" && price.trim()) prices[id] = price.trim();
+    }
+    return Object.keys(prices).length ? prices : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * True only when the App Store account on this iPhone is a United States one.
+ * Apple allows an app to point to a purchase outside it on that storefront
+ * only (App Review Guidelines 3.1.1(a)), so anything that leads to paying on
+ * the website is shown in the app only after this says yes. Unknown = no.
+ */
+export async function isUsStorefront(): Promise<boolean> {
+  if (!isIosShell()) return false;
+  try {
+    if (!(await waitForPurchasePluginBridge(3000))) return false;
+    const plugin = (window as any).Capacitor.Plugins.PurchasePlugin;
+    const { countryCode } = (await plugin.getStorefront()) as { countryCode?: string };
+    return countryCode === "USA" || countryCode === "US";
+  } catch {
+    return false;
+  }
 }
 
 /**

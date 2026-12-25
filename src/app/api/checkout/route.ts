@@ -22,6 +22,9 @@ export async function POST(request: NextRequest) {
         ? body.unlockVideoId
         : null;
     const unlockQs = unlockVideoId ? `&unlock=${unlockVideoId}` : "";
+    // Also on the sale itself, so the webhook opens the report when the buyer
+    // closes the tab instead of coming back.
+    const unlockMeta: Record<string, string> = unlockVideoId ? { unlock_video_id: unlockVideoId } : {};
     const cancelUrl = unlockVideoId ? `${baseUrl}/analysis/${unlockVideoId}` : `${baseUrl}/dashboard`;
 
     // Get the authenticated user — required for payment tracking
@@ -109,6 +112,7 @@ export async function POST(request: NextRequest) {
         metadata: {
           user_id: user.id,
           payment_type: "subscription",
+          ...unlockMeta,
           ...(effectiveReferralCode ? { referral_code: effectiveReferralCode.toUpperCase() } : {}),
         },
         line_items: [
@@ -117,7 +121,7 @@ export async function POST(request: NextRequest) {
               currency: "usd",
               product_data: {
                 name: "RoutineX — Season Member",
-                description: "4 AI-powered dance analyses per month. Introductory rate — locked in for as long as you stay subscribed. Cancel anytime. Email us what was off and we credit your account.",
+                description: "4 full dance or cheer reports a month, with practice plans and the Season Tracker. Renews monthly until you cancel, any time. Email us what was off and we credit your account.",
               },
               unit_amount: 499, // $4.99/month
               recurring: { interval: "month" },
@@ -148,8 +152,8 @@ export async function POST(request: NextRequest) {
         }
       : isPack
       ? {
-          name: "RoutineX — Competition Pack (5 Analyses)",
-          description: "5 AI-powered dance routine analyses for $9.99 ($1.99 each). Your video never leaves your device — only still-frame thumbnails are analyzed. Email us what was off and we credit your account.",
+          name: "RoutineX — Competition Pack (5 full reports)",
+          description: "5 full dance or cheer reports. They never expire. Your video never leaves your device; only still frames are analyzed. Email us what was off and we credit your account.",
           unit_amount: 999, // $9.99
           payment_type: "video_analysis",
         }
@@ -161,8 +165,8 @@ export async function POST(request: NextRequest) {
           payment_type: "bogo",
         }
       : {
-          name: "RoutineX — Single Analysis",
-          description: "1 full AI-powered dance routine analysis for $1.99. Your video never leaves your device — only still-frame thumbnails are analyzed. Email us what was off and we credit your account.",
+          name: "RoutineX — One full report",
+          description: "One dance or cheer routine scored in full: every judge note, the ranked fixes with drills, and a PDF. Your video never leaves your device; only still frames are analyzed. Email us what was off and we credit your account.",
           unit_amount: 199, // $1.99
           payment_type: "single",
         };
@@ -174,6 +178,7 @@ export async function POST(request: NextRequest) {
       metadata: {
         user_id: user.id,
         payment_type: productConfig.payment_type,
+        ...unlockMeta,
         ...(effectiveReferralCode ? { referral_code: effectiveReferralCode.toUpperCase() } : {}),
       },
       line_items: [

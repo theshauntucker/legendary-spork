@@ -1,776 +1,482 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  Upload, Video, X, Sparkles, ArrowRight, CheckCircle, Loader2,
-  Music, Users, ImageIcon, AlertCircle, RotateCcw, Trophy, Calendar, Link,
-} from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
-import UploadTrustBadge from "@/components/UploadTrustBadge";
-import RoutineXLogo from "@/components/RoutineXLogo";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { AlertCircle, ArrowRight, ChevronDown, Loader2, RotateCcw, ShieldCheck } from "lucide-react";
+import OfferPicker from "@/components/app/OfferPicker";
 import DancerAutocomplete from "@/components/DancerAutocomplete";
+import ConsentCheck from "@/components/upload/ConsentCheck";
+import VideoPicker from "@/components/upload/VideoPicker";
+import { CONSENT_VERSION } from "@/lib/consent";
+import { haptics } from "@/lib/haptics";
+import { createClient } from "@/lib/supabase/client";
+import { track } from "@/lib/track";
+import type { UserRole } from "@/lib/user-role";
 import {
   extractFrames, framesToBase64, loadVideoMetadata,
-  type ExtractedFrame, type ExtractionProgress,
+  type ExtractionProgress,
 } from "@/lib/video-processor";
-import { startCheckout } from "@/lib/checkout";
 
-const ageGroups = [
-  "Mini (5-6)", "Petite (6-9)", "Junior (9-12)", "Teen (12-15)", "Senior (15-19)", "Adult (20+)",
-];
-
-const danceStyles = [
+const AGE_GROUPS = ["Mini (5-6)", "Petite (6-9)", "Junior (9-12)", "Teen (12-15)", "Senior (15-19)", "Adult (20+)"];
+const STYLES = [
   "Jazz", "Contemporary", "Lyrical", "Hip Hop", "Tap", "Ballet", "Musical Theater",
   "Pom", "Acro", "Cheer", "Open / Freestyle", "Clogging", "Pointe", "Character", "Improvisation",
 ];
-
-const entryTypes = [
-  "Solo", "Duo/Trio", "Small Group", "Large Group", "Line", "Super Line", "Production", "Extended Line",
+const ENTRY_TYPES = ["Solo", "Duo/Trio", "Small Group", "Large Group", "Line", "Super Line", "Production", "Extended Line"];
+const COMPETITIONS = [
+  "StarQuest", "Showstopper", "JUMP", "NUVO", "The Dance Awards", "World of Dance", "Xtreme", "Thunderstruck",
+  "Starpower", "NDA", "Hollywood Vibe", "Tremaine", "Velocity", "Revel", "iHollywood",
 ];
 
-// Popular competition names for quick-select
-const popularCompetitions = [
-  "StarQuest", "Showstopper", "JUMP", "NUVO", "The Dance Awards",
-  "World of Dance", "Xtreme", "Thunderstruck", "Starpower", "NDA",
-  "Hollywood Vibe", "Tremaine", "Velocity", "Revel", "iHollywood",
-];
+/** The division somebody picked last time, so the second video is two taps. */
+const LAST_KEY = "rx_last_routine_v1";
 
-type UploadStage = "idle" | "extracting" | "uploading" | "analyzing" | "done" | "error";
+type Stage = "idle" | "extracting" | "uploading" | "done" | "error";
 
-function UploadPageInner() {
+interface CreditInfo {
+  hasCredits: boolean;
+  remaining: number;
+  isAdmin: boolean;
+  sampleNext?: boolean;
+  role?: UserRole | null;
+  source?: "personal" | "studio";
+  lockedReport?: { videoId: string; score: number; name: string } | null;
+}
+
+/**
+ * Choose the video, three taps about the division, go (rebuilt Dec 24 2026).
+ *
+ * The old screen asked for the video, eleven fields and a consent line most
+ * people here could not truthfully agree to, and said "Upload" to families
+ * worried about uploading. Now only what the judges need is on screen; the
+ * season details are one tap away, and the last division is remembered.
+ */
+function UploadInner() {
+  const router = useRouter();
+  const params = useSearchParams();
+
   const [file, setFile] = useState<File | null>(null);
-  const [dragActive, setDragActive] = useState(false);
-  const [routineName, setRoutineName] = useState("");
-  const [ageGroup, setAgeGroup] = useState("");
   const [style, setStyle] = useState("");
+  const [ageGroup, setAgeGroup] = useState("");
   const [entryType, setEntryType] = useState("");
   const [dancerName, setDancerName] = useState("");
-  // When the uploader is a studio member and picks a dancer from their
-  // roster, we stamp the studio_dancer_id here so /api/analyze can link the
-  // video. Free-text entries (non-studio users, one-off guests) leave this
-  // null and fall through to the legacy dancer_name path.
+  // Set when a studio member picks from their roster; /api/analyze links the
+  // video to that dancer. Free text leaves it null.
   const [studioDancerId, setStudioDancerId] = useState<string | null>(null);
+  const [routineName, setRoutineName] = useState("");
   const [studioName, setStudioName] = useState("");
   const [choreographer, setChoreographer] = useState("");
   const [competitionName, setCompetitionName] = useState("");
   const [competitionDate, setCompetitionDate] = useState("");
-  const [showCompSuggestions, setShowCompSuggestions] = useState(false);
-  const [parentConsent, setParentConsent] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [parentVideoId, setParentVideoId] = useState<string | null>(null);
-  const [isLinkedResubmission, setIsLinkedResubmission] = useState(false);
-  const searchParams = useSearchParams();
 
-  // Pre-fill form from URL params when arriving via "Submit Improved Routine"
-  useEffect(() => {
-    const pid = searchParams.get("parentVideoId");
-    const rn = searchParams.get("routineName");
-    const st = searchParams.get("style");
-    const et = searchParams.get("entryType");
-    const ag = searchParams.get("ageGroup");
-    const dn = searchParams.get("dancerName");
-    const sdid = searchParams.get("studioDancerId");
-    const sn = searchParams.get("studioName");
-    const ch = searchParams.get("choreographer");
-    if (pid) {
-      setParentVideoId(pid);
-      setIsLinkedResubmission(true);
-    }
-    if (rn) setRoutineName(rn);
-    if (st) setStyle(st);
-    if (et) setEntryType(et);
-    if (ag) setAgeGroup(ag);
-    if (dn) setDancerName(dn);
-    if (sdid) setStudioDancerId(sdid);
-    if (sn) setStudioName(sn);
-    if (ch) setChoreographer(ch);
-  }, [searchParams]);
+  const [who, setWho] = useState<UserRole | null>(null);
+  const [consent, setConsent] = useState(false);
 
-  // Upload/processing state
-  const [stage, setStage] = useState<UploadStage>("idle");
+  const [credit, setCredit] = useState<CreditInfo | null>(null);
+  const [stage, setStage] = useState<Stage>("idle");
   const [progress, setProgress] = useState(0);
-  const [statusMessage, setStatusMessage] = useState("");
+  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [duplicateInfo, setDuplicateInfo] = useState<{
-    existingVideoId?: string;
-    existingRoutineName: string;
-    message: string;
-  } | null>(null);
-  const [forceUpload, setForceUpload] = useState(false);
-  // Credit balance, fetched on mount so an out-of-credits parent sees the
-  // offer up front instead of after filling out the whole form.
-  const [creditInfo, setCreditInfo] = useState<{
-    hasCredits: boolean;
-    remaining: number;
-    isAdmin: boolean;
-    introEligible?: boolean;
-  } | null>(null);
-  const [buying, setBuying] = useState(false);
-  const [buyError, setBuyError] = useState("");
+  const [still, setStill] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState<{ videoId?: string; name: string } | null>(null);
+  const [force, setForce] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/credits", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!cancelled && d && typeof d.hasCredits === "boolean") setCreditInfo(d);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // 99¢ intro (once) → regular $1.99. Web → Stripe; iOS → StoreKit.
-  // Pick the product from server-side eligibility FIRST: on iOS, StoreKit
-  // charges the intro immediately, so "try intro, fall back" would sell the
-  // 99¢ analysis over and over.
-  const buyNextAnalysis = async () => {
-    setBuying(true);
-    setBuyError("");
-    try {
-      let eligible = creditInfo?.introEligible;
-      if (eligible === undefined) {
-        const fresh = await fetch("/api/credits", { credentials: "include" })
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null);
-        eligible = !!fresh?.introEligible;
-      }
-      let result = await startCheckout(eligible ? "intro" : "single");
-      if (
-        eligible &&
-        !result.ok &&
-        !result.cancelled &&
-        !/went through/i.test(result.error || "")
-      ) {
-        result = await startCheckout("single");
-      }
-      if (!result.ok) {
-        if (!result.cancelled) setBuyError(result.error || "Unable to start checkout. Please try again.");
-        return;
-      }
-      if (!result.redirected) window.location.reload(); // iOS: credits granted in place
-    } finally {
-      setBuying(false);
-    }
-  };
-  const [extractedFrames, setExtractedFrames] = useState<ExtractedFrame[]>([]);
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const abortRef = useRef(false);
-  const isProcessing = stage !== "idle" && stage !== "error";
+  const errorRef = useRef<HTMLDivElement>(null);
+  const busy = stage === "extracting" || stage === "uploading" || stage === "done";
+  const rescoring = !!parentVideoId;
 
-  // When "Upload Anyway" is clicked, forceUpload flips to true — auto-resubmit the form
+  // Arriving from "Score the improved version": everything but the video is known.
   useEffect(() => {
-    if (forceUpload && stage === "idle") {
-      formRef.current?.requestSubmit();
+    const get = (k: string) => params.get(k) || "";
+    if (get("parentVideoId")) setParentVideoId(get("parentVideoId"));
+    let last: Record<string, string> = {};
+    try {
+      last = JSON.parse(localStorage.getItem(LAST_KEY) || "{}") as Record<string, string>;
+    } catch {
+      /* private mode or first visit */
     }
-  }, [forceUpload, stage]);
+    setStyle(get("style") || last.style || "");
+    setEntryType(get("entryType") || last.entryType || "");
+    setAgeGroup(get("ageGroup") || last.ageGroup || "");
+    setDancerName(get("dancerName") || last.dancerName || "");
+    setStudioName(get("studioName") || last.studioName || "");
+    setRoutineName(get("routineName"));
+    setChoreographer(get("choreographer"));
+    if (get("studioDancerId")) setStudioDancerId(get("studioDancerId"));
+  }, [params]);
 
-  const filteredComps = competitionName.length > 0
-    ? popularCompetitions.filter(c => c.toLowerCase().includes(competitionName.toLowerCase()))
-    : [];
-
-  const handleDrag = (e: React.DragEvent) => {
-    e.preventDefault(); e.stopPropagation();
-    if (e.type === "dragenter" || e.type === "dragover") setDragActive(true);
-    else setDragActive(false);
-  };
-
-  const validateAndSetFile = (f: File) => {
-    if (!f.type.startsWith("video/")) { setError("Please upload a video file (MP4, MOV, AVI, WebM)."); return; }
-    const sizeMB = f.size / (1024 * 1024);
-    setFile(f);
-    setError(sizeMB > 500 ? "Large video detected — frame extraction may take a moment, but your video never leaves your device." : "");
-    setExtractedFrames([]);
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault(); e.stopPropagation(); setDragActive(false);
-    const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile) validateAndSetFile(droppedFile);
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0];
-    if (selectedFile) validateAndSetFile(selectedFile);
-  };
-
-  const resetState = useCallback(() => {
-    setStage("idle"); setProgress(0); setStatusMessage(""); setError(""); setForceUpload(false); abortRef.current = false;
+  const loadCredit = useCallback(async () => {
+    try {
+      const r = await fetch("/api/credits", { credentials: "include" });
+      if (!r.ok) return;
+      const d = (await r.json()) as CreditInfo;
+      if (typeof d.hasCredits === "boolean") {
+        setCredit(d);
+        if (d.role) setWho((w) => w ?? d.role ?? null);
+      }
+    } catch {
+      /* the server checks again when the routine is sent */
+    }
   }, []);
+  useEffect(() => void loadCredit(), [loadCredit]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  // "It's a different video" re-sends the same form without the check.
+  useEffect(() => {
+    if (force && stage === "idle") formRef.current?.requestSubmit();
+  }, [force, stage]);
+
+  const fail = (message: string, to: Stage = "idle") => {
+    setStage(to);
+    setError(message);
+    haptics.error();
+    requestAnimationFrame(() => errorRef.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  };
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !routineName || !ageGroup || !style || !entryType) {
-      setError("Please fill in all required fields and upload a video."); return;
-    }
-    if (!parentConsent) {
-      setError("Parental/guardian consent is required before submitting a video for analysis."); return;
-    }
-    abortRef.current = false; setError(""); setProgress(0);
+    if (busy) return;
+    setError("");
+    if (!file) return fail("Choose the video first.");
+    const missing = [!style && "style", !ageGroup && "age division", !entryType && "entry"].filter(Boolean);
+    if (missing.length) return fail(`Pick the ${missing.join(" and the ")} so it's scored in the right division.`);
+    if (!who) return fail("Tell us who's in the video.");
+    if (!consent) return fail("Tick the box to confirm you have the OK for this video.");
+
+    haptics.select();
+    setProgress(4);
 
     try {
-      // Step 1: Extract frames
-      setStage("extracting"); setStatusMessage("Preparing your video...");
-      const metadata = await loadVideoMetadata(file);
-      const frameCount = Math.min(Math.max(12, Math.ceil(metadata.duration / 5)), 20);
+      setStage("extracting");
+      setStatus("Opening your video");
+      const meta = await loadVideoMetadata(file);
+      const frameCount = Math.min(Math.max(12, Math.ceil(meta.duration / 5)), 20);
       const frames = await extractFrames(file, frameCount, (p: ExtractionProgress) => {
-        const pct = Math.round((p.current / p.total) * 30);
-        setProgress(pct); setStatusMessage(p.message);
+        setProgress(Math.max(4, Math.round((p.current / p.total) * 60)));
+        if (p.stage === "extracting") setStatus(`Picking frame ${p.current} of ${p.total} on your device`);
       });
-      if (abortRef.current) return;
-      setExtractedFrames(frames);
 
-      // Step 2: Convert to base64
-      setStage("uploading"); setProgress(35); setStatusMessage("Uploading frames for analysis...");
-      const base64Frames = await framesToBase64(frames);
-      // Collect up to 3 perceptual hashes for near-duplicate detection
-      const phashes = frames
-        .slice(0, 3)
-        .map((f) => f.phash)
-        .filter((h): h is string => typeof h === "string" && h.length === 16);
-
-      // Step 3: Send to API
-      setProgress(45); setStatusMessage("Uploading frames — this can take a minute for longer routines...");
+      setStage("uploading");
+      setProgress(68);
+      setStatus("Sending the still frames to the judges");
+      const base64 = await framesToBase64(frames);
+      const phashes = frames.slice(0, 3).map((f) => f.phash).filter((h): h is string => typeof h === "string" && h.length === 16);
+      const autoNamed = !routineName.trim();
       const payload = JSON.stringify({
-        frames: base64Frames,
+        frames: base64,
         phashes,
-        // parentVideoId is passed explicitly when arriving via "Submit Improved Routine" from the tracker
         ...(parentVideoId ? { parentVideoId } : {}),
-        // forceUpload bypasses the duplicate fingerprint check — used for testing / admin re-runs
-        ...(forceUpload ? { forceUpload: true } : {}),
+        ...(force ? { forceUpload: true } : {}),
         metadata: {
-          routineName,
-          dancerName: dancerName || undefined,
+          // A routine with no name yet is called what it is: "Jazz solo".
+          routineName: routineName.trim() || `${style} ${entryType}`.replace(/\b(\w)(\w*)$/, (_m, a: string, b: string) => a.toLowerCase() + b),
+          autoNamed: autoNamed || undefined,
+          dancerName: dancerName.trim() || undefined,
           studioDancerId: studioDancerId || undefined,
-          studioName: studioName || undefined,
-          choreographer: choreographer || undefined,
-          competitionName: competitionName || undefined,
+          studioName: studioName.trim() || undefined,
+          choreographer: choreographer.trim() || undefined,
+          competitionName: competitionName.trim() || undefined,
           competitionDate: competitionDate || undefined,
           ageGroup, style, entryType,
-          duration: metadata.duration,
-          resolution: `${metadata.width}x${metadata.height}`,
+          duration: meta.duration,
+          resolution: `${meta.width}x${meta.height}`,
           originalFilename: file.name,
           originalFileSize: file.size,
+          consent: { by: who, version: CONSENT_VERSION },
         },
       });
 
-      let response: Response | null = null;
+      let res: Response | null = null;
       for (let attempt = 0; attempt < 3; attempt++) {
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), 180_000);
         try {
-          const controller = new AbortController();
-          const fetchTimeout = setTimeout(() => controller.abort(), 180000);
-          response = await fetch("/api/analyze", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: payload,
-            signal: controller.signal,
-          });
-          clearTimeout(fetchTimeout);
+          res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: abort.signal });
           break;
-        } catch (fetchErr) {
-          if (attempt === 2) throw fetchErr;
-          setStatusMessage(`Connection hiccup — retrying (attempt ${attempt + 2} of 3)...`);
+        } catch (err) {
+          if (attempt === 2) throw err;
+          setStatus("The connection dropped. Trying again");
           await new Promise((r) => setTimeout(r, (attempt + 1) * 2000));
+        } finally {
+          clearTimeout(timer);
         }
       }
-      if (!response) throw new Error("Upload failed after multiple attempts");
+      if (!res) throw new Error("We couldn't reach the judges. Check your connection and try again.");
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        if (response.status === 409 && data.code === "DUPLICATE_VIDEO") {
-          // Same video already submitted — show smart duplicate warning
-          setStage("idle"); setProgress(0);
-          setDuplicateInfo({
-            existingVideoId: data.existingVideoId,
-            existingRoutineName: data.existingRoutineName,
-            message: data.message,
-          });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 409 && data.code === "DUPLICATE_VIDEO") {
+          setStage("idle");
+          setProgress(0);
+          setDuplicate({ videoId: data.existingVideoId, name: data.existingRoutineName });
           return;
         }
-        if (response.status === 402 && data.code === "NO_CREDITS") {
-          setStage("idle"); setProgress(0);
-          // Web → Stripe redirect; iOS → native StoreKit IAP. Branches in lib/checkout.
-          // Ladder: 99¢ intro (once) → regular single. Eligibility comes from
-          // the server first — StoreKit would charge the intro every time.
-          const fresh = await fetch("/api/credits", { credentials: "include" })
-            .then((r) => (r.ok ? r.json() : null))
-            .catch(() => null);
-          const introOk = !!fresh?.introEligible;
-          let result = await startCheckout(introOk ? "intro" : "single");
-          if (
-            introOk &&
-            !result.ok &&
-            !result.cancelled &&
-            !/went through/i.test(result.error || "") // never re-charge after a fulfilled-but-unconfirmed purchase
-          ) {
-            result = await startCheckout("single");
-          }
-          if (!result.ok) {
-            if (result.cancelled) return; // user cancelled IAP, leave them on /upload
-            throw new Error(result.error || "Unable to start checkout. Please try again.");
-          }
-          if (!result.redirected) {
-            // iOS path — credits granted in-place. Reload upload screen so the
-            // user can retry the upload now that they have credits.
-            window.location.reload();
-            return;
-          }
-          // Web path: redirected to Stripe — the page is unmounting, just bail.
+        if (res.status === 402) {
+          setStage("idle");
+          setProgress(0);
+          setCredit((c) => ({ ...(c ?? { isAdmin: false }), hasCredits: false, remaining: 0 }) as CreditInfo);
+          window.scrollTo({ top: 0, behavior: "smooth" });
           return;
         }
-        throw new Error(data.error || `Upload failed (${response.status})`);
+        if (res.status === 401) {
+          router.push("/login?redirect=/upload");
+          return;
+        }
+        throw new Error("Something went wrong on our side. Nothing was used from your account. Please try again.");
       }
 
-      const result = await response.json();
-      if (abortRef.current) return;
-      setStage("done"); setProgress(100); setStatusMessage("Uploaded! Redirecting to analysis...");
-      window.location.href = `/processing/${result.videoId}`;
+      const { videoId } = (await res.json()) as { videoId: string };
+      setProgress(100);
+      setStage("done");
+      setStatus("Sent. Opening the judges' table");
+      haptics.success();
+      track("routine_submitted", { style, entry: entryType, sample: !!credit?.sampleNext, by: who });
+      try {
+        localStorage.setItem(LAST_KEY, JSON.stringify({ style, entryType, ageGroup, dancerName: dancerName.trim(), studioName: studioName.trim() }));
+        // One frame, kept on this device only, so the wait shows their routine.
+        const keep = still || frames[Math.floor(frames.length * 0.4)]?.dataUrl;
+        if (keep) sessionStorage.setItem(`rx_still_${videoId}`, keep);
+      } catch {
+        /* private mode */
+      }
+      // Remember who they are for accounts made before we asked.
+      if (!credit?.role) void createClient().auth.updateUser({ data: { role: who } }).catch(() => {});
+      window.location.href = `/processing/${videoId}`;
     } catch (err) {
-      if (abortRef.current) return;
-      setStage("error");
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      const raw = err instanceof Error ? err.message : "";
+      fail(/fetch|network|abort/i.test(raw) ? "The connection dropped. Check it and try again. Nothing was used from your account." : raw || "Something went wrong. Please try again.", "error");
     }
   };
 
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
-  const stageLabel = () => {
-    switch (stage) {
-      case "extracting": return "Preparing video...";
-      case "uploading": return "Uploading...";
-      case "analyzing": return "Analyzing...";
-      case "done": return "Complete!";
-      default: return "";
-    }
-  };
-
-  return (
-    <div className="min-h-screen py-20 px-4">
-      <div className="fixed inset-0 -z-10">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-accent-500/10 rounded-full blur-3xl" />
+  // ── Out of reports: the offer first, not a form that ends in a wall ───────
+  if (credit && !credit.hasCredits && !credit.isAdmin) {
+    const studio = credit.source === "studio";
+    const locked = credit.lockedReport;
+    return (
+      <div className="rx-screen">
+        <h1 className="rx-h1">{studio ? "The studio is out of reports" : "Score another routine"}</h1>
+        <p className="rx-sub mt-2.5">
+          {studio ? "Ask the studio owner to add more, then come back and pick the video." : "Pick what fits the season, then choose the video."}
+        </p>
+        {locked && !studio && (
+          <Link href={`/analysis/${locked.videoId}#unlock`} className="rx-card rx-card-lit rx-pad mt-6 flex items-center gap-4">
+            <span className="font-[family-name:var(--font-display)] text-4xl font-semibold tabular-nums text-white">{locked.score}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-white">The full report for {locked.name} is waiting</span>
+              <span className="block text-sm text-[#C9C6D2]">Open the fixes behind that score first</span>
+            </span>
+            <ArrowRight className="h-5 w-5 shrink-0 text-white" aria-hidden />
+          </Link>
+        )}
+        {!studio && (
+          <div className="mt-6">
+            <OfferPicker mode="buy" onDone={() => void loadCredit()} />
+          </div>
+        )}
+        <Link href="/dashboard" className="rx-btn rx-btn-quiet rx-block mt-4">Back to my reports</Link>
       </div>
+    );
+  }
 
-      <div className="mx-auto max-w-2xl">
-        {/* Header — bumped from size="md" to size="lg" so the
-            sunset-X mark + RoutineX wordmark above the page title
-            actually carries some weight on mobile. md was 36px box
-            and read as "small and blah" inside the iOS WebView. */}
-        <div className="text-center mb-10">
-          <a href="/" className="inline-flex mb-6 items-center">
-            <RoutineXLogo size="lg" />
-          </a>
-          <h1 className="text-3xl sm:text-4xl font-bold font-[family-name:var(--font-display)]">
-            Upload Your Routine
-          </h1>
-          <p className="mt-3 text-surface-200">Upload your video and get a full AI analysis — usually in 1–3 minutes.</p>
-          <div className="mt-4"><UploadTrustBadge /></div>
-          {creditInfo && !creditInfo.hasCredits && !creditInfo.isAdmin && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-              className="mt-6 mx-auto max-w-md rounded-2xl border border-primary-400/30 bg-primary-500/10 px-5 py-4 text-left"
-            >
-              <p className="text-sm font-bold text-white">
-                {creditInfo.introEligible
-                  ? "Your first analysis is 99¢."
-                  : "You're out of analyses."}
-              </p>
-              <p className="mt-1 text-xs text-surface-200 leading-relaxed">
-                {creditInfo.introEligible
-                  ? "A one-time welcome price for the full judge sheet — score, award level, timestamped notes. Grab it, then come right back and upload."
-                  : "Add one for $1.99, or see packs and Season Member ($4.99/mo for 4)."}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={buyNextAnalysis}
-                  disabled={buying}
-                  className="rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-5 py-2.5 text-sm font-bold text-white disabled:opacity-50"
-                >
-                  {buying ? "Opening checkout…" : creditInfo.introEligible ? "Get it for 99¢ →" : "Get 1 Analysis — $1.99"}
-                </button>
-                <a href="/dashboard" className="text-xs text-primary-300 hover:text-primary-200">
-                  See all options
-                </a>
+  const free = !!credit?.sampleNext;
+
+  // ── Working ──────────────────────────────────────────────────────────────
+  if (busy) {
+    return (
+      <div className="rx-screen" role="status" aria-live="polite">
+        <h1 className="rx-h1">{stage === "done" ? "On its way" : "Getting it ready"}</h1>
+        <p className="rx-sub mt-2.5">Your video stays on your device. Only still frames are sent.</p>
+        <div className="rx-card rx-card-lit mt-6">
+          <div className="rx-scan">
+            {still ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={still} alt="A still from your video" />
+            ) : (
+              <div className="flex h-full items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-white/70" aria-hidden /></div>
+            )}
+          </div>
+          <div className="rx-pad">
+            <div className="flex items-baseline justify-between gap-3 text-[0.95rem]">
+              <span className="min-w-0 truncate text-white">{status}</span>
+              <span className="tabular-nums text-[#A9A7B2]">{progress}%</span>
+            </div>
+            <div className="rx-bar mt-3"><span style={{ width: `${progress}%` }} /></div>
+          </div>
+        </div>
+        <p className="rx-note mt-4 text-center">Keep this screen open for a few seconds.</p>
+      </div>
+    );
+  }
+
+  // ── Choose and send ──────────────────────────────────────────────────────
+  return (
+    <div className="rx-screen" data-rx-stage={free ? "free-ready" : undefined}>
+      <h1 className="rx-h1">{rescoring ? "Score the new version" : "Pick the video"}</h1>
+      <p className="rx-sub mt-2.5">
+        {rescoring
+          ? `The judges compare it with the last run of “${routineName || "this routine"}” and tell you what changed.`
+          : free
+            ? "Your first routine is free. You get the score, the judge sheet and one full note."
+            : "Score, judge sheet and the moments to fix, usually in 1 to 3 minutes."}
+      </p>
+
+      <form ref={formRef} onSubmit={submit} noValidate className="mt-5 space-y-5">
+        <VideoPicker
+          file={file}
+          onPick={(f) => {
+            setFile(f);
+            setStill(null);
+            setError("");
+            setStage("idle");
+            setDuplicate(null);
+            setForce(false);
+            track("video_chosen", { big: f.size > 500 * 1024 * 1024 });
+          }}
+          onStill={setStill}
+          onProblem={(m) => {
+            setFile(null);
+            fail(m);
+          }}
+        />
+
+        <div className="grid grid-cols-2 gap-3">
+          <Pick id="style" label="Style" value={style} onChange={setStyle} options={STYLES} wide />
+          <Pick id="age" label="Age division" value={ageGroup} onChange={setAgeGroup} options={AGE_GROUPS} />
+          <Pick id="entry" label="Entry" value={entryType} onChange={setEntryType} options={ENTRY_TYPES} />
+        </div>
+
+        <div>
+          <label className="rx-label mb-1.5 block" htmlFor="dancer">
+            {who === "dancer" ? "Your first name" : who === "coach" ? "Dancer or team name" : "Dancer or team name"} <span className="font-normal text-[#85838F]">(optional)</span>
+          </label>
+          <DancerAutocomplete
+            value={{ displayName: dancerName, studioDancerId }}
+            onChange={(v) => {
+              setDancerName(v.displayName);
+              setStudioDancerId(v.studioDancerId);
+            }}
+          />
+        </div>
+
+        <div className="rx-list">
+          <button type="button" className="rx-row" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((o) => !o)}>
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">Routine and competition details</span>
+              <span className="rx-note block truncate">
+                {[routineName, competitionName, studioName].filter(Boolean).join(" · ") || "Optional. They keep the season organized"}
+              </span>
+            </span>
+            <ChevronDown className={`h-5 w-5 shrink-0 text-[#8E8C98] transition-transform ${detailsOpen ? "rotate-180" : ""}`} aria-hidden />
+          </button>
+          {detailsOpen && (
+            <div className="space-y-4 border-t border-white/[0.06] p-4">
+              <Field id="routine" label="Routine name" value={routineName} onChange={setRoutineName} placeholder="Into the Light" />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field id="competition" label="Competition" value={competitionName} onChange={setCompetitionName} placeholder="StarQuest" list="rx-comps" />
+                <div>
+                  <label htmlFor="comp-date" className="rx-label mb-1.5 block">Competition date</label>
+                  <input id="comp-date" type="date" value={competitionDate} onChange={(e) => setCompetitionDate(e.target.value)} className="rx-field [color-scheme:dark]" />
+                </div>
               </div>
-              {buyError && <p className="mt-2 text-xs text-red-300">{buyError}</p>}
-            </motion.div>
-          )}
-          {searchParams.get("welcome") === "free" && creditInfo?.hasCredits === true && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.15 }}
-              data-rx-stage="free-ready"
-              className="mt-6 mx-auto max-w-md rounded-2xl border border-emerald-400/30 bg-emerald-500/10 px-5 py-4 text-left"
-            >
-              <p className="text-sm font-bold text-white">✨ Your first routine is free.</p>
-              <p className="mt-1 text-xs text-emerald-200/80 leading-relaxed">
-                Pick one full run-through and hit analyze. In a couple of minutes you get the score, the judge sheet and the first circled moment. No card needed.
-              </p>
-            </motion.div>
+              <Field id="studio" label="Studio or gym" value={studioName} onChange={setStudioName} placeholder="Elite Dance Academy" />
+              <Field id="choreo" label="Choreographer" value={choreographer} onChange={setChoreographer} placeholder="Ms. Sarah" />
+              <datalist id="rx-comps">{COMPETITIONS.map((c) => <option key={c} value={c} />)}</datalist>
+            </div>
           )}
         </div>
 
-        <motion.form
-          ref={formRef}
-          initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}
-          onSubmit={handleSubmit}
-          className="glass rounded-3xl p-6 sm:p-8 space-y-6"
-        >
-          {/* Linked re-submission banner */}
-          {isLinkedResubmission && (
-            <div className="mb-6 flex items-center gap-3 p-4 rounded-xl border border-primary-500/30 bg-primary-500/8">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-500/20">
-                <Link className="h-4 w-4 text-primary-400" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-primary-300">Linked Re-Submission</p>
-                <p className="text-xs text-surface-200 mt-0.5">
-                  This analysis will be added to your existing routine&apos;s history. Score history, coach feedback, and progression tracking all carry forward automatically.
-                </p>
-              </div>
-            </div>
-          )}
+        <ConsentCheck
+          who={who}
+          onWho={(r) => {
+            setWho(r);
+            setConsent(false);
+          }}
+          checked={consent}
+          onChecked={setConsent}
+        />
 
-          {/* Video Upload Zone */}
-          <div>
-            <label className="block text-sm font-medium mb-2">
-              Video File <span className="text-accent-400">*</span>
-            </label>
-            <div
-              onDragEnter={handleDrag} onDragLeave={handleDrag} onDragOver={handleDrag} onDrop={handleDrop}
-              onClick={() => !isProcessing && fileInputRef.current?.click()}
-              className={`relative border-2 border-dashed rounded-2xl p-8 text-center transition-colors ${isProcessing ? "cursor-default border-white/10" : "cursor-pointer"} ${dragActive ? "border-primary-400 bg-primary-500/10" : file ? "border-green-500/30 bg-green-500/5" : "border-white/20 hover:border-white/40"}`}
-            >
-              <input ref={fileInputRef} type="file" accept="video/*" onChange={handleFileSelect} className="hidden" disabled={isProcessing} />
-              <AnimatePresence mode="wait">
-                {file ? (
-                  <motion.div key="file" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-center justify-center gap-3">
-                    <Video className="h-8 w-8 text-green-400 shrink-0" />
-                    <div className="text-left min-w-0">
-                      <p className="font-medium text-sm truncate">{file.name}</p>
-                      <p className="text-xs text-surface-200">{formatFileSize(file.size)}</p>
-                    </div>
-                    {!isProcessing && (
-                      <button type="button" onClick={(e) => { e.stopPropagation(); setFile(null); setExtractedFrames([]); }} className="ml-2 p-1 rounded-full hover:bg-white/10 shrink-0">
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </motion.div>
-                ) : (
-                  <motion.div key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <Upload className="mx-auto h-10 w-10 text-surface-200 mb-3" />
-                    <p className="font-medium text-sm">Drag &amp; drop your video here</p>
-                    <p className="text-xs text-surface-200 mt-1">MP4, MOV, AVI, WebM — any size (processed on your device)</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-          </div>
-
-          {/* Frame Preview */}
-          <AnimatePresence>
-            {extractedFrames.length > 0 && (
-              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-                <div className="flex items-center gap-2 mb-2">
-                  <ImageIcon className="h-3.5 w-3.5 text-primary-400" />
-                  <span className="text-xs font-medium text-surface-200">{extractedFrames.length} frames extracted for analysis</span>
-                </div>
-                <div className="flex gap-1 overflow-x-auto pb-2 scrollbar-thin">
-                  {extractedFrames.slice(0, 8).map((frame, i) => (
-                    <div key={i} className="relative shrink-0 w-16 h-10 rounded-md overflow-hidden border border-white/10">
-                      <img src={frame.dataUrl} alt={`Frame at ${frame.label}`} className="w-full h-full object-cover" />
-                      <span className="absolute bottom-0 left-0 right-0 text-[8px] text-center bg-black/60 text-white/80">{frame.label}</span>
-                    </div>
-                  ))}
-                  {extractedFrames.length > 8 && (
-                    <div className="shrink-0 w-16 h-10 rounded-md border border-white/10 flex items-center justify-center bg-white/5">
-                      <span className="text-[10px] text-surface-200">+{extractedFrames.length - 8}</span>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* ── ROUTINE DETAILS ─────────────────────── */}
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-surface-200 mb-3">Routine Details</p>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">Routine Name <span className="text-accent-400">*</span></label>
-                <input type="text" value={routineName} onChange={(e) => setRoutineName(e.target.value)}
-                  placeholder='e.g., "Into the Light"' disabled={isProcessing}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors disabled:opacity-50" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-2">Dancer / Team Name</label>
-                <DancerAutocomplete
-                  value={{ displayName: dancerName, studioDancerId }}
-                  onChange={(v) => {
-                    setDancerName(v.displayName);
-                    setStudioDancerId(v.studioDancerId);
-                  }}
-                  disabled={isProcessing}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Studio Name</label>
-            <input type="text" value={studioName} onChange={(e) => setStudioName(e.target.value)}
-              placeholder="e.g., Elite Dance Academy" disabled={isProcessing}
-              className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors disabled:opacity-50" />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Choreographer</label>
-            <input type="text" value={choreographer} onChange={(e) => setChoreographer(e.target.value)}
-              placeholder="e.g., Ms. Sarah, John Kim" disabled={isProcessing}
-              className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors disabled:opacity-50" />
-          </div>
-
-          {/* ── COMPETITION INFO (Season Tracker) ────── */}
-          <div className="rounded-2xl border border-gold-500/20 bg-gold-500/5 p-5">
-            <div className="flex items-center gap-2 mb-4">
-              <Trophy className="h-4 w-4 text-gold-400" />
-              <span className="text-sm font-semibold text-gold-300">Competition Info</span>
-              <span className="text-xs text-surface-200 ml-1">— Tracked in your Season Tracker</span>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              {/* Competition Name with suggestions */}
-              <div className="relative">
-                <label className="block text-sm font-medium mb-2">
-                  <span className="flex items-center gap-1.5">
-                    <Trophy className="h-3.5 w-3.5 text-gold-400" />
-                    Competition Name
-                  </span>
-                </label>
-                <input
-                  type="text"
-                  value={competitionName}
-                  onChange={(e) => { setCompetitionName(e.target.value); setShowCompSuggestions(true); }}
-                  onFocus={() => setShowCompSuggestions(true)}
-                  onBlur={() => setTimeout(() => setShowCompSuggestions(false), 150)}
-                  placeholder="e.g., StarQuest, JUMP, NUVO…"
-                  disabled={isProcessing}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-gold-500/50 transition-colors disabled:opacity-50"
-                />
-                {/* Autocomplete suggestions */}
-                {showCompSuggestions && filteredComps.length > 0 && (
-                  <div className="absolute z-10 mt-1 w-full rounded-xl border border-white/10 bg-surface-900 shadow-xl overflow-hidden">
-                    {filteredComps.slice(0, 6).map((comp) => (
-                      <button
-                        key={comp} type="button"
-                        onMouseDown={() => { setCompetitionName(comp); setShowCompSuggestions(false); }}
-                        className="w-full text-left px-4 py-2.5 text-sm hover:bg-white/10 transition-colors"
-                      >
-                        {comp}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Competition Date */}
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  <span className="flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 text-gold-400" />
-                    Competition Date
-                  </span>
-                </label>
-                <input
-                  type="date"
-                  value={competitionDate}
-                  onChange={(e) => setCompetitionDate(e.target.value)}
-                  disabled={isProcessing}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white focus:outline-none focus:border-gold-500/50 transition-colors disabled:opacity-50 [color-scheme:dark]"
-                />
-              </div>
-            </div>
-            <p className="mt-3 text-xs text-surface-200/70">
-              💡 Adding competition info lets you track scores, awards, and progress across the full season in one place.
+        {duplicate && (
+          <div className="rx-card rx-pad" role="alert">
+            <p className="font-semibold text-white">This looks like “{duplicate.name}”</p>
+            <p className="rx-sub mt-1 !text-[0.92rem]">
+              It&apos;s already been scored. To see progress, film a new run and send that one.
             </p>
-          </div>
-
-          {/* ── DIVISIONS ───────────────────────────── */}
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-surface-200 mb-3">Divisions</p>
-            <div className="grid sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  <Users className="inline h-3.5 w-3.5 mr-1" />Age Division <span className="text-accent-400">*</span>
-                </label>
-                <select value={ageGroup} onChange={(e) => setAgeGroup(e.target.value)} disabled={isProcessing}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white focus:outline-none focus:border-primary-500 transition-colors appearance-none disabled:opacity-50">
-                  <option value="" className="bg-surface-900">Select...</option>
-                  {ageGroups.map((ag) => <option key={ag} value={ag} className="bg-surface-900">{ag}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-2">
-                  <Music className="inline h-3.5 w-3.5 mr-1" />Style <span className="text-accent-400">*</span>
-                </label>
-                <select value={style} onChange={(e) => setStyle(e.target.value)} disabled={isProcessing}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white focus:outline-none focus:border-primary-500 transition-colors appearance-none disabled:opacity-50">
-                  <option value="" className="bg-surface-900">Select...</option>
-                  {danceStyles.map((s) => <option key={s} value={s} className="bg-surface-900">{s}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium mb-2">Entry Type <span className="text-accent-400">*</span></label>
-                <select value={entryType} onChange={(e) => setEntryType(e.target.value)} disabled={isProcessing}
-                  className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white focus:outline-none focus:border-primary-500 transition-colors appearance-none disabled:opacity-50">
-                  <option value="" className="bg-surface-900">Select...</option>
-                  {entryTypes.map((et) => <option key={et} value={et} className="bg-surface-900">{et}</option>)}
-                </select>
-              </div>
+            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+              {duplicate.videoId && <Link href={`/analysis/${duplicate.videoId}`} className="rx-btn rx-btn-quiet rx-btn-sm">Open that report</Link>}
+              <button
+                type="button"
+                className="rx-btn rx-btn-quiet rx-btn-sm"
+                onClick={() => {
+                  setDuplicate(null);
+                  setForce(true);
+                }}
+              >
+                It&apos;s a different video
+              </button>
             </div>
           </div>
+        )}
 
-          {/* Duplicate video warning */}
-          <AnimatePresence>
-            {duplicateInfo && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-                className="p-5 rounded-2xl border border-amber-500/30 bg-amber-500/8"
-              >
-                <div className="flex items-start gap-3 mb-4">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-500/20 text-amber-400 text-sm">
-                    ⚠️
-                  </div>
-                  <div>
-                    <p className="font-semibold text-amber-300 text-sm">We&apos;ve seen this video before</p>
-                    <p className="text-xs text-surface-200 mt-1 leading-relaxed">
-                      This exact video was already submitted as <span className="text-white font-medium">&ldquo;{duplicateInfo.existingRoutineName}&rdquo;</span>. Submitting the same video twice won&apos;t show real improvement — judges and coaches can tell.
-                    </p>
-                    <p className="text-xs text-surface-200 mt-2 leading-relaxed">
-                      To show genuine progress, record a new version of the routine and submit that instead.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  {duplicateInfo.existingVideoId && <a
-                    href={`/routines/${duplicateInfo.existingVideoId}`}
-                    className="flex-1 text-center py-2.5 rounded-xl border border-primary-500/40 bg-primary-500/10 text-primary-300 text-sm font-semibold hover:bg-primary-500/20 transition-colors"
-                  >
-                    View Existing Analysis →
-                  </a>}
-                  <button
-                    type="button"
-                    onClick={() => setDuplicateInfo(null)}
-                    className="flex-1 py-2.5 rounded-xl border border-white/10 bg-white/5 text-surface-200 text-sm hover:bg-white/10 transition-colors"
-                  >
-                    Upload Different Video
-                  </button>
-                </div>
-                {/* Upload anyway — for testing or admin re-runs */}
-                <div className="mt-3 pt-3 border-t border-white/5">
-                  <p className="text-xs text-surface-200/50 mb-2">
-                    Not the same video? Go ahead. Uploading the same video twice uses a credit and may give the same score.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setForceUpload(true);
-                      setDuplicateInfo(null);
-                    }}
-                    className="w-full py-2 rounded-xl border border-white/10 bg-white/3 text-surface-200/60 text-xs hover:bg-white/8 hover:text-surface-200 transition-colors"
-                  >
-                    This is a different video — upload it
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Error */}
-          <AnimatePresence>
-            {error && (
-              <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-                className="flex items-start gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/20">
-                <AlertCircle className="h-5 w-5 text-red-400 shrink-0 mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-red-300">{error}</p>
-                  {stage === "error" && (
-                    <button type="button" onClick={resetState} className="mt-2 inline-flex items-center gap-1.5 text-xs text-red-400 hover:text-red-300 transition-colors">
-                      <RotateCcw className="h-3 w-3" /> Try again
-                    </button>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Progress */}
-          <AnimatePresence>
-            {isProcessing && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="space-y-3">
-                <div className="h-2 rounded-full bg-surface-800 overflow-hidden">
-                  <motion.div className="h-full rounded-full bg-gradient-to-r from-primary-500 to-accent-400"
-                    initial={{ width: 0 }} animate={{ width: `${progress}%` }} transition={{ duration: 0.3 }} />
-                </div>
-                <div className="flex items-center justify-center gap-2 text-xs text-surface-200">
-                  {stage === "done" ? <CheckCircle className="h-3.5 w-3.5 text-green-400" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>{statusMessage || stageLabel()}</span>
-                </div>
-                <div className="flex justify-between px-2">
-                  {(["extracting", "uploading", "analyzing", "done"] as UploadStage[]).map((s, i) => {
-                    const stages: UploadStage[] = ["extracting", "uploading", "analyzing", "done"];
-                    const currentIdx = stages.indexOf(stage);
-                    const isActive = i === currentIdx;
-                    const isComplete = i < currentIdx;
-                    return (
-                      <div key={s} className="flex flex-col items-center gap-1">
-                        <div className={`w-2 h-2 rounded-full transition-colors ${isComplete ? "bg-green-400" : isActive ? "bg-primary-400" : "bg-surface-600"}`} />
-                        <span className={`text-[10px] ${isActive ? "text-primary-400 font-medium" : isComplete ? "text-green-400" : "text-surface-400"}`}>
-                          {s.charAt(0).toUpperCase() + s.slice(1)}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Parental Consent */}
-          <div className="flex items-start gap-3 p-4 rounded-xl bg-white/5 border border-white/10">
-            <input type="checkbox" id="parentConsent" checked={parentConsent} onChange={(e) => setParentConsent(e.target.checked)}
-              disabled={isProcessing} className="mt-1 h-4 w-4 rounded border-white/20 bg-white/5 text-primary-500 focus:ring-primary-500 shrink-0" />
-            <label htmlFor="parentConsent" className="text-xs text-surface-200 leading-relaxed">
-              I am the parent or legal guardian of the performer(s) in this video (or I am the performer and I am 18+). I consent to video frames being processed by AI for dance analysis. Frames are automatically deleted within 24 hours. See our{" "}
-              <a href="/privacy" className="text-primary-400 underline hover:text-primary-300">Privacy Policy</a>.
-            </label>
+        {error && (
+          <div ref={errorRef} role="alert" className="flex items-start gap-3 rounded-2xl border border-rose-400/25 bg-rose-500/10 p-4">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-300" aria-hidden />
+            <div className="min-w-0 flex-1 text-[0.95rem] leading-relaxed text-rose-100">
+              {error}
+              {stage === "error" && (
+                <button type="submit" className="mt-2 flex items-center gap-1.5 font-semibold text-white">
+                  <RotateCcw className="h-4 w-4" aria-hidden /> Try again
+                </button>
+              )}
+            </div>
           </div>
+        )}
 
-          {/* Submit */}
-          <button type="submit" disabled={isProcessing || !parentConsent}
-            className="w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-6 py-4 text-lg font-bold text-white hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed">
-            {isProcessing ? (
-              <><Loader2 className="h-5 w-5 animate-spin" />{stageLabel()}</>
-            ) : (
-              <>Analyze My Routine <ArrowRight className="h-5 w-5" /></>
-            )}
+        <div>
+          <button type="submit" className="rx-btn rx-btn-main rx-block" data-dim={!file || !consent || undefined}>
+            {rescoring ? "Score this version" : "Score my routine"} <ArrowRight className="h-5 w-5" aria-hidden />
           </button>
-          <p className="text-xs text-surface-200 text-center">1 credit will be used for this analysis.</p>
-        </motion.form>
-      </div>
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-sm text-[#C9C6D2]">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden />
+            {free
+              ? "Free, no card. Your video stays on your device."
+              : credit && !credit.isAdmin && credit.source !== "studio"
+                ? `Uses ${credit.remaining === 1 ? "your last report" : `1 of your ${credit.remaining} reports`}. Your video stays on your device.`
+                : "Your video never leaves your device."}
+          </p>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function Pick({ id, label, value, onChange, options, wide }: { id: string; label: string; value: string; onChange: (v: string) => void; options: string[]; wide?: boolean }) {
+  return (
+    <div className={wide ? "col-span-2" : ""}>
+      <label htmlFor={id} className="rx-label mb-1.5 block">{label}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="rx-field" data-empty={!value || undefined}>
+        <option value="" disabled>Choose</option>
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </div>
+  );
+}
+
+function Field({ id, label, value, onChange, placeholder, list }: { id: string; label: string; value: string; onChange: (v: string) => void; placeholder: string; list?: string }) {
+  return (
+    <div>
+      <label htmlFor={id} className="rx-label mb-1.5 block">{label}</label>
+      <input id={id} type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} list={list} autoComplete="off" className="rx-field" />
     </div>
   );
 }
 
 export default function UploadPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><div className="animate-spin h-8 w-8 rounded-full border-2 border-primary-400 border-t-transparent" /></div>}>
-      <UploadPageInner />
+    <Suspense>
+      <UploadInner />
     </Suspense>
   );
 }

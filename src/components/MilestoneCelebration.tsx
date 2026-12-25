@@ -1,21 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { X, Trophy, Share2, Check, Gift, Send, Users, Star } from "lucide-react";
+import Link from "next/link";
+import { Check, Gift, Loader2, Share2, Star, Trophy, Users } from "lucide-react";
 import Confetti from "@/components/Confetti";
+import Sheet from "@/components/app/Sheet";
+import { APP_STORE_ID } from "@/lib/app-store";
+import { haptics } from "@/lib/haptics";
+import { isIosShell } from "@/lib/native-iap";
+import { shareLink } from "@/lib/share";
 
 /**
- * The celebration card.
- *
- * Fires once per account per milestone — first report, a personal best, an
- * award level climb, a third analysis, a Diamond. The page hands down every
- * milestone this report qualifies for, highest value first; we show the first
- * one the account hasn't already seen and then mark it spent.
- *
- * Each milestone carries exactly one ask. Never two.
+ * The celebration card. Once per account per milestone: a first report, a
+ * personal best, an award level up, a third routine, a Diamond. The page hands
+ * down the ones this account has not seen, highest value first; the first is
+ * shown and marked spent. One ask on each, never two.
  */
-
 export type MilestoneAsk = "review" | "share" | "refer" | "feedback";
 
 export interface Milestone {
@@ -27,276 +27,118 @@ export interface Milestone {
   ask: MilestoneAsk;
 }
 
-const APP_STORE_ID = "6763345348";
-
-function inIosShell(): boolean {
-  if (typeof document === "undefined") return false;
-  if (document.documentElement.dataset.nativeShell === "ios") return true;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  return !!cap?.isNativePlatform?.();
-}
-
 export default function MilestoneCelebration({
-  milestones,
-  videoId,
-  shareLine,
+  milestones, videoId, line, scoreUrl,
 }: {
   milestones: Milestone[];
   videoId: string;
-  shareLine: string;
+  /** "Lyrical solo: 279 out of 300, High Gold" */
+  line: string;
+  scoreUrl: string | null;
 }) {
-  const [active, setActive] = useState<Milestone | null>(null);
+  const [active] = useState<Milestone | null>(milestones[0] ?? null);
   const [visible, setVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [note, setNote] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
   const [sending, setSending] = useState(false);
-  const [creditGranted, setCreditGranted] = useState(false);
-  const [done, setDone] = useState(false);
+  const [reward, setReward] = useState(false);
+  const [result, setResult] = useState<"sent" | "granted" | null>(null);
 
   useEffect(() => {
-    // The page already filtered out anything this account has celebrated, so
-    // the first entry is the one to show. Burn it immediately — a milestone
-    // seen once is spent, whether or not they act on the ask.
-    const next = milestones[0];
-    if (!next) return;
-    let cancelled = false;
-
-    setActive(next);
-    // Let the report land first — the celebration is a reward, not a gate.
-    const timer = window.setTimeout(() => !cancelled && setVisible(true), 2200);
-
+    if (!active) return;
+    // Let the report land first. It is a reward, not a gate.
+    const timer = window.setTimeout(() => {
+      setVisible(true);
+      haptics.milestone();
+    }, 2200);
     fetch("/api/milestone", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: next.key, videoId }),
+      body: JSON.stringify({ key: active.key, videoId }),
     }).catch(() => {});
+    if (active.ask === "feedback") {
+      fetch("/api/feedback")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => setReward(!!d?.rewardAvailable))
+        .catch(() => {});
+    }
+    return () => window.clearTimeout(timer);
+  }, [active, videoId]);
 
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [milestones, videoId]);
-
+  if (!active) return null;
   const close = () => setVisible(false);
 
   const share = async () => {
-    const url = typeof window !== "undefined" ? window.location.origin : "https://routinex.org";
-    const text = `${shareLine} — scored on RoutineX ${url}`;
-    const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
-    if (nav.share) {
-      try {
-        await nav.share({ text });
-        setDone(true);
-        return;
-      } catch {
-        /* user backed out — fall through to copy */
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
+    const out = await shareLink({ title: "RoutineX", text: `${line}. Scored by RoutineX.`, url: scoreUrl ?? "https://routinex.org" });
+    if (out === "shared") close();
+    if (out === "copied") {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
-    } catch {
-      /* clipboard blocked — nothing useful to do */
     }
   };
 
-  const openStore = () => {
-    const url = inIosShell()
-      ? `itms-apps://apps.apple.com/app/id${APP_STORE_ID}?action=write-review`
-      : `https://apps.apple.com/us/app/routinex-dance-cheer-ai/id${APP_STORE_ID}?action=write-review`;
-    if (inIosShell()) window.location.href = url;
-    else window.open(url, "_blank", "noopener");
-    setDone(true);
-  };
-
-  const sendNote = async () => {
+  const send = async () => {
     setSending(true);
+    let granted = false;
     try {
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "milestone",
-          promptKey: active?.key,
-          body: note.trim(),
-          videoId,
-          platform: inIosShell() ? "ios" : "web",
-        }),
+        body: JSON.stringify({ kind: "milestone", promptKey: active.key, body: note.trim(), videoId, platform: isIosShell() ? "ios" : "web" }),
       });
-      const data = await res.json().catch(() => null);
-      setCreditGranted(!!data?.creditGranted);
+      granted = !!(await res.json().catch(() => null))?.creditGranted;
     } catch {
       /* ignore */
     }
     setSending(false);
-    setDone(true);
+    setResult(granted ? "granted" : "sent");
   };
 
-  if (!active) return null;
-
+  const app = isIosShell();
   return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center"
-          onClick={close}
-          role="dialog"
-          aria-label={active.title}
-        >
-          <motion.div
-            initial={{ opacity: 0, y: 30, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.98 }}
-            transition={{ type: "spring", stiffness: 240, damping: 24 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 bg-[#18181B] p-6 shadow-[0_30px_80px_-24px_rgba(0,0,0,0.9)]"
-          >
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#9333EA] via-[#EC4899] to-[#F59E0B]" />
-            <Confetti count={28} seed={active.key.length} />
-
-            <button
-              onClick={close}
-              className="absolute top-3 right-3 z-10 text-white/40 transition-colors hover:text-white/80"
-              aria-label="Close"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
-            <div className="relative">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#9333EA] via-[#EC4899] to-[#F59E0B]">
-                <Trophy className="h-6 w-6 text-white" />
-              </div>
-
-              <p className="mt-4 text-[11px] font-semibold uppercase tracking-[1px] text-[#C084FC]">
-                {active.eyebrow}
-              </p>
-              <h3 className="mt-1 text-xl font-bold leading-tight text-white">{active.title}</h3>
-              {active.stat && (
-                <p className="mt-2 bg-gradient-to-r from-[#C084FC] via-[#F472B6] to-[#FBBF24] bg-clip-text text-3xl font-extrabold text-transparent">
-                  {active.stat}
-                </p>
-              )}
-              <p className="mt-2 text-sm leading-relaxed text-[#A1A1AA]">{active.body}</p>
-
-              {done ? (
-                <div className="mt-5">
-                  {creditGranted ? (
-                    <>
-                      <p className="text-sm font-bold text-[#FBBF24]">
-                        +1 free analysis, added to your account.
-                      </p>
-                      <p className="mt-1 text-xs text-[#A1A1AA]">
-                        Thank you — that&rsquo;s the stuff that shapes what gets built next.
-                      </p>
-                    </>
-                  ) : (
-                    <p className="text-sm font-semibold text-white">Thank you. 💛</p>
-                  )}
-                  <button
-                    onClick={close}
-                    className="mt-3 w-full rounded-xl border border-white/12 bg-white/5 py-2.5 text-xs font-semibold text-white/85 hover:bg-white/10"
-                  >
-                    Back to the report
-                  </button>
-                </div>
-              ) : (
-                <div className="mt-5">
-                  {active.ask === "review" && (
-                    <>
-                      <p className="mb-2 text-xs leading-relaxed text-[#A1A1AA]">
-                        If RoutineX earned it, 30 seconds in the App Store is how the next family
-                        finds us.
-                      </p>
-                      <button
-                        onClick={openStore}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#9333EA] via-[#EC4899] to-[#F59E0B] py-3 text-sm font-bold text-white transition-opacity hover:opacity-90"
-                      >
-                        <Star className="h-4 w-4" /> Leave a review
-                      </button>
-                    </>
-                  )}
-
-                  {active.ask === "share" && (
-                    <button
-                      onClick={share}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#9333EA] via-[#EC4899] to-[#F59E0B] py-3 text-sm font-bold text-white transition-opacity hover:opacity-90"
-                    >
-                      {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
-                      {copied ? "Copied — go brag" : "Share the win"}
-                    </button>
-                  )}
-
-                  {active.ask === "refer" && (
-                    <>
-                      <p className="mb-2 text-xs leading-relaxed text-[#A1A1AA]">
-                        Know a dance parent still guessing at score sheets? Send them your link.
-                      </p>
-                      <a
-                        href="/referrals"
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#9333EA] via-[#EC4899] to-[#F59E0B] py-3 text-sm font-bold text-white transition-opacity hover:opacity-90"
-                      >
-                        <Users className="h-4 w-4" /> Get my referral link
-                      </a>
-                    </>
-                  )}
-
-                  {active.ask === "feedback" && !noteOpen && (
-                    <>
-                      <div className="mb-3 flex items-start gap-2 rounded-xl border border-[#FBBF24]/25 bg-[#FBBF24]/[0.07] px-3 py-2">
-                        <Gift className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FBBF24]" />
-                        <p className="text-[11px] leading-snug text-[#FBBF24]">
-                          Tell us one thing and we&rsquo;ll drop a{" "}
-                          <strong className="font-bold">free analysis</strong> in your account.
-                        </p>
-                      </div>
-                      <button
-                        onClick={() => setNoteOpen(true)}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#9333EA] via-[#EC4899] to-[#F59E0B] py-3 text-sm font-bold text-white transition-opacity hover:opacity-90"
-                      >
-                        <Send className="h-4 w-4" /> What surprised you?
-                      </button>
-                    </>
-                  )}
-
-                  {active.ask === "feedback" && noteOpen && (
-                    <>
-                      <textarea
-                        value={note}
-                        onChange={(e) => setNote(e.target.value)}
-                        rows={3}
-                        maxLength={800}
-                        autoFocus
-                        placeholder="The thing I didn't expect was…"
-                        className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white placeholder:text-white/25 focus:border-[#C084FC]/60 focus:outline-none"
-                      />
-                      <button
-                        onClick={sendNote}
-                        disabled={sending || note.trim().length < 3}
-                        className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#9333EA] via-[#EC4899] to-[#F59E0B] py-3 text-sm font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-                      >
-                        <Send className="h-4 w-4" />
-                        {sending ? "Sending…" : "Send to Shaun"}
-                      </button>
-                    </>
-                  )}
-
-                  <button
-                    onClick={close}
-                    className="mt-2 w-full text-xs text-white/40 hover:text-white/70"
-                  >
-                    Not now
-                  </button>
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
+    <Sheet open={visible} onClose={close} title={active.title}>
+      <Confetti count={26} seed={active.key.length} />
+      {active.stat && (
+        <p className="mt-2 flex items-center gap-2.5 font-[family-name:var(--font-display)] text-[2.6rem] font-semibold leading-tight text-[#FCD34D]">
+          <Trophy className="h-7 w-7" aria-hidden /> {active.stat}
+        </p>
       )}
-    </AnimatePresence>
+      <p className="rx-sub mt-2">{active.body}</p>
+
+      <div className="relative mt-5">
+        {active.ask === "review" && (
+          <a
+            href={app ? `itms-apps://apps.apple.com/app/id${APP_STORE_ID}?action=write-review` : `https://apps.apple.com/us/app/routinex-dance-cheer-ai/id${APP_STORE_ID}?action=write-review`}
+            target={app ? undefined : "_blank"}
+            rel="noopener noreferrer"
+            onClick={close}
+            className="rx-btn rx-btn-main rx-block"
+          >
+            <Star className="h-5 w-5" aria-hidden /> Review RoutineX on the App Store
+          </a>
+        )}
+        {active.ask === "share" && (
+          <button type="button" onClick={share} className="rx-btn rx-btn-main rx-block">
+            {copied ? <><Check className="h-5 w-5" aria-hidden /> Link copied</> : <><Share2 className="h-5 w-5" aria-hidden /> Share the score</>}
+          </button>
+        )}
+        {active.ask === "refer" && (
+          <Link href="/referrals" className="rx-btn rx-btn-main rx-block"><Users className="h-5 w-5" aria-hidden /> Invite a teammate</Link>
+        )}
+        {active.ask === "feedback" &&
+          (result ? (
+            <p className="text-[0.98rem] text-white" role="status">{result === "granted" ? "Thank you. One more report is on your account." : "Thank you. Shaun has your note."}</p>
+          ) : (
+            <>
+              {reward && <p className="mb-2.5 flex items-start gap-2 text-[0.88rem] leading-snug text-amber-200"><Gift className="mt-0.5 h-4 w-4 shrink-0" aria-hidden /> A real sentence adds one more report to your account, once.</p>}
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={800} aria-label="What surprised you" placeholder="The thing I didn't expect was" className="rx-field !min-h-[4.6rem] resize-none" />
+              <button type="button" onClick={send} disabled={sending || note.trim().length < 3} className="rx-btn rx-btn-main rx-block mt-3">
+                {sending ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Sending" /> : "Send it to Shaun"}
+              </button>
+            </>
+          ))}
+        <button type="button" onClick={close} className="mt-1.5 min-h-11 w-full text-[0.92rem] text-[#A9A7B2]">Back to the report</button>
+      </div>
+    </Sheet>
   );
 }
