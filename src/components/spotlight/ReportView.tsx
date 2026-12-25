@@ -1,7 +1,8 @@
 import Link from "next/link";
 import AnnotatedFrame from "./AnnotatedFrame";
 import { practiceScale } from "@/lib/spotlight/judges-card";
-import { formatTime } from "@/lib/spotlight/landmarks";
+import { FULL_FRAME, formatTime } from "@/lib/spotlight/landmarks";
+import { heroMoment, momentLabel, reportCrops } from "@/lib/spotlight/present";
 import type { SpotlightFrame, SpotlightReport } from "@/lib/spotlight/types";
 
 /** Drop a trailing "Coach" sign-off. The template signs the note itself. */
@@ -25,8 +26,14 @@ export default function ReportView({
   sample?: boolean;
 }) {
   const first = report.dancer.name.split(" ")[0];
-  const hero = report.moments.find((m) => urls[m.frame]) ?? report.moments[0];
+  const hero = heroMoment(report, (i) => !!urls[i]);
   const frameOf = (i: number) => frames[i];
+  const crops = reportCrops(report, frames);
+  const demoTag = sample ? (
+    <p className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/75 px-2.5 py-1 text-[10.5px] font-medium tracking-wide text-zinc-200 ring-1 ring-white/20">
+      Sample · AI-generated dancer
+    </p>
+  ) : null;
 
   return (
     <article className="sl-report text-white">
@@ -49,8 +56,11 @@ export default function ReportView({
         </div>
         {hero && urls[hero.frame] && (
           <div className="mx-auto max-w-5xl px-5 sm:px-8">
-            <AnnotatedFrame src={urls[hero.frame]} pose={frameOf(hero.frame).pose} annotations={hero.annotations} w={frameOf(hero.frame).w} h={frameOf(hero.frame).h} className="rounded-2xl ring-1 ring-white/10 shadow-[0_30px_80px_-30px_rgba(236,72,153,0.35)]" alt={`${first} — ${hero.title}`} />
-            <p className="mt-3 text-xs text-zinc-500">{hero.title} · {formatTime(frameOf(hero.frame).t)} — every line and angle is measured on {first}&apos;s own frame.</p>
+            <div className="relative mx-auto max-w-[40rem]">
+              <AnnotatedFrame src={urls[hero.frame]} pose={frameOf(hero.frame).pose} annotations={hero.annotations} w={frameOf(hero.frame).w} h={frameOf(hero.frame).h} crop={crops[hero.frame] ?? FULL_FRAME} className="rounded-2xl ring-1 ring-white/10 shadow-[0_30px_80px_-30px_rgba(236,72,153,0.35)]" alt={`${first} — ${hero.title}`} />
+              {demoTag}
+            </div>
+            <p className="mx-auto mt-3 max-w-[40rem] text-xs text-zinc-500">{hero.title} · {formatTime(frameOf(hero.frame).t)} — every line and angle is measured on {first}&apos;s own frame.</p>
           </div>
         )}
       </header>
@@ -106,8 +116,7 @@ export default function ReportView({
               {report.strengths.map((st, i) => (
                 <div key={i} className="sl-card flex gap-4">
                   {st.frame != null && urls[st.frame] && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={urls[st.frame]} alt="" className="h-20 w-20 shrink-0 rounded-lg object-cover ring-1 ring-white/10" />
+                    <AnnotatedFrame src={urls[st.frame]} pose={null} annotations={[]} w={frameOf(st.frame).w} h={frameOf(st.frame).h} crop={crops[st.frame] ?? FULL_FRAME} className="w-20 shrink-0 self-start rounded-lg ring-1 ring-white/10" />
                   )}
                   <div>
                     <p className="font-semibold text-amber-200">{st.title}</p>
@@ -154,12 +163,16 @@ export default function ReportView({
             {report.moments.map((m, idx) => {
               const f = frameOf(m.frame);
               if (!f || !urls[m.frame]) return null;
-              const portrait = f.h > f.w;
+              const crop = crops[m.frame] ?? FULL_FRAME;
+              const portrait = (f.w * crop.w) / (f.h * crop.h) <= 1.25;
               return (
-                <div key={idx} className={`grid gap-6 ${portrait ? "lg:grid-cols-[minmax(0,420px)_1fr]" : ""}`}>
-                  <AnnotatedFrame src={urls[m.frame]} pose={f.pose} annotations={m.annotations} w={f.w} h={f.h} className="rounded-2xl ring-1 ring-white/10" alt={`${first} — ${m.title}`} />
+                <div key={idx} className={`grid gap-6 lg:gap-9 ${portrait ? "lg:grid-cols-[minmax(0,470px)_1fr]" : ""}`}>
+                  <div className="relative self-start">
+                    <AnnotatedFrame src={urls[m.frame]} pose={f.pose} annotations={m.annotations} w={f.w} h={f.h} crop={crop} className="rounded-2xl ring-1 ring-white/10" alt={`${first} — ${m.title}`} />
+                    {demoTag}
+                  </div>
                   <div>
-                    <p className="sl-eyebrow">Moment {idx + 1} · {formatTime(f.t)}</p>
+                    <p className="sl-eyebrow">{momentLabel(idx, m.frame, formatTime(f.t))}</p>
                     <h3 className="mt-1 font-[family-name:var(--font-display)] text-2xl font-bold sm:text-3xl">{m.title}</h3>
                     <p className="mt-1 text-sm text-zinc-500">{m.skill}</p>
                     <p className="mt-4 text-[16px] leading-relaxed text-zinc-200">{m.analysis}</p>

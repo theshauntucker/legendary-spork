@@ -1,6 +1,9 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+/** Same token as NATIVE_SHELL_UA_TOKEN in lib/native-shell.ts (that module needs next/headers). */
+const NATIVE_SHELL_UA = "RoutineXiOS";
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
 
@@ -38,6 +41,15 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
+  // Every redirect must carry the session cookies getUser() may just have
+  // refreshed. Dropping them leaves the browser holding a used-up refresh
+  // token, which signs people out at random.
+  const redirectTo = (url: URL) => {
+    const response = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((c) => response.cookies.set(c));
+    return response;
+  };
+
   // Protected routes — require login
   const protectedPaths = ["/upload", "/analysis", "/dashboard", "/processing"];
   const isProtected = protectedPaths.some((p) => pathname.startsWith(p));
@@ -46,7 +58,15 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(url);
+    return redirectTo(url);
+  }
+
+  // Opening the iPhone app while signed in goes straight to the reports. It
+  // used to land on the marketing homepage, with no way through to them.
+  if (user && pathname === "/" && (request.headers.get("user-agent") ?? "").includes(NATIVE_SHELL_UA)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
+    return redirectTo(url);
   }
 
   // Redirect logged-in users away from auth pages
@@ -60,7 +80,7 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.search = "";
     url.pathname = safe ? wanted.split("?")[0] : "/dashboard";
-    return NextResponse.redirect(url);
+    return redirectTo(url);
   }
 
   return supabaseResponse;

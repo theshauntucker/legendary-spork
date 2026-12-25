@@ -2,11 +2,16 @@
 
 import Script from "next/script";
 import { usePathname } from "next/navigation";
+import { isIosShell } from "@/lib/native-iap";
 
 // Marketing / advertising pixels are only allowed on our PUBLIC marketing
 // pages. They must never load on logged-in surfaces (dashboard, upload,
 // analysis results, settings, etc.) where a dancer's activity could be
 // tracked. Gate strictly by pathname prefix.
+//
+// They must also never load inside the iPhone app. The layout does not mount
+// this component there, and the check below is the second lock: the app's
+// privacy label declares no tracking.
 const PUBLIC_PREFIXES = [
   "/events",
   "/guides",
@@ -20,6 +25,14 @@ const PUBLIC_PREFIXES = [
   "/scoring",
 ];
 
+/**
+ * Google's ad code is 200 KB+ of script and, as of Dec 24 2026, has never
+ * filled a single slot (every ad came back "unfilled" and /ads.txt does not
+ * exist). It stays only where Google reviews a site for ads and where an ad
+ * could one day make sense: the reading pages. Never on the pages that sell.
+ */
+const AD_PREFIXES = ["/guides", "/events"];
+
 function isPublicPath(pathname: string): boolean {
   if (pathname === "/") return true;
   return PUBLIC_PREFIXES.some(
@@ -30,16 +43,20 @@ function isPublicPath(pathname: string): boolean {
 export default function MarketingPixels() {
   const pathname = usePathname();
   if (!pathname || !isPublicPath(pathname)) return null;
+  if (isIosShell()) return null;
+  const showAds = AD_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
   return (
     <>
-      {/* Google AdSense */}
-      <Script
-        async
-        src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7833856993657379"
-        crossOrigin="anonymous"
-        strategy="afterInteractive"
-      />
+      {/* Google AdSense — reading pages only */}
+      {showAds && (
+        <Script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7833856993657379"
+          crossOrigin="anonymous"
+          strategy="afterInteractive"
+        />
+      )}
 
       {/* TikTok Pixel */}
       <Script id="tiktok-pixel" strategy="afterInteractive">{`

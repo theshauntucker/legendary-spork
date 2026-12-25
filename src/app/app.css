@@ -1,0 +1,90 @@
+/* ── The app frame (Dec 24 2026) ───────────────────────────────────────
+ * Header + tab bar drawn by src/components/app/AppChrome.tsx, the signed-out
+ * welcome, and the shared building blocks of the signed-in screens
+ * (.rx-screen, .rx-card, .rx-list, .rx-field …). Same stage as the website:
+ * backstage black, one warm light, the sunset gradient used once per view.
+ */
+:root { --rx-tabbar: 0px; --rx-ease: cubic-bezier(.16, 1, .3, 1); }
+@media (max-width: 1023px) { body:has(.app-tabbar) { --rx-tabbar: 64px; } }
+
+.app-header { position: fixed; inset: 0 0 auto 0; z-index: 50; padding-top: env(safe-area-inset-top); background: rgba(9,9,11,.74); -webkit-backdrop-filter: blur(20px) saturate(1.4); backdrop-filter: blur(20px) saturate(1.4); border-bottom: 1px solid rgba(255,255,255,.06); }
+.app-header-row { position: relative; display: flex; height: 3rem; align-items: center; justify-content: space-between; padding-inline: 1.1rem; }
+.app-x { background: linear-gradient(135deg, #EC4899 0%, #F97316 55%, #FBBF24 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.app-icon-btn { display: inline-flex; height: 2.75rem; width: 2.75rem; align-items: center; justify-content: center; border-radius: 999px; color: #E9E7EE; transition: background-color .2s ease, transform .15s ease; }
+.app-icon-btn:active { background: rgba(255,255,255,.08); transform: scale(.94); }
+
+.app-tabbar { position: fixed; inset: auto 0 0 0; z-index: 45; padding-bottom: env(safe-area-inset-bottom); background: rgba(12,12,14,.86); -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4); }
+.app-tabbar::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.14) 18%, rgba(251,191,36,.3) 50%, rgba(255,255,255,.14) 82%, transparent); }
+.app-tabbar ul { margin: 0 auto; display: grid; max-width: 32rem; grid-template-columns: repeat(5, 1fr); height: 64px; }
+.app-tabbar a { position: relative; display: flex; height: 64px; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding-bottom: 9px; color: #8E8C98; -webkit-user-select: none; user-select: none; }
+.app-tab-icon { display: inline-flex; height: 26px; align-items: center; justify-content: center; transition: transform .25s var(--rx-ease); }
+.app-tab-icon svg { height: 23px; width: 23px; }
+.app-tab-label { font-size: 10.5px; font-weight: 600; letter-spacing: .01em; line-height: 1; }
+.app-tabbar a:active .app-tab-icon { transform: scale(.88); }
+.app-tabbar a[aria-current="page"] { color: #fff; }
+.app-tabbar a[aria-current="page"]:not([data-tab="analyze"])::after { content: ""; position: absolute; top: 0; height: 2px; width: 26px; border-radius: 0 0 3px 3px; background: linear-gradient(90deg, #EC4899, #F97316, #FBBF24); }
+.app-tabbar a[data-tab="analyze"] { color: #fff; }
+.app-tabbar a[data-tab="analyze"] .app-tab-icon { margin-top: -22px; height: 52px; width: 52px; border-radius: 999px; background: linear-gradient(135deg, #9333EA, #EC4899 52%, #F59E0B); box-shadow: 0 10px 26px -8px rgba(236,72,153,.75), 0 0 0 5px #0C0C0E, inset 0 1px 0 rgba(255,255,255,.35); }
+.app-tabbar a[data-tab="analyze"] .app-tab-icon svg { height: 25px; width: 25px; }
+@media (min-width: 1024px) { .app-tabbar { display: none; } }
+
+/* Room for the bar on any screen that shows it. */
+@media (max-width: 1023px) { body:has(.app-tabbar) .rx-main { padding-bottom: calc(env(safe-area-inset-bottom) + var(--rx-tabbar) + 2rem) !important; } }
+/* A locked report has one ask; the unlock bar owns the bottom there. */
+body:has([data-rx-stage="sample-locked"]) .app-tabbar { display: none; }
+body:has([data-rx-stage="sample-locked"]) { --rx-tabbar: 0px !important; }
+
+/* ── Signed-in screens ───────────────────────────────────────────────── */
+.rx-screen { position: relative; isolation: isolate; margin-inline: auto; width: 100%; max-width: 44rem; padding: 1.25rem 1.1rem 3rem; color: #F4F2F7; }
+.rx-screen-wide { max-width: 64rem; }
+@media (min-width: 640px) { .rx-screen { padding: 2rem 1.5rem 4rem; } }
+.rx-screen::before { content: ""; position: fixed; z-index: -1; pointer-events: none; left: 50%; top: -22vh; height: 62vh; width: min(120vw, 60rem); transform: translateX(-50%); background: radial-gradient(closest-side, rgba(251,191,36,.10), rgba(236,72,153,.07) 46%, transparent 72%); }
+.rx-h1 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.015em; line-height: 1.06; font-size: clamp(1.9rem, 7.6vw, 2.75rem); }
+.rx-h2 { font-family: var(--font-display); font-weight: 600; letter-spacing: -.01em; line-height: 1.15; font-size: 1.4rem; }
+.rx-sub { color: #A9A7B2; font-size: .98rem; line-height: 1.55; }
+.rx-note { color: #85838F; font-size: .8rem; line-height: 1.5; }
+.rx-label { font-size: .8rem; font-weight: 600; color: #B9B6C2; }
+
+.rx-card { position: relative; overflow: hidden; border-radius: 1.35rem; border: 1px solid rgba(255,255,255,.08); background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.018)); box-shadow: 0 24px 60px -36px rgba(0,0,0,.9); }
+.rx-card-lit { border-color: rgba(251,191,36,.26); background: radial-gradient(120% 90% at 85% -10%, rgba(251,191,36,.16), transparent 55%), radial-gradient(90% 80% at 0% 110%, rgba(147,51,234,.18), transparent 60%), #131116; }
+.rx-pad { padding: 1.25rem; }
+@media (min-width: 640px) { .rx-pad { padding: 1.6rem; } }
+
+.rx-list { border-radius: 1.2rem; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.028); overflow: hidden; }
+.rx-row { display: flex; width: 100%; align-items: center; gap: .85rem; padding: .95rem 1.05rem; text-align: left; font-size: .97rem; color: #F4F2F7; transition: background-color .15s ease; }
+.rx-row + .rx-row { border-top: 1px solid rgba(255,255,255,.06); }
+.rx-row:active { background: rgba(255,255,255,.06); }
+@media (hover: hover) { a.rx-row:hover, button.rx-row:hover { background: rgba(255,255,255,.04); } }
+
+.rx-btn { display: inline-flex; min-height: 3.25rem; align-items: center; justify-content: center; gap: .55rem; border-radius: 999px; padding: .85rem 1.5rem; font-weight: 700; font-size: 1.02rem; line-height: 1.15; color: #fff; text-align: center; transition: transform .2s var(--rx-ease), opacity .2s ease, background-color .2s ease; }
+.rx-btn:active { transform: scale(.98); }
+.rx-btn:disabled { opacity: .55; }
+.rx-btn-main { background: linear-gradient(100deg, #9333EA 0%, #EC4899 50%, #F59E0B 100%); box-shadow: 0 16px 40px -16px rgba(236,72,153,.7), inset 0 1px 0 rgba(255,255,255,.28); }
+.rx-btn-quiet { border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); }
+.rx-btn-sm { min-height: 2.6rem; padding: .55rem 1.1rem; font-size: .9rem; }
+.rx-block { width: 100%; }
+.rx-link { color: #F0ABFC; text-underline-offset: 3px; }
+.rx-link:hover { text-decoration: underline; }
+
+.rx-field { width: 100%; min-height: 3.1rem; border-radius: .95rem; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.045); padding: .75rem 1rem; font-size: 16px; color: #fff; transition: border-color .2s ease, background-color .2s ease; }
+.rx-field::placeholder { color: #75737E; }
+.rx-field:focus { outline: none; border-color: rgba(244,114,182,.65); background: rgba(255,255,255,.07); }
+select.rx-field { -webkit-appearance: none; appearance: none; padding-right: 2.4rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238E8C98' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .85rem center; background-size: 1.05rem; }
+
+.rx-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; border-radius: 999px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.035); padding: 4px; }
+.rx-seg button { min-height: 2.65rem; border-radius: 999px; font-size: .92rem; font-weight: 600; color: #A9A7B2; transition: background-color .2s ease, color .2s ease; }
+.rx-seg button[aria-pressed="true"], .rx-seg button[aria-checked="true"] { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+
+/* ── Signed-out welcome (iPhone app) ─────────────────────────────────── */
+body:has(.app-welcome) .rx-main { padding: 0 !important; }
+.app-welcome { position: relative; display: flex; min-height: 100svh; flex-direction: column; overflow: hidden; background: #050507; color: #F4F2F7; }
+.app-welcome-stage { position: absolute; inset: 0 0 auto 0; height: 68svh; }
+.app-welcome-stage video, .app-welcome-stage img { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; object-position: 50% 42%; }
+.app-welcome-stage video::-webkit-media-controls-start-playback-button { display: none !important; }
+.app-welcome-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,5,7,.72) 0%, rgba(5,5,7,0) 20%, rgba(5,5,7,0) 52%, rgba(5,5,7,.78) 82%, #050507 100%); }
+.app-welcome-copy { position: relative; margin-top: auto; padding: 0 1.4rem calc(env(safe-area-inset-bottom) + 1.1rem); }
+
+/* ── Small helpers ───────────────────────────────────────────────────── */
+[data-native-shell="ios"] .web-only { display: none !important; }
+html:not([data-native-shell="ios"]) .shell-only { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .rx-btn, .app-tab-icon, .app-icon-btn { transition: none; } }

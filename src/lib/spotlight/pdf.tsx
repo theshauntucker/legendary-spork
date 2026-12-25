@@ -13,9 +13,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   Document, Page, View, Text, Image, Svg, Line, Circle, Path, Rect, Text as SvgText, Font, renderToBuffer, StyleSheet,
 } from "@react-pdf/renderer";
-import { STATUS_COLOR, arcPath, momentPrimitives, type Primitive } from "./annotations";
+import { STATUS_COLOR, arcPath, layoutLabels, momentPrimitives, type Primitive } from "./annotations";
 import { practiceScale } from "./judges-card";
-import { formatTime } from "./landmarks";
+import { FULL_FRAME, formatTime, type Crop } from "./landmarks";
+import { heroMoment as pickHero, momentLabel, reportCrops } from "./present";
 import type { SpotlightFrame, SpotlightReport, SpotlightRow } from "./types";
 
 /** Drop a trailing "Coach" sign-off. The template signs the note itself. */
@@ -94,14 +95,15 @@ const Footer = ({ dancer, page }: { dancer: string; page?: string }) => (
 );
 
 // ── Annotated frame ──────────────────────────────────────────────────────────
-function AnnotatedFrame({ frame, src, prims, width }: { frame: SpotlightFrame; src: string; prims: Primitive[]; width: number }) {
-  const aspect = frame.w && frame.h ? frame.w / frame.h : 16 / 9;
-  const W = width, H = Math.round(width / aspect);
-  const X = (x: number) => x * W, Y = (y: number) => y * H;
-  const fs = Math.max(7.5, Math.min(10, W / 52));
+function AnnotatedFrame({ frame, src, prims, width, crop = FULL_FRAME, maxHeight }: { frame: SpotlightFrame; src: string; prims: Primitive[]; width: number; crop?: Crop; maxHeight?: number }) {
+  const aspect = ((frame.w && frame.h ? frame.w / frame.h : 16 / 9) * crop.w) / crop.h;
+  const W = Math.round(Math.min(width, maxHeight ? maxHeight * aspect : width)), H = Math.round(W / aspect);
+  const X = (x: number) => ((x - crop.x) / crop.w) * W, Y = (y: number) => ((y - crop.y) / crop.h) * H;
+  const fs = Math.max(7.5, Math.min(10, W / 44));
+  const boxes = layoutLabels(prims, { at: (p) => ({ x: X(p.x), y: Y(p.y) }), view: { x: 0, y: 0, w: W, h: H }, fontSize: fs, charWidth: 0.56, padX: 10, padY: 8 });
   return (
     <View style={{ width: W, height: H, borderRadius: 10, overflow: "hidden", backgroundColor: "#000" }}>
-      <Image src={src} style={{ position: "absolute", top: 0, left: 0, width: W, height: H, objectFit: "cover" }} />
+      <Image src={src} style={{ position: "absolute", top: (-crop.y / crop.h) * H, left: (-crop.x / crop.w) * W, width: W / crop.w, height: H / crop.h, objectFit: "cover" }} />
       <Svg width={W} height={H} style={{ position: "absolute", top: 0, left: 0 }}>
         {prims.map((p, i) => {
           const col = STATUS_COLOR[p.status];
@@ -111,7 +113,7 @@ function AnnotatedFrame({ frame, src, prims, width }: { frame: SpotlightFrame; s
             case "dot":
               return <Circle key={i} cx={X(p.p.x)} cy={Y(p.p.y)} r={(p.r ?? 3) * (W / 520)} fill={col} opacity={p.status === "note" ? 0.7 : 1} />;
             case "arc":
-              return <Path key={i} d={arcPath(X(p.c.x), Y(p.c.y), p.r * H, p.start, p.end)} stroke={col} strokeWidth={2 * (W / 520)} fill="none" />;
+              return <Path key={i} d={arcPath(X(p.c.x), Y(p.c.y), (p.r / crop.h) * H, p.start, p.end)} stroke={col} strokeWidth={2 * (W / 520)} fill="none" />;
             case "ghost": {
               const d = p.pts.map((q, k) => `${k === 0 ? "M" : "L"} ${X(q.x).toFixed(1)} ${Y(q.y).toFixed(1)}`).join(" ");
               const e = p.pts[p.pts.length - 1];
@@ -135,10 +137,7 @@ function AnnotatedFrame({ frame, src, prims, width }: { frame: SpotlightFrame; s
               );
             }
             case "label": {
-              const tw = p.text.length * fs * 0.56 + 10;
-              let x = X(p.p.x), y = Y(p.p.y) + (p.dy ?? 0);
-              if (p.anchor === "middle") x -= tw / 2; else if (p.anchor === "end") x -= tw;
-              x = Math.max(4, Math.min(W - tw - 4, x)); y = Math.max(4, Math.min(H - fs - 10, y - fs / 2 - 4));
+              const { x, y, w: tw } = boxes[i];
               return (
                 <React.Fragment key={i}>
                   <Rect x={x} y={y} width={tw} height={fs + 8} rx={4} ry={4} fill="#09090B" opacity={0.82} />
@@ -164,11 +163,12 @@ const Stars = ({ score }: { score: number }) => {
 };
 
 // ── Document ─────────────────────────────────────────────────────────────────
-function SpotlightDoc({ row, report, imgs }: { row: SpotlightRow; report: SpotlightReport; imgs: Map<number, string> }) {
+function SpotlightDoc({ row, report, imgs, sample = false }: { row: SpotlightRow; report: SpotlightReport; imgs: Map<number, string>; sample?: boolean }) {
   const frames = row.frames;
   const first = report.dancer.name.split(" ")[0];
   const date = new Date(row.ready_at || row.created_at || Date.now()).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago" });
-  const heroMoment = report.moments.find((m) => imgs.has(m.frame)) ?? report.moments[0];
+  const heroMoment = pickHero(report, (i) => imgs.has(i));
+  const crops = reportCrops(report, frames);
   const primsFor = (m: { frame: number; annotations: SpotlightReport["moments"][number]["annotations"] }) => {
     const f = frames[m.frame];
     if (!f?.pose) return [];
@@ -190,6 +190,7 @@ function SpotlightDoc({ row, report, imgs }: { row: SpotlightRow; report: Spotli
           <Text style={s.muted}>{date}</Text>
         </View>
         <View style={{ marginTop: 44 }}>
+          {sample ? <Text style={[s.muted, { marginBottom: 6 }]}>Sample report · AI-generated dancer, real measurements</Text> : null}
           <Text style={s.eyebrow}>AI breakdown · {report.dancer.style}{report.dancer.division ? ` · ${report.dancer.division}` : ""}</Text>
           <Text style={[s.h1, { fontSize: 44, marginTop: 10 }]}>{report.dancer.name}</Text>
           {report.dancer.routine ? <Text style={[s.muted, { marginTop: 4, fontSize: 11 }]}>“{report.dancer.routine}”</Text> : null}
@@ -198,7 +199,7 @@ function SpotlightDoc({ row, report, imgs }: { row: SpotlightRow; report: Spotli
         </View>
         {heroMoment && imgs.has(heroMoment.frame) ? (
           <View style={{ marginTop: 26 }}>
-            <AnnotatedFrame frame={frames[heroMoment.frame]} src={imgs.get(heroMoment.frame)!} prims={primsFor(heroMoment)} width={frameW} />
+            <AnnotatedFrame frame={frames[heroMoment.frame]} src={imgs.get(heroMoment.frame)!} prims={primsFor(heroMoment)} width={frameW} maxHeight={372} crop={crops[heroMoment.frame]} />
             <Text style={[s.muted, { marginTop: 8 }]}>{heroMoment.title} · {formatTime(frames[heroMoment.frame].t)} — lines and angles measured on {first}&apos;s own frame.</Text>
           </View>
         ) : null}
@@ -247,7 +248,7 @@ function SpotlightDoc({ row, report, imgs }: { row: SpotlightRow; report: Spotli
         <View style={{ marginTop: 12, gap: 8 }}>
           {report.strengths.map((st, i) => (
             <View key={i} style={[s.card, { flexDirection: "row", gap: 12 }]}>
-              {st.frame != null && imgs.has(st.frame) ? <Image src={imgs.get(st.frame)!} style={{ width: 84, height: 84, borderRadius: 6, objectFit: "cover" }} /> : null}
+              {st.frame != null && imgs.has(st.frame) ? <AnnotatedFrame frame={frames[st.frame]} src={imgs.get(st.frame)!} prims={[]} width={84} maxHeight={84} crop={crops[st.frame]} /> : null}
               <View style={{ flex: 1 }}>
                 <Text style={[s.h3, { color: C.gold }]}>{st.title}</Text>
                 <Text style={s.body}>{st.detail}</Text>
@@ -255,12 +256,15 @@ function SpotlightDoc({ row, report, imgs }: { row: SpotlightRow; report: Spotli
             </View>
           ))}
         </View>
-        <View style={s.rule} />
-        <Text style={s.eyebrow}>Fix these first</Text>
-        <Text style={s.h2}>Priorities, in order</Text>
+        {/* Keep the heading with the first priority, never alone at the foot of a page. */}
+        <View wrap={false} minPresenceAhead={120}>
+          <View style={s.rule} />
+          <Text style={s.eyebrow}>Fix these first</Text>
+          <Text style={s.h2}>Priorities, in order</Text>
+        </View>
         <View style={{ marginTop: 12, gap: 8 }}>
           {report.priorities.map((p) => (
-            <View key={p.rank} style={[s.card, { flexDirection: "row", gap: 12 }]}>
+            <View key={p.rank} wrap={false} style={[s.card, { flexDirection: "row", gap: 12 }]}>
               <Text style={{ fontFamily: "Playfair", fontSize: 26, fontWeight: 800, color: C.fix, width: 26 }}>{p.rank}</Text>
               <View style={{ flex: 1 }}>
                 <Text style={s.h3}>{p.title}</Text>
@@ -273,50 +277,48 @@ function SpotlightDoc({ row, report, imgs }: { row: SpotlightRow; report: Spotli
         <Footer dancer={report.dancer.name} page="Priorities" />
       </Page>
 
-      {/* Moments — one per page */}
-      {report.moments.map((m, idx) => {
-        const f = frames[m.frame];
-        if (!f || !imgs.has(m.frame)) return null;
-        const portrait = f.h > f.w;
-        const w = portrait ? Math.round((PAGE_H - 260) * (f.w / f.h)) : frameW;
-        return (
-          <Page key={idx} size="LETTER" style={s.page}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end" }}>
-              <View>
-                <Text style={s.eyebrow}>Moment {idx + 1} of {report.moments.length} · {formatTime(f.t)}</Text>
-                <Text style={s.h2}>{m.title}</Text>
-              </View>
-              <Text style={[s.muted, { maxWidth: 200, textAlign: "right" }]}>{m.skill}</Text>
-            </View>
-            <View style={{ marginTop: 12, flexDirection: portrait ? "row" : "column", gap: 14 }}>
-              <AnnotatedFrame frame={f} src={imgs.get(m.frame)!} prims={primsFor(m)} width={w} />
-              <View style={portrait ? { flex: 1 } : { width: frameW }}>
-                <Text style={[s.body, { marginTop: portrait ? 0 : 4 }]}>{m.analysis}</Text>
-                <View style={{ flexDirection: portrait ? "column" : "row", gap: 10, marginTop: 12 }}>
-                  {m.working.length ? (
-                    <View style={[s.card, portrait ? {} : { width: m.fix.length ? (frameW - 10) / 2 : frameW }, { borderColor: "#3f3a1f" }]}>
-                      <Text style={[s.eyebrow, { color: C.gold, fontSize: 7.5 }]}>Working</Text>
-                      {m.working.map((t, i) => <Text key={i} style={[s.body, { fontSize: 9.8, marginTop: 4 }]}>• {t}</Text>)}
-                    </View>
-                  ) : null}
-                  {m.fix.length ? (
-                    <View style={[s.card, portrait ? {} : { width: m.working.length ? (frameW - 10) / 2 : frameW }, { borderColor: "#4a2238" }]}>
-                      <Text style={[s.eyebrow, { color: C.fix, fontSize: 7.5 }]}>Change</Text>
-                      {m.fix.map((t, i) => <Text key={i} style={[s.body, { fontSize: 9.8, marginTop: 4 }]}>• {t}</Text>)}
-                    </View>
-                  ) : null}
-                </View>
+      {/* Moments — picture beside the note, two to a page */}
+      <Page size="LETTER" style={s.page}>
+        <Text style={s.eyebrow}>Frame by frame</Text>
+        <Text style={s.h2}>{report.moments.length} moments worth freezing on</Text>
+        <Text style={[s.muted, { marginTop: 5 }]}>Gold is working. Pink is what to change. The dashed line is the reference.</Text>
+        {report.moments.map((m, idx) => {
+          const f = frames[m.frame];
+          if (!f || !imgs.has(m.frame)) return null;
+          const crop = crops[m.frame] ?? FULL_FRAME;
+          // A wide picture gets the full width; everything else sits beside its note.
+          const wide = ((f.w || 16) * crop.w) / ((f.h || 9) * crop.h) > 1.25;
+          return (
+            <View key={idx} wrap={false} style={{ marginTop: idx === 0 ? 14 : 18, flexDirection: wide ? "column" : "row", gap: 16 }}>
+              <AnnotatedFrame frame={f} src={imgs.get(m.frame)!} prims={primsFor(m)} width={wide ? frameW : 262} maxHeight={wide ? 290 : 290} crop={crop} />
+              <View style={wide ? { width: frameW } : { flex: 1 }}>
+                <Text style={[s.eyebrow, { fontSize: 7.5 }]}>{momentLabel(idx, m.frame, formatTime(f.t))}</Text>
+                <Text style={[s.h2, { fontSize: 15, marginTop: 4 }]}>{m.title}</Text>
+                <Text style={[s.muted, { marginTop: 3 }]}>{m.skill}</Text>
+                <Text style={[s.body, { marginTop: 7, fontSize: 9.8 }]}>{m.analysis}</Text>
+                {m.working.length ? (
+                  <View style={{ marginTop: 8 }}>
+                    <Text style={[s.eyebrow, { color: C.gold, fontSize: 7 }]}>Working</Text>
+                    {m.working.map((t, i) => <Text key={i} style={[s.body, { fontSize: 9.4, marginTop: 2.5 }]}>• {t}</Text>)}
+                  </View>
+                ) : null}
+                {m.fix.length ? (
+                  <View style={{ marginTop: 7 }}>
+                    <Text style={[s.eyebrow, { color: C.fix, fontSize: 7 }]}>Change</Text>
+                    {m.fix.map((t, i) => <Text key={i} style={[s.body, { fontSize: 9.4, marginTop: 2.5 }]}>• {t}</Text>)}
+                  </View>
+                ) : null}
                 {f.metrics ? (
-                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 10 }}>
-                    {measurementChips(f).map((c, i) => <Text key={i} style={s.chip}>{c}</Text>)}
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, marginTop: 8 }}>
+                    {measurementChips(f).map((c, i) => <Text key={i} style={[s.chip, { fontSize: 7.5, paddingHorizontal: 6, paddingVertical: 2 }]}>{c}</Text>)}
                   </View>
                 ) : null}
               </View>
             </View>
-            <Footer dancer={report.dancer.name} page="Key moments" />
-          </Page>
-        );
-      })}
+          );
+        })}
+        <Footer dancer={report.dancer.name} page="Key moments" />
+      </Page>
 
       {/* Drills */}
       <Page size="LETTER" style={s.page}>
@@ -454,7 +456,7 @@ function measurementChips(f: SpotlightFrame): string[] {
 }
 
 /** Download the frames the report uses and render the PDF to a Buffer. */
-export async function renderSpotlightPdf(row: SpotlightRow, svc: SupabaseClient): Promise<Buffer> {
+export async function renderSpotlightPdf(row: SpotlightRow, svc: SupabaseClient, opts: { sample?: boolean } = {}): Promise<Buffer> {
   registerFonts();
   const report = row.report!;
   const needed = new Set<number>();
@@ -467,7 +469,7 @@ export async function renderSpotlightPdf(row: SpotlightRow, svc: SupabaseClient)
     const src = await loadFrame(f.path, svc);
     if (src) imgs.set(i, src);
   }
-  const buf = await renderToBuffer(<SpotlightDoc row={row} report={report} imgs={imgs} />);
+  const buf = await renderToBuffer(<SpotlightDoc row={row} report={report} imgs={imgs} sample={opts.sample} />);
   return Buffer.from(buf);
 }
 

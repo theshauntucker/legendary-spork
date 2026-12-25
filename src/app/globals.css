@@ -112,46 +112,11 @@ body {
  * These rules fix all three without touching the web layout.
  */
 
-/* 1. Navbar flush against the safe area + tighter main padding so the
- *    hero doesn't get pushed off-screen by stacked spacing.
- *    Shaun (2026-05-13): "fix the empty space at the top where there
- *    is a ton of black negative space" — shrink navbar content from
- *    h-16 (64px) to ~48px and zero out the gap below it so the hero
- *    sits right under the navbar with no dead space. */
-[data-native-shell="ios"] nav.fixed {
-  top: 0 !important;
-  padding-top: env(safe-area-inset-top);
-}
-/* Shrink the navbar's INNER flex container from h-16 to ~h-12 on iOS. */
-[data-native-shell="ios"] nav.fixed > div > div.flex.h-16 {
-  height: 3rem !important;
-}
-
-[data-native-shell="ios"] main {
-  /* Navbar = safe-area-inset-top + 3rem (h-12) = exactly matched so
-     hero content starts immediately below the navbar with zero gap. */
+/* 1. Room for the app header (src/components/app/AppChrome.tsx): safe area
+ *    plus 3rem. The website's Navbar is not rendered in the shell any more. */
+[data-native-shell="ios"] .rx-main {
   padding-top: calc(env(safe-area-inset-top) + 3rem) !important;
-  padding-bottom: calc(env(safe-area-inset-bottom) + 5rem) !important;
-}
-
-/* Zero out the gap between navbar and hero. Shaun wants the X mark
-   to sit IMMEDIATELY under the navbar — no breathing room, no
-   safari-style "top buffer." Three rules:
-     - section <Hero> gets padding-top: 0
-     - brand lockup mb-6 → mb-2 (just enough breath between X and
-       wordmark below it, not between sections)
-     - first child of main (the section) gets margin-top: 0 in case
-       any nested container adds one. */
-[data-native-shell="ios"] main section.relative.overflow-hidden {
-  padding-top: 0 !important;
-  margin-top: 0 !important;
-}
-[data-native-shell="ios"] main section.relative.overflow-hidden .mb-6 {
-  margin-bottom: 0.5rem !important;
-}
-[data-native-shell="ios"] main > section:first-child,
-[data-native-shell="ios"] main > div:first-child {
-  margin-top: 0 !important;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 2rem) !important;
 }
 
 /* 2. Allow pinch-zoom in/out. Some libraries set touch-action: none
@@ -162,85 +127,23 @@ body {
   touch-action: pan-x pan-y pinch-zoom;
 }
 
-/* 3. Defensive horizontal containment — any element that escapes
- *    100vw inside the shell gets pulled back. Solves the right-edge
- *    clip on hero pill, h1, and dense paragraph text. */
-[data-native-shell="ios"] {
-  max-width: 100vw;
-  overflow-x: clip;
-}
+/* 3. Horizontal containment: nothing in the shell may be wider than the
+ *    screen. (Dec 24 2026: the old rules here also forced every inline-flex
+ *    element to wrap and capped every h1 and logo with !important. They were
+ *    written for a hero that no longer exists, and they broke button labels
+ *    onto two lines all over the app.) */
+[data-native-shell="ios"],
 [data-native-shell="ios"] body {
   max-width: 100vw;
   overflow-x: clip;
 }
-[data-native-shell="ios"] body * {
-  max-width: 100%;
-}
-
-/* 4. The hero "For competitive dancers..." pill is `inline-flex` and
- *    its inner span won't wrap, so the whole pill overflows when the
- *    label runs longer than the screen. Force wrap inside the shell
- *    so the pill sits within the viewport. */
-[data-native-shell="ios"] nav.fixed + main .inline-flex,
-[data-native-shell="ios"] main .inline-flex {
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-[data-native-shell="ios"] main .inline-flex > span {
-  white-space: normal;
-  text-align: left;
-}
-
-/* 5. Cap hero headline + brand lockup so the iOS shell renders at
- *    true mobile size — Shaun's screenshot showed the hero lockup
- *    (XL RoutineX logo + h1) overflowing the right edge of an
- *    iPhone 17 Pro because the design targets a 5xl container
- *    (~1024px) and on a 393px viewport the lockup is too big.
- *    Inside the iOS shell we want everything to fit natively with
- *    no zoom-out needed. These caps trigger on ANY iPhone-width
- *    viewport (≤ 480px) regardless of media-query breakpoints. */
-[data-native-shell="ios"] {
-  /* Belt + suspenders: html and body never wider than viewport. */
-  overflow-x: hidden;
-}
 [data-native-shell="ios"] h1,
 [data-native-shell="ios"] h2,
 [data-native-shell="ios"] h3 {
-  overflow-wrap: anywhere;
-  word-break: normal;
-}
-@media (max-width: 480px) {
-  /* Hero h1 — cap at ~28-32px so 'Score Every Routine.' fits one
-     line on iPhone 17 Pro (393pt logical width). */
-  [data-native-shell="ios"] main h1 {
-    font-size: clamp(1.75rem, 7.5vw, 2rem) !important;
-    line-height: 1.15 !important;
-    letter-spacing: -0.01em;
-  }
-  /* Hero brand lockup — the 168px X mark + text-6xl (60px) wordmark
-     is sized for a 5xl container, not a phone. Shrink to fit. */
-  [data-native-shell="ios"] main img[alt*="RoutineX"],
-  [data-native-shell="ios"] main img[src*="sunset-x"] {
-    max-width: 88px !important;
-    max-height: 88px !important;
-    width: auto !important;
-    height: auto !important;
-  }
-  /* The wordmark next to the X is sized text-6xl sm:text-7xl in
-     hero — bring it down to fit. */
-  [data-native-shell="ios"] main .text-6xl,
-  [data-native-shell="ios"] main .sm\:text-7xl {
-    font-size: 2.5rem !important;
-    line-height: 1.05 !important;
-  }
-  /* Hero pill "For competitive dancers..." — keep it inside the
-     viewport and let the text wrap onto multiple lines naturally. */
-  [data-native-shell="ios"] main .inline-flex {
-    max-width: calc(100vw - 2rem) !important;
-  }
+  overflow-wrap: break-word;
 }
 
-/* 6. Disable iOS WKWebView's auto-zoom-on-focus behavior. When any
+/* 4. Disable iOS's auto-zoom-on-focus behavior. When any
  *    input/select/textarea has a computed font-size < 16px, focusing
  *    it triggers a viewport zoom to make it "readable" — which
  *    visibly enlarges the entire page. Shaun spotted this when
@@ -254,6 +157,14 @@ body {
 [data-native-shell="ios"] select,
 [data-native-shell="ios"] textarea {
   font-size: max(16px, 1rem);
+}
+/* Safari does the same on the website, so the rule covers every touch screen. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
 }
 
 /* Coda design-system keyframes */
@@ -448,3 +359,4 @@ body:has([data-bright-page]) ::selection {
 .sl-card { border-radius: 1rem; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.03); padding: 1.1rem 1.25rem; }
 
 @import "./stage.css";
+@import "./app.css";

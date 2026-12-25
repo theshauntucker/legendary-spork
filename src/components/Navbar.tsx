@@ -6,7 +6,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, LogOut, Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
-import { NotificationBell } from "@/components/NotificationBell";
 import RoutineXLogo from "@/components/RoutineXLogo";
 
 const navLinks = [
@@ -18,13 +17,22 @@ const navLinks = [
   { label: "For Studios", href: "/studio/signup" },
 ];
 
-export default function Navbar() {
+/** Signed-in people come here for their own reports first, not the brochure. */
+const memberLinks = [
+  { label: "My reports", href: "/dashboard" },
+  { label: "Season Tracker", href: "/dancers" },
+  { label: "Spotlight", href: "/spotlight" },
+  { label: "Pricing", href: "/pricing" },
+];
+
+export default function Navbar({ signedIn = false }: { signedIn?: boolean }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [profileType, setProfileType] = useState<
-    "dancer" | "parent" | "studio" | "choreographer" | null
-  >(null);
+  // Until the browser has confirmed the session, trust the server's hint so
+  // the menu does not flash the wrong set of links.
+  const member = loading ? signedIn : !!user;
+  const links = member ? memberLinks : navLinks;
 
   const pathname = usePathname();
   // Oct 2026: the marketing site is a dark stage, so the navbar is dark
@@ -35,24 +43,15 @@ export default function Navbar() {
   useEffect(() => {
     const supabase = createClient();
 
-    supabase.auth.getUser().then(async ({ data }) => {
+    supabase.auth.getUser().then(({ data }) => {
       setUser(data.user);
       setLoading(false);
-      if (data.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("profile_type")
-          .eq("user_id", data.user.id)
-          .maybeSingle();
-        setProfileType(profile?.profile_type ?? null);
-      }
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
-      if (!session?.user) setProfileType(null);
     });
 
     return () => subscription.unsubscribe();
@@ -89,21 +88,20 @@ export default function Navbar() {
 
           {/* Desktop links */}
           <div className="hidden lg:flex items-center gap-7">
-            {navLinks.map((link) => (
+            {links.map((link) => (
               <a key={link.href} href={link.href} className={linkCls}>
                 {link.label}
               </a>
             ))}
 
-            {loading ? (
-              <div
-                className={`w-24 h-9 rounded-full animate-pulse ${
-                  bright ? "bg-[#221A29]/[0.05]" : "bg-white/5"
-                }`}
-              />
-            ) : user ? (
-              <div className="flex items-center gap-3">
-                <NotificationBell />
+            {member ? (
+              <div className="flex items-center gap-4">
+                <a
+                  href="/upload"
+                  className="rounded-full bg-gradient-to-r from-primary-600 to-accent-500 px-5 py-2 text-sm font-semibold text-white hover:opacity-90 transition-opacity"
+                >
+                  Score a routine
+                </a>
                 <a
                   href="/settings"
                   className={linkCls}
@@ -166,25 +164,23 @@ export default function Navbar() {
                 : "lg:hidden glass border-t border-white/10"
             }
           >
-            <div className="px-4 py-4 space-y-3">
-              {navLinks.map((link) => (
+            <div className="px-4 py-3">
+              {links.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
-                  className={`block ${linkCls}`}
+                  className={`block py-2.5 !text-base ${linkCls}`}
                   onClick={() => setMobileOpen(false)}
                 >
                   {link.label}
                 </a>
               ))}
 
-              {user ? (
+              {member ? (
                 <>
-                  <div className="py-2">
-                  </div>
                   <a
                     href="/settings"
-                    className={`flex items-center gap-2 ${linkCls}`}
+                    className={`flex items-center gap-2 py-2.5 !text-base ${linkCls}`}
                     onClick={() => setMobileOpen(false)}
                   >
                     <Settings className="h-4 w-4" />
@@ -195,16 +191,23 @@ export default function Navbar() {
                       setMobileOpen(false);
                       handleLogout();
                     }}
-                    className={`block w-full text-left ${linkCls}`}
+                    className={`block w-full py-2.5 text-left !text-base ${linkCls}`}
                   >
                     Log out
                   </button>
+                  <a
+                    href="/upload"
+                    className="mt-3 block w-full text-center rounded-full bg-gradient-to-r from-primary-600 to-accent-500 px-5 py-3 text-base font-semibold text-white"
+                    onClick={() => setMobileOpen(false)}
+                  >
+                    Score a routine
+                  </a>
                 </>
               ) : (
                 <>
                   <a
                     href="/login"
-                    className={`block ${linkCls}`}
+                    className={`block py-2.5 !text-base ${linkCls}`}
                     onClick={() => setMobileOpen(false)}
                   >
                     Log in
@@ -214,11 +217,11 @@ export default function Navbar() {
                     className={
                       bright
                         ? "btn-ink block w-full text-center rounded-full px-5 py-2.5 text-sm font-semibold"
-                        : "block w-full text-center rounded-full bg-gradient-to-r from-primary-600 to-accent-500 px-5 py-2.5 text-sm font-semibold text-white"
+                        : "mt-3 block w-full text-center rounded-full bg-gradient-to-r from-primary-600 to-accent-500 px-5 py-3 text-base font-semibold text-white"
                     }
                     onClick={() => setMobileOpen(false)}
                   >
-                    Get started
+                    Score my first routine free
                   </a>
                 </>
               )}

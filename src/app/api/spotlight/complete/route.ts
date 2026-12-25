@@ -4,7 +4,7 @@ import { consumeSpotlightCredit } from "@/lib/spotlight/fulfill";
 import { isAdmin } from "@/lib/credits";
 import { runAfter, triggerSpotlightProcessing } from "@/lib/background";
 import { selectKeyMoments } from "@/lib/spotlight/keyframes";
-import { computeMetrics, type Pose } from "@/lib/spotlight/landmarks";
+import { computeMetrics, frameAspect, type Pose } from "@/lib/spotlight/landmarks";
 import type { SpotlightFrame } from "@/lib/spotlight/types";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
         const pose = Array.isArray(f.pose) && f.pose.length === 33 ? (f.pose as Pose) : null;
         return {
           i: Number(f.i), t: Number(f.t), path: f.path, w: Number(f.w) || 0, h: Number(f.h) || 0,
-          pose, metrics: pose ? computeMetrics(pose) : null,
+          pose, metrics: pose ? computeMetrics(pose, frameAspect(Number(f.w), Number(f.h))) : null,
         };
       })
       .sort((a: SpotlightFrame, b: SpotlightFrame) => a.i - b.i)

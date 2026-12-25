@@ -5,7 +5,7 @@
  * of truth, so the report on the phone and the PDF on the fridge match.
  */
 import {
-  CHAINS, JOINTS, LM, angleAt, elevationFromDown, leanFromVertical, mid, pt, tiltFromHorizontal,
+  CHAINS, JOINTS, LM, angleAt, elevationFromDown, leanFromVertical, mid, offLevel, pt, square,
   type LandmarkName, type Pose, type Pt, BONES,
 } from "./landmarks";
 import type { Annotation, AnnotationStatus } from "./types";
@@ -55,12 +55,13 @@ export function annotationPrimitives(pose: Pose, a: Annotation, aspect: number):
   const out: Primitive[] = [];
   const off = 0.035; // label offset in normalized units
   const ax = (dx: number) => dx / aspect; // convert a vertical-ish distance to horizontal units
+  const sq = (p: Pt) => square(p, aspect); // measure on these, draw on the originals
 
   switch (a.type) {
     case "angle": {
       const [n1, n2, n3] = JOINTS[a.joint];
       const A = pt(pose, n1), B = pt(pose, n2), C = pt(pose, n3);
-      const deg = Math.round(angleAt(A, B, C));
+      const deg = Math.round(angleAt(sq(A), sq(B), sq(C)));
       out.push({ kind: "line", a: B, b: A, status: a.status, width: 2.4 });
       out.push({ kind: "line", a: B, b: C, status: a.status, width: 2.4 });
       // arc between the two rays
@@ -87,7 +88,7 @@ export function annotationPrimitives(pose: Pose, a: Annotation, aspect: number):
       const P = resolve(pose, a.at);
       const shoulderC = resolve(pose, "shoulder_center");
       const hipC = resolve(pose, "hip_center");
-      const lean = Math.round(leanFromVertical(hipC, shoulderC));
+      const lean = Math.round(leanFromVertical(sq(hipC), sq(shoulderC)));
       const top = Math.max(0.02, Math.min(P.y, shoulderC.y) - 0.12);
       const bottom = Math.min(0.98, Math.max(pt(pose, "left_ankle").y, pt(pose, "right_ankle").y) + 0.03);
       out.push({ kind: "line", a: { x: P.x, y: top }, b: { x: P.x, y: bottom }, status: "note", dashed: true, width: 1.6 });
@@ -98,7 +99,7 @@ export function annotationPrimitives(pose: Pose, a: Annotation, aspect: number):
     case "level": {
       const [n1, n2]: [LandmarkName, LandmarkName] = a.pair === "shoulders" ? ["left_shoulder", "right_shoulder"] : ["left_hip", "right_hip"];
       const A = pt(pose, n1), B = pt(pose, n2);
-      const tilt = Math.round(tiltFromHorizontal(A, B));
+      const tilt = Math.round(offLevel(sq(A), sq(B)));
       const span = Math.abs(B.x - A.x) * 0.5 + 0.05;
       const m = mid(A, B);
       out.push({ kind: "line", a: { x: m.x - span, y: m.y }, b: { x: m.x + span, y: m.y }, status: "note", dashed: true, width: 1.6 });
@@ -121,8 +122,8 @@ export function annotationPrimitives(pose: Pose, a: Annotation, aspect: number):
         const m = Math.hypot(dirx, diry) || 1;
         const ideal = { x: root.x + (dirx / m) * len / aspect, y: root.y + (diry / m) * len };
         out.push({ kind: "line", a: root, b: ideal, status: "note", dashed: true, width: 1.6 });
-        const bend = Math.round(180 - angleAt(root, pts[1], end));
-        const elev = Math.round(elevationFromDown(root, end));
+        const bend = Math.round(180 - angleAt(sq(root), sq(pts[1]), sq(end)));
+        const elev = Math.round(elevationFromDown(sq(root), sq(end)));
         const label = a.label ?? (a.chain.includes("leg") ? `${elev}° lift · ${bend}° knee bend` : `${bend}° elbow bend`);
         out.push({ kind: "label", p: { x: end.x + ax(off), y: end.y - 0.02 }, text: label, status: a.status });
       }
@@ -150,7 +151,7 @@ export function annotationPrimitives(pose: Pose, a: Annotation, aspect: number):
       // the current limb, for contrast
       for (let i = 0; i < pts.length - 1; i++) out.push({ kind: "line", a: pts[i], b: pts[i + 1], status: "fix", width: 2.2 });
       out.push({ kind: "arrow", a: end, b: { x: end.x + (gEnd.x - end.x) * 0.85, y: end.y + (gEnd.y - end.y) * 0.85 }, status: a.status });
-      const cur = Math.round(elevationFromDown(root, end));
+      const cur = Math.round(elevationFromDown(sq(root), sq(end)));
       out.push({ kind: "label", p: { x: gEnd.x + ax(off), y: gEnd.y - 0.02 }, text: a.label ?? `${cur}° now → ${Math.round(a.targetElevation)}° here`, status: a.status });
       break;
     }
@@ -171,6 +172,51 @@ export function momentPrimitives(pose: Pose, annotations: Annotation[], aspect: 
   for (const a of annotations) {
     try { out.push(...annotationPrimitives(pose, a, aspect)); } catch { /* skip malformed spec */ }
   }
+  return out;
+}
+
+export interface LabelBox { x: number; y: number; w: number; h: number }
+
+/**
+ * Where each label chip goes, in pixels: beside its joint, inside the visible
+ * part of the frame, and never on top of another label. Two corrections close
+ * together used to print over each other and neither could be read. Shared by
+ * the web view and the PDF.
+ *
+ * @param at  maps a normalized point to pixels
+ * @param view  the visible area in those pixels
+ */
+export function layoutLabels(
+  prims: Primitive[],
+  opts: { at: (p: Pt) => Pt; view: LabelBox; fontSize: number; charWidth?: number; padX?: number; padY?: number },
+): Record<number, LabelBox> {
+  const { at, view, fontSize: fs, charWidth = 0.58, padX = 14, padY = 12 } = opts;
+  const placed: LabelBox[] = [];
+  const out: Record<number, LabelBox> = {};
+  const m = Math.max(3, fs * 0.35);
+  const clampY = (y: number, h: number) => Math.max(view.y + m, Math.min(view.y + view.h - h - m, y));
+  const hits = (a: LabelBox) => placed.find((b) => a.x < b.x + b.w + 2 && b.x < a.x + a.w + 2 && a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2);
+  prims.forEach((p, i) => {
+    if (p.kind !== "label") return;
+    const w = p.text.length * fs * charWidth + padX, h = fs + padY;
+    const q = at(p.p);
+    let x = q.x;
+    if (p.anchor === "middle") x -= w / 2; else if (p.anchor === "end") x -= w;
+    x = Math.max(view.x + m, Math.min(view.x + view.w - w - m, x));
+    const home = clampY(q.y + (p.dy ?? 0) - fs / 2 - padY / 2, h);
+    let best: LabelBox = { x, y: home, w, h };
+    if (hits(best)) {
+      // Slide straight up or down, whichever clears the others sooner.
+      for (let step = 1; step <= 24; step++) {
+        const d = step * (h / 4);
+        const down = { x, y: clampY(home + d, h), w, h }, up = { x, y: clampY(home - d, h), w, h };
+        if (!hits(down)) { best = down; break; }
+        if (!hits(up)) { best = up; break; }
+      }
+    }
+    placed.push(best);
+    out[i] = best;
+  });
   return out;
 }
 

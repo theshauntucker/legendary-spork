@@ -68,6 +68,25 @@ export function vis(pose: Pose, name: LandmarkName): number {
   return pose[LM[name]]?.[3] ?? 0;
 }
 
+/**
+ * Landmarks are fractions of the frame: x of its width, y of its height. On
+ * anything but a square video those are two different units, so an angle taken
+ * straight from them is wrong (a leg at a true 45° reads 61° on a vertical
+ * phone video and 29° on a landscape one). Put every point through this
+ * before measuring; `aspect` is frame width / height.
+ *
+ * Until Dec 24 2026 nothing did, and every degree on a Spotlight report was
+ * off by however far the video was from square.
+ */
+export function square(p: Pt, aspect: number): Pt {
+  return { x: p.x * aspect, y: p.y };
+}
+
+/** Width / height with a safe fallback for frames saved without a size. */
+export function frameAspect(w?: number | null, h?: number | null): number {
+  return w && h && w > 0 && h > 0 ? w / h : 1;
+}
+
 export function mid(a: Pt, b: Pt): Pt {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
@@ -100,6 +119,16 @@ export function tiltFromHorizontal(a: Pt, b: Pt): number {
   return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 }
 
+/**
+ * How far a left/right pair is from level, -90..90. A dancer facing the camera
+ * has her left side on the image's right, so the raw angle comes out near ±180
+ * for perfectly level shoulders; fold it so level reads 0 either way.
+ */
+export function offLevel(a: Pt, b: Pt): number {
+  const t = tiltFromHorizontal(a, b);
+  return t > 90 ? t - 180 : t < -90 ? t + 180 : t;
+}
+
 /** Signed lean of segment bottom→top from vertical, degrees. */
 export function leanFromVertical(bottom: Pt, top: Pt): number {
   return (Math.atan2(top.x - bottom.x, bottom.y - top.y) * 180) / Math.PI;
@@ -130,7 +159,7 @@ export const CHAINS = {
 
 export type ChainName = keyof typeof CHAINS;
 
-/** Per-frame measurements. All angles in degrees, all lengths normalized to body height. */
+/** Per-frame measurements. All angles in degrees, all lengths normalized to body height, all shape-corrected. */
 export interface FrameMetrics {
   jointAngles: Record<JointName, number>;
   /** 0 = leg hanging straight down, 90 = horizontal, >90 = above hip line. */
@@ -163,8 +192,9 @@ const MAJOR: LandmarkName[] = [
   "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle",
 ];
 
-export function computeMetrics(pose: Pose): FrameMetrics {
-  const P = (n: LandmarkName) => pt(pose, n);
+/** @param aspect width / height of the frame the pose was tracked on. Required: see square(). */
+export function computeMetrics(pose: Pose, aspect: number): FrameMetrics {
+  const P = (n: LandmarkName) => square(pt(pose, n), aspect);
   const shoulderC = mid(P("left_shoulder"), P("right_shoulder"));
   const hipC = mid(P("left_hip"), P("right_hip"));
   const lowAnkle = Math.max(P("left_ankle").y, P("right_ankle").y);
@@ -196,8 +226,8 @@ export function computeMetrics(pose: Pose): FrameMetrics {
     splitAngle: round1(angleAt(la, hipC, ra)),
     armElevation,
     torsoLean: round1(leanFromVertical(hipC, shoulderC)),
-    shoulderTilt: round1(tiltFromHorizontal(P("left_shoulder"), P("right_shoulder"))),
-    hipTilt: round1(tiltFromHorizontal(P("left_hip"), P("right_hip"))),
+    shoulderTilt: round1(offLevel(P("left_shoulder"), P("right_shoulder"))),
+    hipTilt: round1(offLevel(P("left_hip"), P("right_hip"))),
     headOffset: round3((P("nose").x - shoulderC.x) / bodyHeight),
     hipY: round3(hipC.y),
     bodyHeight: round3(bodyHeight),
@@ -235,4 +265,42 @@ export function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = Math.floor(seconds % 60);
   return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+/** Part of a frame to show, in fractions of the frame. */
+export interface Crop { x: number; y: number; w: number; h: number }
+export const FULL_FRAME: Crop = { x: 0, y: 0, w: 1, h: 1 };
+
+/**
+ * Frame each moment on the dancer instead of the whole stage. Filmed from the
+ * seats she is often a third of the picture, and on a phone the coaching lines
+ * came out a few millimetres long. One size for the whole report (so she does
+ * not grow and shrink from moment to moment), centred on her in each frame.
+ *
+ * `poses` maps frame index → pose + aspect. Frames without a pose are skipped.
+ */
+export function dancerCrops(items: Array<{ i: number; pose: Pose | null; aspect: number }>): Record<number, Crop> {
+  const boxes = items.flatMap(({ i, pose, aspect }) => {
+    if (!pose) return [];
+    const b = poseBox(pose, 0);
+    return b.w > 0 && b.h > 0 ? [{ i, aspect, ...b }] : [];
+  });
+  if (!boxes.length) return {};
+  const out: Record<number, Crop> = {};
+  // Work in frame-heights so both directions share a unit.
+  const needH = Math.max(...boxes.map((b) => b.h)) * 1.42;
+  const needW = Math.max(...boxes.map((b) => b.w * b.aspect)) * 1.3;
+  for (const b of boxes) {
+    const shape = b.aspect >= 1 ? 1 : 0.8; // square from landscape video, 4:5 from vertical
+    const h = Math.min(1, Math.max(0.5, needH, needW / shape));
+    const w = Math.min(1, Math.max(h * shape, Math.min(needW, b.aspect)) / b.aspect);
+    if (w > 0.9 && h > 0.9) { out[b.i] = FULL_FRAME; continue; }
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2 - 0.02; // a little headroom for the labels
+    out[b.i] = {
+      x: round3(Math.max(0, Math.min(1 - w, cx - w / 2))),
+      y: round3(Math.max(0, Math.min(1 - h, cy - h / 2))),
+      w: round3(w), h: round3(h),
+    };
+  }
+  return out;
 }
