@@ -78,8 +78,8 @@ body:has([data-rx-stage="sample-locked"]) { --rx-tabbar: 0px !important; }
 select.rx-field { -webkit-appearance: none; appearance: none; padding-right: 2.4rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238E8C98' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .85rem center; background-size: 1.05rem; }
 
 .rx-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; border-radius: 999px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.035); padding: 4px; }
-.rx-seg button { min-height: 2.65rem; border-radius: 999px; font-size: .92rem; font-weight: 600; color: #A9A7B2; transition: background-color .2s ease, color .2s ease; }
-.rx-seg button[aria-pressed="true"], .rx-seg button[aria-checked="true"] { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+.rx-seg > :is(button, a) { display: flex; align-items: center; justify-content: center; min-height: 2.65rem; border-radius: 999px; font-size: .92rem; font-weight: 600; color: #A9A7B2; transition: background-color .2s ease, color .2s ease; }
+.rx-seg > :is([aria-pressed="true"], [aria-checked="true"], [aria-current="page"]) { background: rgba(255,255,255,.12); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
 
 select.rx-field[data-empty] { color: #75737E; }
 .rx-btn[data-dim] { opacity: .62; }

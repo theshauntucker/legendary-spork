@@ -1,4 +1,5 @@
 import { isLockedSample, scoresOnly } from "@/lib/sample-report";
+import { routineKind } from "@/lib/routine-kind";
 import type { SeasonEntry } from "@/components/season/SeasonView";
 
 export const SEASON_SELECT =
@@ -31,7 +32,7 @@ export function toSeasonEntries(videos: unknown[] | null | undefined): SeasonEnt
     out.push({
       videoId: v.id,
       routineName: v.routine_name || "Routine",
-      kind: [v.style, (v.entry_type ?? "").toLowerCase()].filter(Boolean).join(" "),
+      kind: routineKind(v.style, v.entry_type),
       competition: v.competition_name || null,
       date: v.competition_date || v.created_at,
       score,

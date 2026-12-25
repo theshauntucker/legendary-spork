@@ -59,8 +59,3 @@ export async function loadSharedRoutine(videoId: string): Promise<SharedRoutine 
     locked: isLockedSample(a),
   };
 }
-
-/** "Lyrical solo", "Cheer large group": how a routine is named when its title is private. */
-export function routineKind(style: string, entryType: string): string {
-  return [style, entryType.toLowerCase()].filter(Boolean).join(" ") || "Routine";
-}

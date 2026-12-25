@@ -12,6 +12,7 @@ import { CONSENT_VERSION } from "@/lib/consent";
 import { haptics } from "@/lib/haptics";
 import { createClient } from "@/lib/supabase/client";
 import { track } from "@/lib/track";
+import { entryOptions, routineKind } from "@/lib/routine-kind";
 import type { UserRole } from "@/lib/user-role";
 import {
   extractFrames, framesToBase64, loadVideoMetadata,
@@ -23,7 +24,6 @@ const STYLES = [
   "Jazz", "Contemporary", "Lyrical", "Hip Hop", "Tap", "Ballet", "Musical Theater",
   "Pom", "Acro", "Cheer", "Open / Freestyle", "Clogging", "Pointe", "Character", "Improvisation",
 ];
-const ENTRY_TYPES = ["Solo", "Duo/Trio", "Small Group", "Large Group", "Line", "Super Line", "Production", "Extended Line"];
 const COMPETITIONS = [
   "StarQuest", "Showstopper", "JUMP", "NUVO", "The Dance Awards", "World of Dance", "Xtreme", "Thunderstruck",
   "Starpower", "NDA", "Hollywood Vibe", "Tremaine", "Velocity", "Revel", "iHollywood",
@@ -59,7 +59,10 @@ function UploadInner() {
   const [file, setFile] = useState<File | null>(null);
   const [style, setStyle] = useState("");
   const [ageGroup, setAgeGroup] = useState("");
-  const [entryType, setEntryType] = useState("");
+  const [entry, setEntry] = useState("");
+  // Cheer has its own four entries, so a remembered "Production" is asked again.
+  const entries = entryOptions(style);
+  const entryType = entries.some((o) => o.value === entry) ? entry : "";
   const [dancerName, setDancerName] = useState("");
   // Set when a studio member picks from their roster; /api/analyze links the
   // video to that dancer. Free text leaves it null.
@@ -100,7 +103,7 @@ function UploadInner() {
       /* private mode or first visit */
     }
     setStyle(get("style") || last.style || "");
-    setEntryType(get("entryType") || last.entryType || "");
+    setEntry(get("entryType") || last.entryType || "");
     setAgeGroup(get("ageGroup") || last.ageGroup || "");
     setDancerName(get("dancerName") || last.dancerName || "");
     setStudioName(get("studioName") || last.studioName || "");
@@ -172,7 +175,7 @@ function UploadInner() {
         ...(force ? { forceUpload: true } : {}),
         metadata: {
           // A routine with no name yet is called what it is: "Jazz solo".
-          routineName: routineName.trim() || `${style} ${entryType}`.replace(/\b(\w)(\w*)$/, (_m, a: string, b: string) => a.toLowerCase() + b),
+          routineName: routineName.trim() || routineKind(style, entryType),
           autoNamed: autoNamed || undefined,
           dancerName: dancerName.trim() || undefined,
           studioDancerId: studioDancerId || undefined,
@@ -345,7 +348,7 @@ function UploadInner() {
         <div className="grid grid-cols-2 gap-3">
           <Pick id="style" label="Style" value={style} onChange={setStyle} options={STYLES} wide />
           <Pick id="age" label="Age division" value={ageGroup} onChange={setAgeGroup} options={AGE_GROUPS} />
-          <Pick id="entry" label="Entry" value={entryType} onChange={setEntryType} options={ENTRY_TYPES} />
+          <Pick id="entry" label="Entry" value={entryType} onChange={setEntry} options={entries} />
         </div>
 
         <div>
@@ -440,11 +443,13 @@ function UploadInner() {
           </button>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-sm text-[#C9C6D2]">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden />
-            {free
-              ? "Free, no card. Your video stays on your device."
-              : credit && !credit.isAdmin && credit.source !== "studio"
-                ? `Uses ${credit.remaining === 1 ? "your last report" : `1 of your ${credit.remaining} reports`}. Your video stays on your device.`
-                : "Your video never leaves your device."}
+            <span className="text-balance">
+              {free
+                ? "Free, no card. Your video stays on your device."
+                : credit && !credit.isAdmin && credit.source !== "studio"
+                  ? `Uses ${credit.remaining === 1 ? "your last report" : `1 of your ${credit.remaining} reports`}. Your video stays on your device.`
+                  : "Your video never leaves your device."}
+            </span>
           </p>
         </div>
       </form>
@@ -452,13 +457,13 @@ function UploadInner() {
   );
 }
 
-function Pick({ id, label, value, onChange, options, wide }: { id: string; label: string; value: string; onChange: (v: string) => void; options: string[]; wide?: boolean }) {
+function Pick({ id, label, value, onChange, options, wide }: { id: string; label: string; value: string; onChange: (v: string) => void; options: Array<string | { value: string; label: string }>; wide?: boolean }) {
   return (
     <div className={wide ? "col-span-2" : ""}>
       <label htmlFor={id} className="rx-label mb-1.5 block">{label}</label>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="rx-field" data-empty={!value || undefined}>
         <option value="" disabled>Choose</option>
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        {options.map((o) => (typeof o === "string" ? { value: o, label: o } : o)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
     </div>
   );

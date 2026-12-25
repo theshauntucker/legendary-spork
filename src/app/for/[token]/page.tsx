@@ -4,7 +4,8 @@ import JudgeRows from "@/components/app/JudgeRows";
 import ScoreScale from "@/components/app/ScoreScale";
 import { distanceLine } from "@/lib/award";
 import { isIntroOfferEligible } from "@/lib/credits";
-import { loadSharedRoutine, routineKind } from "@/lib/shared-score";
+import { loadSharedRoutine } from "@/lib/shared-score";
+import { routineKind } from "@/lib/routine-kind";
 import { readLink } from "@/lib/signed-link";
 import { createServiceClient } from "@/lib/supabase/server";
 import ForParentClient from "./ForParentClient";
@@ -35,7 +36,7 @@ export default async function ForParentPage({ params, searchParams }: { params: 
     <div className="rx-screen !max-w-[34rem]">
       <p className="rx-sub">{r.who ? `${r.who} asked you to open this` : "You've been asked to open this"}</p>
       <h1 className="rx-h1 mt-1.5">
-        {who}&apos;s {routineKind(r.style, r.entryType).toLowerCase()} scored {r.score}
+        {who}&apos;s {(routineKind(r.style, r.entryType) || "routine").toLowerCase()} scored {r.score}
       </h1>
       <p className="rx-sub mt-2.5">
         {r.award}, {distanceLine(r.score).replace(/^The/, "the")}. {r.locked ? "The full report shows why, and what to fix first." : ""}

@@ -2,7 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { ImageResponse } from "next/og";
 import { distanceLine } from "@/lib/award";
-import { routineKind, type SharedRoutine } from "@/lib/shared-score";
+import type { SharedRoutine } from "@/lib/shared-score";
+import { routineKind } from "@/lib/routine-kind";
 
 /**
  * The picture of a score: a link preview (1200×630) and a story (1080×1920).
@@ -81,7 +82,7 @@ export async function scoreCardImage(r: SharedRoutine, kind: "preview" | "story"
       (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: 1080, height: 1920, padding: "120px 110px 110px", backgroundColor: "#09090B", backgroundImage: LIGHT, color: "#fff" }}>
           <Mark s={76} />
-          <div style={{ display: "flex", marginTop: 120, fontFamily: "Inter", fontWeight: 600, fontSize: 46, color: "#E9E7EE" }}>{routineKind(r.style, r.entryType)}</div>
+          <div style={{ display: "flex", marginTop: 120, fontFamily: "Inter", fontWeight: 600, fontSize: 46, color: "#E9E7EE" }}>{routineKind(r.style, r.entryType) || "Routine"}</div>
           <div style={{ display: "flex", marginTop: 6, fontFamily: "Playfair", fontWeight: 600, fontSize: 390, lineHeight: 1, letterSpacing: "-0.04em" }}>{String(r.score)}</div>
           <div style={{ display: "flex", marginTop: 18, fontFamily: "Inter", fontWeight: 500, fontSize: 40, color: "#A9A7B2" }}>out of 300</div>
           <div style={{ display: "flex", marginTop: 56, fontFamily: "Playfair", fontWeight: 600, fontSize: 88, color: "#FBBF24" }}>{r.award}</div>
@@ -102,7 +103,7 @@ export async function scoreCardImage(r: SharedRoutine, kind: "preview" | "story"
       <div style={{ display: "flex", width: 1200, height: 630, padding: "64px 72px", backgroundColor: "#09090B", backgroundImage: "radial-gradient(circle at 24% -10%, rgba(249,115,22,.42) 0%, rgba(236,72,153,.16) 38%, rgba(9,9,11,0) 70%)", color: "#fff" }}>
         <div style={{ display: "flex", flexDirection: "column", width: 540 }}>
           <Mark s={50} />
-          <div style={{ display: "flex", marginTop: 54, fontFamily: "Inter", fontWeight: 600, fontSize: 32, color: "#D6D4DC" }}>{routineKind(r.style, r.entryType)}</div>
+          <div style={{ display: "flex", marginTop: 54, fontFamily: "Inter", fontWeight: 600, fontSize: 32, color: "#D6D4DC" }}>{routineKind(r.style, r.entryType) || "Routine"}</div>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 22, marginTop: 2 }}>
             <div style={{ display: "flex", fontFamily: "Playfair", fontWeight: 600, fontSize: 210, lineHeight: 1, letterSpacing: "-0.04em" }}>{String(r.score)}</div>
             <div style={{ display: "flex", marginBottom: 34, fontFamily: "Inter", fontWeight: 500, fontSize: 32, color: "#A9A7B2" }}>/ 300</div>

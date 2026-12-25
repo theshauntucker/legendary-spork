@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import SeasonView from "@/components/season/SeasonView";
+import { routineKind } from "@/lib/routine-kind";
 import { SEASON_SELECT, toSeasonEntries } from "@/lib/season-entries";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 
@@ -50,7 +51,7 @@ export default async function RoutineHistoryPage({ params }: { params: Promise<{
   return (
     <SeasonView
       title={anchor.routine_name || "Routine"}
-      sub={[anchor.dancer_name, `${anchor.style} ${(anchor.entry_type ?? "").toLowerCase()}`, anchor.age_group].filter(Boolean).join(" · ")}
+      sub={[anchor.dancer_name, routineKind(anchor.style, anchor.entry_type), anchor.age_group].filter(Boolean).join(" · ")}
       entries={entries}
       addHref={`/upload?${again}`}
     />

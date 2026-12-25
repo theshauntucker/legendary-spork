@@ -123,6 +123,6 @@ export interface AnalysisData {
   competition?: string | null;
   /** Running inside the iPhone app. */
   inIosApp?: boolean;
-  /** The public sample: the whole report, nothing to share, save or delete. */
-  demo?: boolean;
+  /** One of the two public samples: the whole report, nothing to share, save or delete. */
+  demo?: "dance" | "cheer";
 }

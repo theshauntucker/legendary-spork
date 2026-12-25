@@ -6,7 +6,8 @@ import GetTheApp from "@/components/app/GetTheApp";
 import JudgeRows from "@/components/app/JudgeRows";
 import ScoreScale from "@/components/app/ScoreScale";
 import { distanceLine } from "@/lib/award";
-import { loadSharedRoutine, routineKind } from "@/lib/shared-score";
+import { loadSharedRoutine } from "@/lib/shared-score";
+import { routineKind } from "@/lib/routine-kind";
 import { readLink } from "@/lib/signed-link";
 import { createServiceClient } from "@/lib/supabase/server";
 
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const { token } = await params;
   const r = await load(token);
   if (!r) return { title: "Score not found", robots: { index: false, follow: false } };
-  const title = `${routineKind(r.style, r.entryType)}: ${r.score} out of 300, ${r.award}`;
+  const title = `${routineKind(r.style, r.entryType) || "Routine"}: ${r.score} out of 300, ${r.award}`;
   const description = "Scored by RoutineX. See what your routine would score: the first one is free.";
   const image = `/api/score-card/${token}?size=preview`;
   return {
@@ -55,7 +56,7 @@ export default async function SharedScorePage({ params }: { params: Promise<{ to
 
   return (
     <div className="rx-screen !max-w-[34rem]">
-      <p className="rx-sub">{routineKind(r.style, r.entryType)}</p>
+      <p className="rx-sub">{routineKind(r.style, r.entryType) || "Routine"}</p>
       <div className="mt-1 flex items-end gap-3">
         <h1 className="font-[family-name:var(--font-display)] text-[6.4rem] font-semibold leading-[0.9] tracking-[-0.04em] tabular-nums">{r.score}</h1>
         <span className="pb-3 text-lg text-[#A9A7B2]">out of 300</span>

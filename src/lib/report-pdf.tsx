@@ -10,6 +10,7 @@ import React from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { AWARDS, awardFor, distanceLine } from "@/lib/award";
+import { routineKind } from "@/lib/routine-kind";
 import { C, GradBar, logoPath, registerFonts } from "@/lib/spotlight/pdf";
 
 interface Score { category: string; max: number; avg: number; judges: number[]; feedback: string; styleNotes?: string }
@@ -99,7 +100,7 @@ function ReportDoc({ r, imgs }: { r: ReportPdfInput; imgs: Map<number, string> }
   const ratio = r.ratio ?? 16 / 9;
   const tall = ratio < 1;
   const date = new Date(r.createdAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" });
-  const facts = [r.dancerName, `${r.style} ${r.entryType.toLowerCase()}`, r.ageGroup, r.duration].filter(Boolean).join(" · ");
+  const facts = [r.dancerName, routineKind(r.style, r.entryType), r.ageGroup, r.duration].filter(Boolean).join(" · ");
 
   // Each note gets its own nearest frame, as on the web.
   const used = new Set<number>();

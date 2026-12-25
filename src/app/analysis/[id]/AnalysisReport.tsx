@@ -17,6 +17,7 @@ import type { AnalysisData } from "@/components/report/types";
 import SpotlightUpsell from "@/components/spotlight/SpotlightUpsell";
 import { SCORE_BANDS } from "@/data/score-bands";
 import { awardFor, distanceLine } from "@/lib/award";
+import { isCheer, routineKind } from "@/lib/routine-kind";
 import { elsewhere } from "@/lib/score-across";
 
 /**
@@ -31,7 +32,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
   const award = awardFor(a.totalScore);
   const locked = !!a.locked;
   const named = !!a.dancerName && a.dancerName !== "Dancer";
-  const kind = [a.style, a.entryType.toLowerCase()].filter((s) => s && s !== "—").join(" ");
+  const kind = routineKind(a.style, a.entryType);
   const titled = a.routineName.trim().toLowerCase() !== kind.toLowerCase();
   const facts = [titled ? kind : "", a.ageGroup, a.duration].filter((s) => s && s !== "—").join(" · ");
 
@@ -83,8 +84,8 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
         )}
         <div className="rx-hero-copy">
           {locked && <span className="rx-tag mb-3 inline-block">Free sample</span>}
-          {a.demo && <h1 className="rx-tag mb-3 inline-block">Sample dance score report</h1>}
-          {a.demo && <span className="rx-demo-tag mb-3 ml-2 inline-block">AI-generated dancer</span>}
+          {a.demo && <h1 className="rx-tag mb-3 inline-block">Sample {a.demo} score report</h1>}
+          {a.demo && <span className="rx-demo-tag mb-3 ml-2 inline-block">AI-generated {a.demo === "cheer" ? "athlete" : "dancer"}</span>}
           <Title className="font-[family-name:var(--font-display)] text-[1.7rem] font-semibold leading-tight">{a.routineName}</Title>
           <p className="mt-1 text-[0.92rem] text-[#C9C6D2]">{[named ? a.dancerName : "", facts].filter(Boolean).join(" · ")}</p>
           <div className="mt-4 flex items-end justify-between gap-4">
@@ -103,7 +104,17 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
       <div className="mt-5"><ScoreScale score={a.totalScore} /></div>
 
       {a.demo ? (
-        <p className="rx-sub mt-5">This is a full report, start to finish. The dancer is AI-generated and the score is an example, so no real dancer is on show. Yours reads the same way, on your own frames.</p>
+        <>
+          <nav className="rx-seg mt-5" aria-label="Sample reports">
+            <Link href="/sample-analysis" aria-current={a.demo === "dance" ? "page" : undefined}>Dance</Link>
+            <Link href="/sample-analysis/cheer" aria-current={a.demo === "cheer" ? "page" : undefined}>Cheer</Link>
+          </nav>
+          <p className="rx-sub mt-4">
+            {a.demo === "cheer"
+              ? "This is a full report, start to finish. The athlete is AI-generated and the score is an example, so no real athlete is on show. One frame is pictured here. Yours shows your own frames next to the notes."
+              : "This is a full report, start to finish. The dancer is AI-generated and the score is an example, so no real dancer is on show. Yours reads the same way, on your own frames."}
+          </p>
+        </>
       ) : (
       <div className="mt-5">
         <ReportActions
@@ -135,7 +146,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
       </Section>
 
       {/* The next thing a dance parent asks. The charts are dance companies', so not for cheer. */}
-      {!locked && !/cheer|stunt/i.test(`${a.style} ${a.entryType}`) && (
+      {!locked && !isCheer(`${a.style} ${a.entryType}`) && (
         <Section title={`What a ${a.totalScore} is called elsewhere`}>
           <div className="rx-card rx-pad">
             <p className="text-[1.02rem] leading-relaxed text-[#ECEAF1]">{elsewhere(a.totalScore, a.competition)}</p>
