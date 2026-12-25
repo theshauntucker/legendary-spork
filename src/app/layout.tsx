@@ -8,6 +8,7 @@ const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
 import { cookies } from "next/headers";
 import Navbar from "@/components/Navbar";
 import AppChrome from "@/components/app/AppChrome";
+import PageMain from "@/components/app/PageMain";
 import { AtmosphereProvider } from "@/components/AtmosphereProvider";
 import NativeIapBoot from "@/components/NativeIapBoot";
 import { isNativeIosShell } from "@/lib/native-shell";
@@ -254,11 +255,8 @@ export default async function RootLayout({
               Delete Account through the Profile tab. */}
           {!inIosApp && <Navbar signedIn={signedIn} />}
           <AppChrome inIosApp={inIosApp} signedIn={signedIn} />
-          {/* .rx-main: the app shell tightens this padding in globals.css.
-              Pages may render their own <main>; never target the bare tag. */}
-          <main className="rx-main pt-24 pb-24 md:pb-0">
-            {children}
-          </main>
+          {/* Pages may render their own <main>; style .rx-main, never the bare tag. */}
+          <PageMain>{children}</PageMain>
         </AtmosphereProvider>
         {/* Bayda — the AI competition assistant. Was built and then never
             mounted anywhere (found Aug 2026), so no parent could reach her.
