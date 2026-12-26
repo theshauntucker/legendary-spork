@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, CreditCard, FileText, LifeBuoy, Loader2, LogOut, MessageCircle, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
 import GetTheApp from "@/components/app/GetTheApp";
+import { useReaderZone } from "@/components/app/LocalDate";
 import Sheet from "@/components/app/Sheet";
 import { openBayda } from "@/lib/bayda-open";
 import { haptics } from "@/lib/haptics";
@@ -17,7 +18,7 @@ export interface Membership {
   ending: boolean;
 }
 
-const longDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+const longDay = (iso: string, timeZone: string | undefined) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone });
 
 /** The Profile tab: who you are, what you have, invites, help, and the way out. */
 export default function SettingsClient({
@@ -39,6 +40,7 @@ export default function SettingsClient({
   studio: boolean;
   membership: Membership | null;
 }) {
+  const zone = useReaderZone();
   const [app, setApp] = useState(false);
   const [role, setRole] = useState(savedRole);
   const [busy, setBusy] = useState<"billing" | "restore" | "out" | null>(null);
@@ -109,9 +111,9 @@ export default function SettingsClient({
 
   const planLine = membership
     ? membership.ending
-      ? `Ends ${membership.until ? longDay(membership.until) : "after this month"}`
+      ? `Ends ${membership.until ? longDay(membership.until, zone) : "after this month"}`
       : membership.until
-        ? `Renews ${longDay(membership.until)}`
+        ? `Renews ${longDay(membership.until, zone)}`
         : "Active"
     : null;
 
@@ -187,7 +189,7 @@ export default function SettingsClient({
         <Row onClick={() => setDeleting("confirm")} icon={Trash2} title="Delete account" danger />
       </div>
 
-      <p className="rx-note mt-6 text-center">Member since {new Date(createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</p>
+      <p className="rx-note mt-6 text-center">Member since {new Date(createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: zone })}</p>
 
       <Sheet open={deleting !== "closed"} onClose={() => deleting === "confirm" && setDeleting("closed")} title={deleting === "done" ? "Account deleted" : "Delete this account?"}>
         {deleting === "done" ? (
