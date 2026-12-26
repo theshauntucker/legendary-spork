@@ -29,6 +29,10 @@ interface RoutineMetadata {
   // studio's roster. Both values are verified server-side against
   // studio_members + studio_dancers before being stored on the video.
   studioDancerId?: string;
+  /** The person left the routine name blank and we named it "Jazz solo". */
+  autoNamed?: boolean;
+  /** Who confirmed consent for this video, and which wording they saw. */
+  consent?: { by?: string; version?: string };
 }
 
 export const maxDuration = 60;
@@ -185,7 +189,11 @@ export async function POST(request: NextRequest) {
     // Walk at most one hop: if the match itself has a parent, point at THAT
     // root so the chain stays flat.
     let resolvedParentId: string | null = explicitParentId ?? null;
-    if (!resolvedParentId) {
+    // A name we made up ("Jazz solo") says nothing about which routine this is,
+    // so it never links two videos together.
+    if (!resolvedParentId && metadata.autoNamed) {
+      resolvedParentId = null;
+    } else if (!resolvedParentId) {
       const normalizedRoutine = (metadata.routineName ?? "").trim().toLowerCase();
       const normalizedDancer = (metadata.dancerName ?? "").trim().toLowerCase();
       if (normalizedRoutine) {
@@ -294,6 +302,8 @@ export async function POST(request: NextRequest) {
     // Save frames to storage
     const frameUrls = await saveFramesToStorage(serviceClient, frames, user.id, video.id);
 
+    const consentBy = ["parent", "dancer", "coach"].includes(String(metadata.consent?.by)) ? metadata.consent?.by : null;
+
     // Store frame data + metadata for background processing
     await serviceClient
       .from("videos")
@@ -304,6 +314,9 @@ export async function POST(request: NextRequest) {
           durationFormatted: durationStr,
           resolution: metadata.resolution,
           frames: frameUrls,
+          ...(consentBy
+            ? { consent: { by: consentBy, version: String(metadata.consent?.version ?? "").slice(0, 20), at: new Date().toISOString() } }
+            : {}),
         },
         updated_at: new Date().toISOString(),
       })

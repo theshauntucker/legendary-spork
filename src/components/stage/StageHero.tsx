@@ -16,7 +16,7 @@ import { ARABESQUE_2_IMAGE, type StageAsset } from "@/lib/stage-assets";
  * (st-settle / st-enter in stage.css), so it starts at first paint instead of
  * waiting for the script — the headline is never held invisible.
  */
-export default function StageHero({ image }: { image?: StageAsset }) {
+export default function StageHero({ image, onIphone = false }: { image?: StageAsset; /** Reading this on an iPhone, in the browser. */ onIphone?: boolean }) {
   const ref = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -26,7 +26,7 @@ export default function StageHero({ image }: { image?: StageAsset }) {
   const poolY = useTransform(scrollYProgress, [0, 1], ["0%", reduce ? "0%" : "-30%"]);
 
   return (
-    <section ref={ref} className="relative isolate min-h-[100svh] overflow-hidden">
+    <section ref={ref} className="st-hero relative isolate min-h-[100svh] overflow-hidden">
       {/* Stage photograph */}
       <motion.div style={{ y: imgY, scale: imgScale }} className="absolute inset-x-0 top-0 -z-20 h-[58svh] lg:inset-0 lg:h-auto">
         {image ? (
@@ -54,7 +54,11 @@ export default function StageHero({ image }: { image?: StageAsset }) {
           </p>
           <div className="st-enter mt-6 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center" style={{ "--d": 3 } as CSSProperties}>
             <Link href="/signup" className="st-btn st-btn-sunset justify-center">Score my first routine free</Link>
-            <Link href="#sample" className="st-btn st-btn-ghost justify-center">See what you get</Link>
+            {onIphone ? (
+              <a href="/app?from=hero" className="st-btn justify-center !bg-white !text-black"><AppleMark /> Get the iPhone app</a>
+            ) : (
+              <Link href="#sample" className="st-btn st-btn-ghost justify-center">See what you get</Link>
+            )}
           </div>
           <p className="st-enter mt-3 text-xs text-zinc-400" style={{ "--d": 3 } as CSSProperties}>AI practice score, not an official competition score.</p>
           <dl className="st-enter mt-9 grid max-w-xl grid-cols-3 gap-4 border-t border-white/10 pt-6" style={{ "--d": 4 } as CSSProperties}>
@@ -67,10 +71,18 @@ export default function StageHero({ image }: { image?: StageAsset }) {
             <span>Dance and cheer</span>
             <span>No card to start</span>
             <span>Your video never leaves your phone</span>
-            <AppStoreBadge variant="white" height={36} />
+            {!onIphone && <AppStoreBadge variant="white" height={44} from="hero" />}
           </div>
         </motion.div>
       </div>
     </section>
+  );
+}
+
+function AppleMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-[1.15rem] w-[1.15rem]" fill="currentColor" aria-hidden>
+      <path d="M17.05 12.54c-.03-2.72 2.22-4.03 2.32-4.09-1.27-1.85-3.24-2.1-3.94-2.13-1.67-.17-3.27.99-4.12.99-.85 0-2.16-.97-3.55-.94-1.83.03-3.51 1.06-4.45 2.7-1.9 3.29-.49 8.16 1.36 10.83.91 1.31 1.98 2.77 3.39 2.72 1.37-.05 1.88-.88 3.53-.88s2.11.88 3.55.85c1.47-.02 2.4-1.33 3.29-2.65 1.04-1.52 1.47-2.99 1.49-3.07-.03-.01-2.85-1.09-2.87-4.33ZM14.34 4.55c.75-.91 1.26-2.17 1.12-3.43-1.08.04-2.39.72-3.17 1.62-.69.8-1.3 2.09-1.14 3.32 1.21.09 2.44-.61 3.19-1.51Z" />
+    </svg>
   );
 }

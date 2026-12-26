@@ -39,22 +39,22 @@ const INCLUDED = [
 export default function SpotlightPage() {
   return (
     <div data-stage-page>
-      <section className="relative isolate overflow-hidden pt-28 pb-16 sm:pt-36 sm:pb-24">
+      <section className="st-hero relative isolate overflow-hidden pb-16 pt-[24svh] sm:pb-24 sm:pt-44">
         <div className="absolute inset-0 -z-20">
           <StageImage asset={SPOTLIGHT_IMAGE} portrait={ARABESQUE_IMAGE} priority sizes="100vw" className="h-full w-full object-cover object-[50%_30%] lg:object-[68%_35%]" />
         </div>
-        <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(9,9,11,0.45)_0%,rgba(9,9,11,0.25)_30%,rgba(9,9,11,0.7)_60%,#09090B_100%)] lg:bg-[linear-gradient(90deg,rgba(9,9,11,0.92)_0%,rgba(9,9,11,0.7)_40%,rgba(9,9,11,0.15)_100%),linear-gradient(180deg,rgba(9,9,11,0.35),rgba(9,9,11,0.2)_60%,#09090B_100%)]" />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(9,9,11,0.35)_0%,rgba(9,9,11,0.12)_22%,rgba(9,9,11,0.72)_46%,rgba(9,9,11,0.9)_64%,#09090B_100%)] lg:bg-[linear-gradient(90deg,rgba(9,9,11,0.92)_0%,rgba(9,9,11,0.7)_40%,rgba(9,9,11,0.15)_100%),linear-gradient(180deg,rgba(9,9,11,0.35),rgba(9,9,11,0.2)_60%,#09090B_100%)]" />
         <div className="st-wrap">
-          <p className="st-runner">RoutineX Spotlight</p>
+          <p className="st-runner !text-white">RoutineX Spotlight</p>
           <h1 className="st-display mt-4 max-w-4xl text-[2.9rem] sm:text-6xl lg:text-7xl">One dancer. Every frame. Drawn on.</h1>
-          <p className="st-lede mt-6">
+          <p className="st-lede mt-6 !text-zinc-200">
             A private AI technique breakdown: her frames, the angles measured on her body, and the corrections drawn on. Priorities, drills, and a four-week plan. $14.99, one dancer. The notes stay in the report.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href="/spotlight/new" className="st-btn st-btn-sunset">Get her breakdown — $14.99</Link>
             {SAMPLE.report && <Link href="/spotlight/sample" className="st-btn st-btn-ghost">Read the full sample</Link>}
           </div>
-          <p className="mt-5 text-sm text-zinc-500">One-time. Two to three minutes. Email us what was off and we credit your account.</p>
+          <p className="mt-5 text-sm text-zinc-400">One-time. Two to three minutes. Email us what was off and we credit your account.</p>
         </div>
       </section>
 

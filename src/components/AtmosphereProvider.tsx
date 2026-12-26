@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import Slot from "@/components/Slot";
 import { atmospheres, type Atmosphere, type AtmosphereTokens } from "@/lib/atmosphere";
 
 type AtmosphereContextValue = {
@@ -33,7 +34,7 @@ export function AtmosphereProvider({
   return (
     <AtmosphereContext.Provider value={value}>
       <div data-atmosphere={atmosphere} style={{ minHeight: "100%" }}>
-        {children}
+        <Slot>{children}</Slot>
       </div>
     </AtmosphereContext.Provider>
   );

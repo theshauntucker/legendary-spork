@@ -1,6 +1,7 @@
 import { isLockedSample } from "@/lib/sample-report";
 import { NextRequest, NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
+import { optedOut, stopEmailsUrl } from "@/lib/email-optout";
 import { sendSeasonRecapEmail } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export async function GET(request: NextRequest) {
     .eq("email_kind", "season_recap")
     .gte("sent_at", dedupeSince);
   const skip = new Set((recentSends ?? []).map((s: { user_id: string }) => s.user_id));
+  for (const id of await optedOut(serviceClient)) skip.add(id);
 
   let sent = 0;
   const errors: string[] = [];
@@ -113,6 +115,7 @@ export async function GET(request: NextRequest) {
         seasonCount: scores.length,
         dancers: [...dancerLines.values()],
         bestScore,
+        stopUrl: stopEmailsUrl(userId),
       });
       // A rejected send used to be recorded as sent, which also blocked the
       // retry. Only an accepted email counts.
@@ -121,9 +124,14 @@ export async function GET(request: NextRequest) {
         continue;
       }
 
-      await serviceClient
+      // One row per person and kind (that is the primary key), so a repeat
+      // send moves the date forward. A plain insert failed quietly every week
+      // after the first, and the "not twice in 6 days" check above read a date
+      // that never changed.
+      const { error: logErr } = await serviceClient
         .from("user_email_sends")
-        .insert({ user_id: userId, email_kind: "season_recap" });
+        .upsert({ user_id: userId, email_kind: "season_recap", sent_at: new Date().toISOString() }, { onConflict: "user_id,email_kind" });
+      if (logErr) errors.push(`${userId}: recap sent but not logged: ${logErr.message}`);
 
       sent++;
     } catch (err) {

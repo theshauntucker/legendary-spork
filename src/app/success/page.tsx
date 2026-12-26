@@ -3,6 +3,7 @@ import { runAfter } from "@/lib/background";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import {
   applyPaymentCredits,
+  getUserCredits,
   grantSubscriptionCycle,
   BETA_CREDITS,
   SUBSCRIPTION_CREDITS,
@@ -241,5 +242,11 @@ export default async function SuccessPage({
     redirect(`/analysis/${unlockId}?${opened ? "unlocked=1" : "retry=1"}`);
   }
 
-  return <SuccessClient sessionId={sessionId} />;
+  // Joined from a practice plan page → back to it, and it builds itself.
+  const planId = typeof params.plan === "string" ? params.plan : "";
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(planId)) redirect(`/practice-plan/${planId}?paid=1`);
+
+  const svc = await createServiceClient();
+  const credits = await getUserCredits(svc, user.id, user.email);
+  return <SuccessClient sessionId={sessionId} reports={credits.remaining} member={credits.creditSource === "subscription"} />;
 }

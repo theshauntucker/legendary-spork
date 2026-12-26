@@ -1,310 +1,96 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ChevronRight, Plus } from "lucide-react";
+import { awardFor, distanceLine } from "@/lib/award";
+import { SEASON_SELECT, toSeasonEntries } from "@/lib/season-entries";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { Trophy, Star, TrendingUp, Calendar, ChevronRight, Award, Sparkles } from "lucide-react";
+import type { SeasonEntry } from "@/components/season/SeasonView";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Season Tracker — RoutineX",
-  description: "Track every dancer's scores, awards, and progress across the entire competition season.",
+  description: "Every score this season, by dancer.",
+  robots: { index: false, follow: false },
 };
 
-function awardColor(level: string): string {
-  const l = level?.toLowerCase() ?? "";
-  if (l.includes("titanium")) return "text-cyan-300 bg-cyan-400/15 border-cyan-400/30";
-  if (l.includes("platinum star") || l.includes("diamond")) return "text-purple-300 bg-purple-400/15 border-purple-400/30";
-  if (l.includes("platinum")) return "text-violet-300 bg-violet-400/15 border-violet-400/30";
-  if (l.includes("high gold")) return "text-yellow-200 bg-yellow-400/15 border-yellow-400/30";
-  if (l.includes("gold")) return "text-amber-300 bg-amber-400/15 border-amber-400/30";
-  return "text-surface-200 bg-white/5 border-white/10";
-}
-
-function awardEmoji(level: string): string {
-  const l = level?.toLowerCase() ?? "";
-  if (l.includes("titanium")) return "💎";
-  if (l.includes("platinum star") || l.includes("diamond")) return "🌟";
-  if (l.includes("platinum")) return "🏆";
-  if (l.includes("high gold")) return "🥇";
-  if (l.includes("gold")) return "✨";
-  return "🎭";
-}
-
-function scoreBar(score: number, max = 300) {
-  const pct = Math.min(100, Math.round((score / max) * 100));
-  return pct;
-}
-
-interface DancerSummary {
-  name: string;
-  studio: string | null;
-  ageGroup: string;
-  totalAnalyses: number;
-  bestScore: number;
-  latestScore: number;
-  bestAward: string;
-  latestAward: string;
-  latestCompetition: string | null;
-  latestDate: string | null;
-  styles: string[];
-  scoreHistory: number[];
-}
-
-export default async function DancersPage() {
+export default async function SeasonPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const serviceClient = await createServiceClient();
+  const svc = await createServiceClient();
+  const { data: videos } = await svc.from("videos").select(SEASON_SELECT).eq("user_id", user.id).eq("status", "analyzed");
 
-  // Fetch all analyzed videos with their analyses for this user
-  const { data: videos } = await serviceClient
-    .from("videos")
-    .select(`
-      id,
-      dancer_name,
-      studio_name,
-      age_group,
-      style,
-      routine_name,
-      competition_name,
-      competition_date,
-      status,
-      created_at,
-      analyses (
-        id,
-        total_score,
-        award_level,
-        created_at
-      )
-    `)
-    .eq("user_id", user.id)
-    .eq("status", "analyzed")
-    .order("created_at", { ascending: false });
-
-  // Group by dancer name
-  const dancerMap = new Map<string, DancerSummary>();
-
-  for (const video of videos ?? []) {
-    const name = video.dancer_name || "Unnamed Dancer";
-    const analysis = video.analyses?.[0];
-    if (!analysis) continue;
-
-    const score = analysis.total_score ?? 0;
-    const award = analysis.award_level ?? "—";
-
-    if (!dancerMap.has(name)) {
-      dancerMap.set(name, {
-        name,
-        studio: video.studio_name || null,
-        ageGroup: video.age_group || "—",
-        totalAnalyses: 0,
-        bestScore: 0,
-        latestScore: score,
-        bestAward: award,
-        latestAward: award,
-        latestCompetition: video.competition_name || null,
-        latestDate: video.competition_date || video.created_at,
-        styles: [],
-        scoreHistory: [],
-      });
-    }
-
-    const dancer = dancerMap.get(name)!;
-    dancer.totalAnalyses += 1;
-    dancer.scoreHistory.push(score);
-    if (score > dancer.bestScore) {
-      dancer.bestScore = score;
-      dancer.bestAward = award;
-    }
-    if (video.style && !dancer.styles.includes(video.style)) {
-      dancer.styles.push(video.style);
-    }
+  const byDancer = new Map<string, unknown[]>();
+  for (const v of (videos ?? []) as unknown as Array<{ dancer_name: string | null }>) {
+    const name = v.dancer_name?.trim() || "No name";
+    byDancer.set(name, [...(byDancer.get(name) ?? []), v]);
   }
-
-  const dancers = Array.from(dancerMap.values()).sort(
-    (a, b) => b.totalAnalyses - a.totalAnalyses
-  );
-
-  const totalAnalyses = dancers.reduce((s, d) => s + d.totalAnalyses, 0);
-  const topScore = dancers.reduce((s, d) => Math.max(s, d.bestScore), 0);
+  const dancers = [...byDancer]
+    .map(([name, rows]) => ({ name, entries: toSeasonEntries(rows) }))
+    .filter((d) => d.entries.length)
+    .sort((a, b) => new Date(b.entries.at(-1)!.date).getTime() - new Date(a.entries.at(-1)!.date).getTime());
 
   return (
-    <div className="min-h-screen py-12 px-4">
-      {/* Background */}
-      <div className="fixed inset-0 -z-10">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary-600/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/3 right-1/4 w-80 h-80 bg-accent-500/10 rounded-full blur-3xl" />
-        <div className="absolute top-2/3 left-1/2 w-64 h-64 bg-gold-500/8 rounded-full blur-3xl" />
-      </div>
+    <div className="rx-screen">
+      <h1 className="rx-h1">Season Tracker</h1>
+      <p className="rx-sub mt-1.5">{dancers.length ? "Every score, by dancer. Tap one to see the whole season." : "Score a routine, then score it again after practice. The change shows up here."}</p>
 
-      <div className="mx-auto max-w-5xl">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-2">
-          <Link href="/dashboard" className="flex items-center gap-2 text-surface-200 hover:text-white transition-colors text-sm">
-            <Sparkles className="h-4 w-4 text-primary-400" />
-            <span className="font-bold">Routine<span className="text-primary-400">X</span></span>
-          </Link>
-        </div>
-
-        <div className="mb-10 mt-6">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-gold-500/30 to-accent-500/30">
-              <Trophy className="h-5 w-5 text-gold-400" />
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold font-[family-name:var(--font-display)]">
-              Season Tracker
-            </h1>
-          </div>
-          <p className="text-surface-200 ml-[52px]">
-            Every score. Every award. Every step forward. 🏆
-          </p>
-        </div>
-
-        {/* Season Stats */}
-        {dancers.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-10">
-            {[
-              { label: "Dancers Tracked", value: dancers.length, icon: Star },
-              { label: "Total Analyses", value: totalAnalyses, icon: BarChart },
-              { label: "Best Score", value: topScore > 0 ? `${topScore}` : "—", icon: Trophy },
-              { label: "Styles Covered", value: [...new Set(dancers.flatMap(d => d.styles))].length, icon: Award },
-            ].map((stat) => (
-              <div key={stat.label} className="glass rounded-2xl p-5 text-center">
-                <stat.icon className="mx-auto h-5 w-5 text-gold-400 mb-2" />
-                <p className="text-2xl font-bold gradient-text">{stat.value}</p>
-                <p className="text-xs text-surface-200 mt-1">{stat.label}</p>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Dancer Cards */}
-        {dancers.length === 0 ? (
-          <div className="glass rounded-3xl p-16 text-center">
-            <Trophy className="mx-auto h-14 w-14 text-gold-400/40 mb-4" />
-            <h2 className="text-2xl font-bold mb-2">Your Season Story Starts Here</h2>
-            <p className="text-surface-200 mb-6 max-w-md mx-auto">
-              Upload your first routine with a dancer name and we&apos;ll track every score, every award, and every improvement across the whole season.
-            </p>
-            <Link
-              href="/upload"
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-8 py-4 font-bold text-white hover:opacity-90 transition-opacity"
-            >
-              Upload First Routine
-              <ChevronRight className="h-4 w-4" />
-            </Link>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-surface-200 mb-2">
-              {dancers.length} Dancer{dancers.length !== 1 ? "s" : ""} This Season
-            </h2>
-            {dancers.map((dancer) => {
-              const trend =
-                dancer.scoreHistory.length >= 2
-                  ? dancer.scoreHistory[0] - dancer.scoreHistory[dancer.scoreHistory.length - 1]
-                  : null;
-              const barPct = scoreBar(dancer.bestScore);
-
-              return (
-                <Link
-                  key={dancer.name}
-                  href={`/dancers/${encodeURIComponent(dancer.name)}`}
-                  className="group block glass rounded-2xl p-6 hover:border-primary-500/30 transition-all hover:shadow-lg hover:shadow-primary-500/5"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    {/* Left: Dancer info */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-3 mb-1">
-                        <h3 className="text-xl font-bold group-hover:text-primary-300 transition-colors truncate">
-                          {dancer.name}
-                        </h3>
-                        <span className={`shrink-0 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${awardColor(dancer.bestAward)}`}>
-                          {awardEmoji(dancer.bestAward)} {dancer.bestAward}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-surface-200 mb-3">
-                        {dancer.studio && <span>{dancer.studio}</span>}
-                        {dancer.studio && dancer.ageGroup && <span className="text-white/20">·</span>}
-                        <span>{dancer.ageGroup}</span>
-                        {dancer.styles.length > 0 && (
-                          <>
-                            <span className="text-white/20">·</span>
-                            <span>{dancer.styles.slice(0, 3).join(", ")}{dancer.styles.length > 3 ? ` +${dancer.styles.length - 3}` : ""}</span>
-                          </>
-                        )}
-                      </div>
-
-                      {/* Score bar */}
-                      <div className="flex items-center gap-3">
-                        <div className="flex-1 h-2 rounded-full bg-white/10 overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-primary-500 via-accent-400 to-gold-400 transition-all"
-                            style={{ width: `${barPct}%` }}
-                          />
-                        </div>
-                        <span className="text-sm font-bold text-white shrink-0">
-                          {dancer.bestScore} <span className="text-surface-200 font-normal text-xs">/ 300</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Right: Stats */}
-                    <div className="shrink-0 text-right">
-                      <div className="flex items-center gap-1.5 justify-end text-surface-200 mb-2">
-                        <Calendar className="h-3.5 w-3.5" />
-                        <span className="text-xs">
-                          {dancer.totalAnalyses} {dancer.totalAnalyses === 1 ? "analysis" : "analyses"}
-                        </span>
-                      </div>
-
-                      {trend !== null && (
-                        <div className={`flex items-center gap-1 justify-end text-xs font-semibold ${trend > 0 ? "text-green-400" : trend < 0 ? "text-red-400" : "text-surface-200"}`}>
-                          <TrendingUp className={`h-3.5 w-3.5 ${trend < 0 ? "rotate-180" : ""}`} />
-                          {trend > 0 ? `+${trend}` : trend} pts
-                        </div>
-                      )}
-
-                      {dancer.latestCompetition && (
-                        <p className="text-xs text-surface-200 mt-1 max-w-[140px] text-right truncate">
-                          {dancer.latestCompetition}
-                        </p>
-                      )}
-
-                      <ChevronRight className="h-5 w-5 text-surface-200 group-hover:text-white group-hover:translate-x-1 transition-all mt-2 ml-auto" />
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Add More CTA */}
-        {dancers.length > 0 && (
-          <div className="mt-8 text-center">
-            <Link
-              href="/upload"
-              className="inline-flex items-center gap-2 rounded-full border border-white/20 px-6 py-3 text-sm font-semibold hover:bg-white/5 transition-colors"
-            >
-              + Upload Another Routine
-            </Link>
-          </div>
-        )}
-      </div>
+      {dancers.length === 0 ? (
+        <section className="rx-card rx-card-lit rx-pad mt-6">
+          <svg viewBox="0 0 320 110" className="w-full" aria-hidden>
+            <defs><linearGradient id="st-l" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#9333EA" /><stop offset=".5" stopColor="#EC4899" /><stop offset="1" stopColor="#FBBF24" /></linearGradient></defs>
+            {[24, 54, 84].map((y) => <line key={y} x1="0" x2="320" y1={y} y2={y} stroke="rgba(255,255,255,.12)" strokeDasharray="3 6" />)}
+            <polyline points="14,92 92,74 170,80 248,50 306,26" fill="none" stroke="url(#st-l)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" opacity=".55" />
+            <circle cx="306" cy="26" r="6" fill="#FBBF24" />
+          </svg>
+          <h2 className="rx-h2 mt-4">The first score starts the line</h2>
+          <p className="rx-sub mt-1.5">Each run adds a point, with what improved and what slipped since the last one.</p>
+          <Link href="/upload" className="rx-btn rx-btn-main rx-block mt-5"><Plus className="h-5 w-5" aria-hidden /> Score a routine</Link>
+        </section>
+      ) : (
+        <>
+          <div className="mt-6 space-y-3.5">{dancers.map((d) => <DancerCard key={d.name} name={d.name} entries={d.entries} />)}</div>
+          <Link href="/upload" className="rx-btn rx-btn-quiet rx-block mt-5"><Plus className="h-5 w-5" aria-hidden /> Score a routine</Link>
+        </>
+      )}
     </div>
   );
 }
 
-// Inline icon to avoid extra import
-function BarChart({ className }: { className?: string }) {
+function DancerCard({ name, entries }: { name: string; entries: SeasonEntry[] }) {
+  const latest = entries[entries.length - 1];
+  const change = entries.length > 1 ? latest.score - entries[0].score : null;
+  const lo = Math.min(...entries.map((e) => e.score));
+  const hi = Math.max(...entries.map((e) => e.score));
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-      <rect x="18" y="3" width="4" height="18" rx="1" />
-      <rect x="10" y="8" width="4" height="13" rx="1" />
-      <rect x="2" y="13" width="4" height="8" rx="1" />
-    </svg>
+    <Link href={`/dancers/${encodeURIComponent(name)}`} className="rx-card rx-pad block">
+      <span className="flex items-start justify-between gap-4">
+        <span className="min-w-0">
+          <span className="block truncate font-[family-name:var(--font-display)] text-[1.5rem] font-semibold leading-tight">{name === "No name" ? "Routines with no name" : name}</span>
+          <span className="mt-0.5 block text-[0.88rem] text-[#A9A7B2]">{entries.length} {entries.length === 1 ? "run" : "runs"} · best {hi}</span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block font-[family-name:var(--font-display)] text-[2.2rem] font-semibold leading-none tabular-nums">{latest.score}</span>
+          <span className="mt-1 block text-[0.84rem] font-semibold text-[#FCD34D]">{awardFor(latest.score)}</span>
+        </span>
+      </span>
+      <span className="mt-3 flex items-end justify-between gap-4">
+        <span className="text-[0.88rem] text-[#C9C6D2]">
+          {change !== null && change !== 0 && <span className={`block font-bold ${change > 0 ? "text-[#FCD34D]" : "text-rose-200"}`}>{change > 0 ? `+${change}` : change} since the first run</span>}
+          {distanceLine(latest.score)}
+        </span>
+        <span className="flex items-center gap-3">
+          {entries.length > 1 && (
+            <span className="flex h-7 items-end gap-[3px]" aria-hidden>
+              {entries.slice(-8).map((e, i, arr) => (
+                <span key={e.videoId} className={`w-1.5 rounded-t ${i === arr.length - 1 ? "bg-gradient-to-t from-[#EC4899] to-[#FBBF24]" : "bg-white/20"}`} style={{ height: `${28 + ((e.score - lo) / Math.max(1, hi - lo)) * 72}%` }} />
+              ))}
+            </span>
+          )}
+          <ChevronRight className="h-5 w-5 text-[#85838F]" aria-hidden />
+        </span>
+      </span>
+    </Link>
   );
 }

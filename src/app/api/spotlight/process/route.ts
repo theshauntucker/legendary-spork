@@ -250,7 +250,16 @@ function sanitize(input: Partial<SpotlightReport>, row: SpotlightRow, validFrame
   // one moment per frame
   const seen = new Set<number>();
   const uniq = moments.filter((m) => (seen.has(m.frame) ? false : (seen.add(m.frame), true)));
-  return {
+  // The model sometimes quotes its own field names ("run the onStage cues").
+  const plain = (r: SpotlightReport): SpotlightReport =>
+    JSON.parse(
+      JSON.stringify(r, (_k, v) =>
+        typeof v === "string"
+          ? v.replace(/\bonStage\b/g, "competition-day").replace(/\bjudgesCard\b/g, "judge's card").replace(/\bforParent\b/g, "parent")
+          : v,
+      ),
+    );
+  return plain({
     version: 1,
     dancer: { name: row.dancer_name, style: row.style, division: row.age_division ?? undefined, level: row.level ?? undefined, routine: row.routine_name ?? undefined },
     headline: typeof input.headline === "string" ? input.headline : "",
@@ -271,5 +280,5 @@ function sanitize(input: Partial<SpotlightReport>, row: SpotlightRow, validFrame
       : undefined,
     onStage: Array.isArray(input.onStage) ? input.onStage.slice(0, 6) : undefined,
     forParent: Array.isArray(input.forParent) ? input.forParent.slice(0, 5) : undefined,
-  };
+  });
 }

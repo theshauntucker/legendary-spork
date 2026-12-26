@@ -16,6 +16,8 @@
   --orchid: #C084FC;
   background: var(--stage);
   color: var(--chalk);
+  /* Playfair's figures hang below the line by default; scores should sit on it. */
+  font-feature-settings: "lnum" 1;
 }
 .st-wrap { margin-inline: auto; width: 100%; max-width: 76rem; padding-inline: 1.25rem; }
 @media (min-width: 640px) { .st-wrap { padding-inline: 2rem; } }
@@ -113,3 +115,44 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--spot-gold); out
   .st-motion [data-shown] .st-lock::after { animation: none; }
   [data-stage-page] details::details-content { transition: none; }
 }
+
+/* The hero picture starts at the very top, behind the glass navbar. */
+.rx-main:has(> [data-stage-page] > .st-hero) { padding-top: 0 !important; }
+
+/* ── The app, in a phone (AppShowcase, /download) ─────────────────────── */
+.st-phone { position: relative; aspect-ratio: 402 / 874; border-radius: 13.6% / 6.3%; background: #0B0A0D; padding: 2.4%; box-shadow: 0 0 0 1px rgba(255,255,255,.16), inset 0 0 0 1.5px rgba(255,255,255,.07), 0 50px 90px -30px rgba(0,0,0,.95), 0 0 90px -30px rgba(236,72,153,.35); }
+.st-phone img { display: block; height: 100%; width: 100%; border-radius: 12% / 5.4%; object-fit: cover; object-position: top; }
+.st-phones { display: grid; grid-template-columns: 1fr 1.12fr 1fr; align-items: center; gap: 0; }
+.st-phones > :nth-child(1) { transform: translate(9%, 3%) rotate(-5deg); }
+.st-phones > :nth-child(2) { z-index: 1; }
+.st-phones > :nth-child(3) { transform: translate(-9%, 3%) rotate(5deg); }
+
+/* Reading pages: guides, competition pages, about. */
+.st-prose { max-width: 42rem; font-size: 1.0625rem; line-height: 1.7; color: #D4D4D8; }
+.st-prose > * + * { margin-top: 1.1rem; }
+.st-prose h2 { margin-top: 3.25rem; font-family: var(--font-display); font-weight: 600; letter-spacing: -.012em; line-height: 1.15; font-size: clamp(1.55rem, 3vw, 2rem); color: #fff; text-wrap: balance; }
+.st-prose h3 { margin-top: 2rem; font-weight: 600; font-size: 1.1rem; color: #fff; }
+.st-prose ul { list-style: none; }
+.st-prose li { position: relative; padding-left: 1.35rem; }
+.st-prose li + li { margin-top: .65rem; }
+.st-prose li::before { content: ""; position: absolute; left: 0; top: .72em; width: .5rem; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #EC4899, #FBBF24); }
+.st-prose a { color: #fff; text-decoration: underline; text-decoration-color: rgba(255,255,255,.35); text-underline-offset: 4px; }
+.st-prose a:hover { text-decoration-color: #fff; }
+.st-card { border-radius: 1.25rem; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.03); }
+.st-back { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .4rem; font-size: .9rem; color: #A1A1AA; }
+.st-back:hover { color: #fff; }
+
+/* The score everyone sets: a big number and one slider. */
+.st-num { font-family: var(--font-display); font-weight: 600; font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.03em; line-height: 1; }
+.st-range { -webkit-appearance: none; appearance: none; width: 100%; height: 2.75rem; background: transparent; cursor: pointer; }
+.st-range::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, #9333EA, #EC4899 calc(var(--at) * .6), #F59E0B var(--at), rgba(255,255,255,.14) var(--at)); }
+.st-range::-moz-range-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.14); }
+.st-range::-moz-range-progress { height: 6px; border-radius: 999px; background: linear-gradient(90deg, #9333EA, #EC4899, #F59E0B); }
+.st-range::-webkit-slider-thumb { -webkit-appearance: none; margin-top: -11px; height: 28px; width: 28px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 0 0 6px rgba(236,72,153,.22), 0 6px 18px rgba(0,0,0,.5); }
+.st-range::-moz-range-thumb { height: 28px; width: 28px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 0 0 6px rgba(236,72,153,.22), 0 6px 18px rgba(0,0,0,.5); }
+.st-range:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 999px; }
+.st-rungs { display: flex; gap: 3px; flex-direction: row-reverse; }
+.st-rungs > i { height: 4px; flex: 1; border-radius: 2px; background: rgba(255,255,255,.12); }
+.st-rungs > i[data-on] { background: linear-gradient(90deg, #EC4899, #F59E0B); }
+[data-stage-page] input[type="search"]::-webkit-search-cancel-button { filter: grayscale(1) brightness(2.2); opacity: .7; }
+[data-native-shell="ios"] .st-back { display: none; }

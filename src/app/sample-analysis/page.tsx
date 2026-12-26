@@ -1,25 +1,15 @@
 import type { Metadata } from "next";
-import SampleAnalysis from "@/components/SampleAnalysis";
-import Footer from "@/components/Footer";
+import { SAMPLE_ROUTINE } from "@/lib/sample-routine";
+import SamplePage from "./SamplePage";
 
 export const metadata: Metadata = {
-  title: "Sample Analysis Report",
+  title: "Sample Dance Score Report: 284 out of 300",
   description:
-    "See a sample RoutineX analysis: a 3-judge scoring breakdown, timestamped performance notes, and improvement priorities. Sample only — not a real dancer's score.",
-  alternates: {
-    canonical: "/sample-analysis",
-  },
-  robots: {
-    index: true,
-    follow: true,
-  },
+    "Read a full RoutineX report: a score out of 300, three judges in four categories, circled moments with timestamps, and the fixes ranked with a drill for each. Sample only, AI-generated dancer.",
+  alternates: { canonical: "/sample-analysis" },
+  robots: { index: true, follow: true },
 };
 
 export default function SampleAnalysisPage() {
-  return (
-    <main>
-      <SampleAnalysis />
-      <Footer />
-    </main>
-  );
+  return <SamplePage report={SAMPLE_ROUTINE} />;
 }

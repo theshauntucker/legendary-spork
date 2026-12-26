@@ -1,181 +1,48 @@
-import { Heart, Brain, Shield, DollarSign, ArrowRight, Lock } from "lucide-react";
-import RoutineXLogo from "@/components/RoutineXLogo";
+import type { Metadata } from "next";
+import Link from "next/link";
+import FinalCurtain from "@/components/stage/FinalCurtain";
+import ReadingCta from "@/components/stage/ReadingCta";
 
-export const metadata = {
-  title: "Our Approach",
-  description: "A note from our founder on how RoutineX uses AI to help dancers grow — honestly, affordably, and with love.",
-  alternates: {
-    canonical: "/our-approach",
-  },
+export const metadata: Metadata = {
+  title: "Our Approach: What an AI Dance Score Can and Can't Do",
+  description: "How RoutineX scores a dance or cheer routine, what the number means, where AI gets it wrong, and what happens to your video.",
+  alternates: { canonical: "/our-approach" },
 };
 
 export default function OurApproachPage() {
   return (
-    <div className="min-h-screen py-20 px-4">
-      <div className="mx-auto max-w-2xl">
-        <a href="/" className="inline-flex mb-10">
-          <RoutineXLogo size="md" />
-        </a>
+    <div data-stage-page>
+      <article className="st-wrap max-w-3xl pb-20 pt-8 sm:pt-14">
+        <h1 className="st-display text-balance text-[2.6rem] sm:text-6xl">What an AI score can do, and what it can&apos;t</h1>
+        <p className="st-lede mt-5">A straight answer from the dance parents who built this.</p>
 
-        <h1 className="text-3xl sm:text-4xl font-bold font-[family-name:var(--font-display)] mb-2">
-          A Note From Dance Parents
-        </h1>
-        <p className="text-surface-200 mb-10">
-          Why we built RoutineX, and what you should expect from it.
-        </p>
+        <div className="st-prose mt-10">
+          <p>Good feedback is hard to get, and it usually only comes on competition day. Between events you&apos;re left guessing what to work on. That gap is the reason RoutineX exists.</p>
 
-        <div className="space-y-8 text-surface-200 leading-relaxed">
-          <div className="glass rounded-2xl p-6 sm:p-8">
-            <div className="flex items-center gap-3 mb-4">
-              <Heart className="h-6 w-6 text-accent-400 shrink-0" />
-              <h2 className="text-xl font-bold text-white">I Get It — This Matters to You</h2>
-            </div>
-            <p className="mb-4">
-              We&apos;re dance parents. We&apos;ve sat in the audience at more competitions
-              than we can count, watched our dancer pour her heart into a routine,
-              and then waited nervously for scores. We know how much this means to
-              your family.
-            </p>
-            <p>
-              That&apos;s exactly why we built RoutineX. Not as some tech gimmick,
-              but because we saw a real problem: <span className="text-white font-medium">detailed
-              feedback is hard to get, and usually only happens on
-              competition day.</span> Between events, you&apos;re often
-              left guessing what to work on.
-            </p>
-          </div>
+          <h2>What it does well</h2>
+          <p>It catches things you might miss from the wings. The left arm that drops in the pirouette at 1:23. The energy dip in the bridge. The formation that breaks for half a second at 2:15. You get the timestamp, the frame, and a drill, on a practice video you already have.</p>
+          <p>It also doesn&apos;t get tired and it doesn&apos;t have favorites. Every run is scored against the same categories, so you can tell whether the routine is getting better.</p>
 
-          <div className="glass rounded-2xl p-6 sm:p-8">
-            <div className="flex items-center gap-3 mb-4">
-              <DollarSign className="h-6 w-6 text-green-400 shrink-0" />
-              <h2 className="text-xl font-bold text-white">A full breakdown, between competitions</h2>
-            </div>
-            <p className="mb-4">
-              Here&apos;s the thing — for the price of a coffee, RoutineX gives
-              your dancer a full breakdown of their routine: technique scores,
-              timestamped notes on what to fix, and a prioritized improvement
-              plan. You can run it between competitions, on a practice video you already have.
-            </p>
-            <p>
-              Is it as good as having a world-class coach sitting next to you?
-              No. But it&apos;s <span className="text-white font-medium">available
-              right now, for every practice run, at a price that doesn&apos;t
-              break the bank.</span> And that matters — especially when you&apos;re
-              already spending thousands on studio fees, costumes, and
-              competition travel.
-            </p>
-          </div>
+          <h2>What it gets wrong</h2>
+          <p>AI isn&apos;t perfect. The score is an estimate based on competition judging categories, not an official result. A real panel may land higher or lower, and it sees things a camera doesn&apos;t.</p>
+          <p>When the number is off by a few points, the notes underneath are still worth reading. Work on the notes, not the number.</p>
 
-          <div className="glass rounded-2xl p-6 sm:p-8">
-            <div className="flex items-center gap-3 mb-4">
-              <Brain className="h-6 w-6 text-primary-400 shrink-0" />
-              <h2 className="text-xl font-bold text-white">It&apos;s Not Perfect — And That&apos;s Okay</h2>
-            </div>
-            <p className="mb-4">
-              We want to be straight with you: RoutineX uses AI, and AI isn&apos;t
-              perfect. The scores you see are <span className="text-white font-medium">estimates
-              based on competition judging rubrics</span> — not official results.
-              Your dancer&apos;s actual competition scores may be higher or lower.
-            </p>
-            <p className="mb-4">
-              But here&apos;s what the AI <span className="text-white font-medium">is</span> really
-              good at: <span className="text-white font-medium">catching things you might
-              miss.</span> That left arm dropping during the pirouette at 1:23. The
-              energy dip in the bridge section. The formation that breaks for
-              half a second at 2:15. These are the kinds of specific, actionable
-              details that help a dancer go from High Gold to Platinum — and
-              RoutineX catches them consistently, on every upload.
-            </p>
-            <p>
-              Even when the overall score is off by a few points, the
-              feedback underneath it is still gold. Focus on the notes, not
-              the number.
-            </p>
-          </div>
+          <h2>How to use it</h2>
+          <p>Film a run-through. Read the report. Pick the top two or three fixes and work on those. Film it again in a week or two and see what moved. It sits alongside your coach and your studio. It doesn&apos;t replace either one.</p>
 
-          <div className="glass rounded-2xl p-6 sm:p-8">
-            <div className="flex items-center gap-3 mb-4">
-              <Shield className="h-6 w-6 text-gold-400 shrink-0" />
-              <h2 className="text-xl font-bold text-white">A Tool, Not a Replacement</h2>
-            </div>
-            <p className="mb-4">
-              RoutineX doesn&apos;t replace your dancer&apos;s coach, their studio,
-              or the experience of competing live. It&apos;s the extra set of eyes
-              between lessons — the thing that helps them walk into their next
-              practice or competition with a clear plan.
-            </p>
-            <p>
-              Upload a routine. Read the feedback. Work on the top 2-3
-              priorities. Upload again in a week and see what improved.
-              <span className="text-white font-medium"> That cycle of feedback
-              and growth is where the real magic happens.</span>
-            </p>
-          </div>
+          <h2>What happens to your video</h2>
+          <p>The video never leaves your phone. RoutineX pulls still frames from it on the device and sends only those frames to the AI. They&apos;re deleted within 24 hours, and you can delete them sooner from the report. We don&apos;t store videos and we don&apos;t sell data. The <Link href="/privacy">privacy policy</Link> has the details.</p>
 
-          <div className="glass rounded-2xl p-6 sm:p-8">
-            <div className="flex items-center gap-3 mb-4">
-              <Lock className="h-6 w-6 text-green-400 shrink-0" />
-              <h2 className="text-xl font-bold text-white">Your Child&apos;s Privacy Comes First</h2>
-            </div>
-            <p className="mb-4">
-              We know this is the #1 concern for parents — it was ours too.
-              So here&apos;s exactly how it works: <span className="text-white font-medium">your
-              video never leaves your device.</span> RoutineX processes everything
-              locally on your phone. We only send small still-frame thumbnails
-              to the AI for analysis — never the full video.
-            </p>
-            <p>
-              Those frames are <span className="text-white font-medium">automatically
-              deleted within 24 hours</span>, and you can delete them immediately
-              from your results page if you prefer. No human ever sees your
-              content. We don&apos;t store videos. We don&apos;t sell data. Period.
-            </p>
-          </div>
-
-          <div className="glass rounded-2xl p-6 sm:p-8 border border-primary-500/20">
-            <p className="text-white font-medium mb-3">
-              Every dancer who steps on that stage has already done something
-              incredibly brave. RoutineX is just here to help them keep getting
-              better — one routine at a time.
-            </p>
-            <p className="text-sm">
-              — From proud dance parents who built this for families like ours
-            </p>
-          </div>
-
-          <div className="rounded-2xl bg-gradient-to-r from-primary-700/20 to-accent-600/20 border border-white/10 p-6 sm:p-8 text-sm">
-            <p className="text-white font-medium mb-2">The fine print, plainly:</p>
-            <ul className="space-y-2">
-              <li className="flex items-start gap-2">
-                <span className="text-primary-400 mt-0.5">&#x2022;</span>
-                Scores are AI-generated estimates, not official competition results
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-primary-400 mt-0.5">&#x2022;</span>
-                Actual competition scores will vary — this is a training tool, not a predictor
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-primary-400 mt-0.5">&#x2022;</span>
-                The real value is in the detailed feedback and improvement priorities, not the exact score
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-primary-400 mt-0.5">&#x2022;</span>
-                RoutineX supplements coaching — it doesn&apos;t replace it
-              </li>
-            </ul>
-          </div>
-
-          <div className="text-center pt-4">
-            <a
-              href="/signup"
-              className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 to-accent-500 px-6 py-3 font-semibold text-white hover:opacity-90 transition-opacity"
-            >
-              Score my first routine free
-              <ArrowRight className="h-4 w-4" />
-            </a>
-          </div>
+          <h2>The fine print, in plain words</h2>
+          <ul>
+            <li>Scores are AI estimates for practice, not official competition results.</li>
+            <li>Your competition scores will differ. This is a training tool, not a prediction.</li>
+            <li>Every company grades on its own chart. See <Link href="/guides/scoring-by-company">what your score means at each competition</Link>.</li>
+          </ul>
         </div>
-      </div>
+        <div className="mt-16"><ReadingCta from="our-approach" title="Try it on one routine" /></div>
+      </article>
+      <FinalCurtain lead="scoring" />
     </div>
   );
 }

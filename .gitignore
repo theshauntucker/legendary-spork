@@ -6,7 +6,9 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 uploads/
+# Local data dumps, never the app's own src/data (a new file there was once left out of a deploy).
 data/
+!src/data/
 .vercel/
 .vercel
 

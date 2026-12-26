@@ -17,14 +17,13 @@ export default function FAQPage() {
     mainEntity: FAQ_ITEMS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
   return (
-    <main data-stage-page className="pt-10">
+    <div data-stage-page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <div className="st-wrap pt-20 sm:pt-24">
-        <p className="st-runner">FAQ</p>
-        <h1 className="st-display mt-3 text-4xl sm:text-6xl">Questions parents ask first.</h1>
+      <div className="st-wrap pt-8 sm:pt-14">
+        <h1 className="st-display text-4xl sm:text-6xl">What families ask first.</h1>
       </div>
-      <StageFAQ />
-      <FinalCurtain />
-    </main>
+      <StageFAQ heading={false} />
+      <FinalCurtain lead="scoring" />
+    </div>
   );
 }

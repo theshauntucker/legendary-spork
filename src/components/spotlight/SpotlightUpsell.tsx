@@ -1,24 +1,33 @@
+"use client";
+
 import Link from "next/link";
+import { useOfferPrice } from "@/components/app/OfferPicker";
 
 /**
- * The Spotlight card for logged-in surfaces (dashboard, report page). One
- * clear offer, no bargain framing: this is the premium product.
+ * The Spotlight card for signed-in screens (home, report). One clear offer:
+ * this is the deep product. The picture is the public sample's own frame, so
+ * people see lines drawn on a dancer before they read a word about it.
  */
-export default function SpotlightUpsell({ dancerName, compact = false }: { dancerName?: string | null; compact?: boolean }) {
+export default function SpotlightUpsell({ dancerName }: { dancerName?: string | null; compact?: boolean }) {
   const first = dancerName?.split(" ")[0];
+  const price = useOfferPrice();
   return (
-    <section className={`relative overflow-hidden rounded-3xl border border-amber-300/25 bg-[linear-gradient(160deg,rgba(251,191,36,0.10),rgba(236,72,153,0.07)_55%,rgba(9,9,11,0))] ${compact ? "p-5 sm:p-6" : "p-6 sm:p-8"} mb-8`}>
-      <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-[radial-gradient(closest-side,rgba(251,191,36,0.28),transparent)] blur-2xl" />
-      <p className="text-sm text-amber-200/80">RoutineX Spotlight</p>
-      <h3 className={`mt-1 font-[family-name:var(--font-display)] font-semibold text-white ${compact ? "text-2xl" : "text-3xl sm:text-4xl"}`}>
-        {first ? `${first}, frame by frame.` : "One dancer. Every frame. Drawn on."}
-      </h3>
-      <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-zinc-300">
-        A private technique breakdown of one dancer: 60–80 frames tracked, the corrections drawn on her own frames with measured angles, priorities, drills and a four-week plan. On the web and as a PDF for her teacher. Works on group videos — tap her, everyone else is blurred.
-      </p>
-      <div className="mt-5 flex flex-wrap items-center gap-4">
-        <Link href="/spotlight/new" className="inline-flex items-center rounded-full bg-gradient-to-r from-purple-600 via-pink-500 to-amber-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-pink-500/20">Get the breakdown — $14.99</Link>
-        <Link href="/spotlight" className="text-sm text-zinc-300 underline-offset-4 hover:underline">What&apos;s in it</Link>
+    <section className="rx-card rx-card-lit" aria-label="RoutineX Spotlight">
+      <div className="relative h-52 overflow-hidden sm:h-64">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/app/tracked-dancer.webp" alt="A dancer with leg height and posture measured on the frame" loading="lazy" className="h-full w-full object-cover object-[50%_16%]" />
+        <span className="rx-demo-tag absolute left-3 top-3">Demo · AI-generated dancer</span>
+        <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#131015] via-transparent to-transparent" />
+      </div>
+      <div className="rx-pad !pt-2">
+        <h3 className="rx-h2">{first ? `${first}, frame by frame` : "One dancer, frame by frame"}</h3>
+        <p className="rx-sub mt-1.5 !text-[0.95rem]">
+          Spotlight tracks 60 to 80 frames of one dancer and draws the corrections on them, with measured angles, drills and a four-week plan. Works on group videos too.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2.5">
+          <Link href="/spotlight/new" className="rx-btn rx-btn-quiet rx-btn-sm">Get Spotlight, {price("spotlight")}</Link>
+          <Link href="/spotlight/sample" className="inline-flex min-h-10 items-center px-2 text-[0.92rem] text-[#C9C6D2] underline decoration-white/25 underline-offset-4">See a full one</Link>
+        </div>
       </div>
     </section>
   );

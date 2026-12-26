@@ -14,15 +14,14 @@ export const metadata: Metadata = {
 
 export default function PricingPage() {
   return (
-    <main data-stage-page className="pt-10">
-      <div className="st-wrap pt-20 sm:pt-24">
-        <p className="st-runner">Pricing</p>
-        <h1 className="st-display mt-3 text-4xl sm:text-6xl">Score a routine. Or break one dancer down.</h1>
-        <p className="st-lede mt-5">Your first routine is free. Full reports start at $1.99. Put one dancer under the Spotlight for $14.99. Single and pack credits never expire. Season Member credits reset each month.</p>
+    <div data-stage-page>
+      <div className="st-wrap pt-8 sm:pt-14">
+        <h1 className="st-display text-4xl sm:text-6xl">Free to start. $1.99 for a full report.</h1>
+        <p className="st-lede mt-5">No card to start, no subscription required. Single and pack credits never expire; Season Member reports reset each month.</p>
       </div>
-      <StagePricing hasSpotlightSample={!!SAMPLE.report} />
+      <StagePricing hasSpotlightSample={!!SAMPLE.report} heading={false} />
       <StageFAQ />
-      <FinalCurtain />
-    </main>
+      <FinalCurtain lead="scoring" />
+    </div>
   );
 }

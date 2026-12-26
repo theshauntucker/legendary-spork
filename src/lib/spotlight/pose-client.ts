@@ -138,8 +138,8 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-export function metricsFor(pose: Pose | null): FrameMetrics | null {
-  return pose ? computeMetrics(pose) : null;
+export function metricsFor(pose: Pose | null, aspect: number): FrameMetrics | null {
+  return pose ? computeMetrics(pose, aspect) : null;
 }
 
 /** How many frames to sample: dense for short clips, capped at 80 for a full routine. */

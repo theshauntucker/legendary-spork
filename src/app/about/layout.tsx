@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "About RoutineX — Built by Dance Parents, for Every Dancer",
-  description: "RoutineX was built by a competitive-dance family: AI video analysis that scores routines like a competition panel and a Spotlight technique breakdown of one dancer. Privacy-first, no faces, no photos.",
+  title: "About RoutineX: Built by Dance Parents",
+  description: "RoutineX was built by a competitive-dance family who wanted more than a number: AI practice scores for dance and cheer, with the moments to fix circled.",
   alternates: { canonical: "/about" },
 };
 

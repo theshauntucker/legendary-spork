@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { escapeHtml } from "@/lib/internal-auth";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const OWNER_EMAIL = process.env.OWNER_EMAIL || "22tucker22@comcast.net";
 
@@ -138,7 +139,7 @@ async function sendEmail(subject: string, html: string, dedupeKey?: string) {
   }
 }
 
-export async function notifyNewSignup(email: string, userIdOrName: string = "", source: string = "") {
+export async function notifyNewSignup(email: string, userIdOrName: string = "", source: string = "", who: string = "") {
   const now = ownerNow();
   await sendEmail(
     `🎉 New Signup: ${email}`,
@@ -146,7 +147,8 @@ export async function notifyNewSignup(email: string, userIdOrName: string = "", 
     <div style="font-family: sans-serif; max-width: 500px;">
       <h2 style="color: #7c3aed;">New User Signed Up</h2>
       <p><strong>Email:</strong> ${email}</p>
-      <p><strong>Name / ID:</strong> ${userIdOrName || "Not provided"}</p>
+      ${who ? `<p><strong>Who:</strong> ${who}</p>` : ""}
+      ${userIdOrName ? `<p><strong>Name / ID:</strong> ${userIdOrName}</p>` : ""}
       <p><strong>Source:</strong> ${source || "No campaign tag"}</p>
       <p><strong>Time:</strong> ${now}</p>
       <hr style="border: none; border-top: 1px solid #e5e7eb;" />
@@ -665,15 +667,24 @@ const FOUNDER_FROM = TEAM_FROM;
 const FOUNDER_REPLY_TO = TEAM_REPLY_TO;
 
 /**
+ * What a reminder (not a receipt or a report) has to carry: why they get it, a
+ * way to stop it, and a postal address once COMPANY_ADDRESS is set in Vercel.
+ */
+export function emailFooter(stopUrl?: string | null): string {
+  const address = process.env.COMPANY_ADDRESS;
+  return `<br />You get this because you have a RoutineX account.${stopUrl ? ` <a href="${stopUrl}" style="color:#A1A1AA;">Stop these emails</a>` : ""}${address ? `<br />${escapeHtml(address)}` : ""}`;
+}
+
+/**
  * Send an email to a customer (not the owner). Used for welcome flows,
  * receipts, and other user-facing comms. Reply-to is always the founder
  * so customer replies come directly to Shaun's inbox.
  */
-async function sendCustomerEmail(
+export async function sendCustomerEmail(
   to: string,
   subject: string,
   html: string,
-  opts?: { fromName?: string; replyTo?: string; useFounderFrom?: boolean; from?: string }
+  opts?: { fromName?: string; replyTo?: string; useFounderFrom?: boolean; from?: string; /** "Stop these emails" page; also sent as the one-click header mail apps use. */ stopUrl?: string | null }
 ): Promise<boolean> {
   const resend = getResend();
   if (!resend) {
@@ -708,6 +719,14 @@ async function sendCustomerEmail(
       // multipart/alternative. HTML-only is a heavy spam signal and is how a
       // fully authenticated message still lands in the junk folder.
       text: htmlToPlainText(html),
+      ...(opts?.stopUrl
+        ? {
+            headers: {
+              "List-Unsubscribe": `<${opts.stopUrl.replace("/unsubscribe/", "/api/unsubscribe?t=")}>`,
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            },
+          }
+        : {}),
     });
 
     // Same silent-failure trap as the owner path: the SDK returns
@@ -867,7 +886,7 @@ export async function sendWelcomeEmail(
                   </td>
                   <td style="padding:14px 0 14px 16px;vertical-align:top;">
                     <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:4px;">Season Tracker</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Work on the notes, film the routine again, and tap <strong style="color:#ffffff;">Submit Improved Routine</strong> on the report. The two runs line up side by side so you can see what moved.</div>
+                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Work on the notes, film the routine again, and tap <strong style="color:#ffffff;">Score the next version</strong> on the report. The two runs line up side by side so you can see what moved.</div>
                   </td>
                 </tr>
                 <tr>
@@ -910,7 +929,7 @@ export async function sendWelcomeEmail(
                   <td style="padding:10px 0;vertical-align:top;">
                     <span style="display:inline-block;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,#9333EA,#DB2777);line-height:28px;text-align:center;font-weight:800;color:#0a0118;font-size:14px;">4</span>
                   </td>
-                  <td style="padding:10px 0;color:#e5e7eb;font-size:15px;line-height:1.6;">Let the judges run — usually 1–3 minutes. You'll get an email when it's done, and every report stays on your dashboard under Your Routines.</td>
+                  <td style="padding:10px 0;color:#e5e7eb;font-size:15px;line-height:1.6;">Let the judges run — usually 1–3 minutes. You'll get an email when it's done, and every report stays on your Home tab.</td>
                 </tr>
                 <tr>
                   <td style="padding:10px 0;vertical-align:top;">
@@ -993,467 +1012,6 @@ export async function notifyWelcomeSent(
 // ---------------------------------------------------------------------------
 
 /**
- * Launch-announcement email — fires once per existing user when Coda and
- * the Studio Center go live. Frames the +1 free credit as a thank-you for
- * being an early member.
- *
- * Idempotency is handled by the caller (credit_bonus_grants audit table).
- * This function just sends — the caller has already decided this user
- * should receive it.
- */
-export async function sendCodaLaunchEmail(
-  customerEmail: string,
-  firstName: string | null,
-) {
-  const firstNameClean =
-    firstName && firstName.trim().length > 0 ? firstName.split(" ")[0] : null;
-  const greeting = firstNameClean ? `${firstNameClean},` : "Hey,";
-
-  const subject = firstNameClean
-    ? `${firstNameClean}, Coda is live — and there's a free credit on your account`
-    : "Coda is live — and there's a free credit on your account";
-
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Coda is live</title>
-</head>
-<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
-  <div style="display:none;max-height:0;overflow:hidden;">Coda and the Studio Center are now live on RoutineX. We added a free credit to your account so you can try them.</div>
-
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 0;">
-    <tr>
-      <td align="center">
-
-        <!-- HERO -->
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:linear-gradient(135deg,#1a0b2e 0%,#2d0b3e 50%,#0a0118 100%);border-radius:24px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);">
-          <tr>
-            <td style="padding:48px 40px 24px 40px;text-align:center;background:linear-gradient(135deg,rgba(168,85,247,0.15),rgba(236,72,153,0.15),rgba(251,191,36,0.15));">
-              <div style="display:inline-block;width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);box-shadow:0 12px 40px -8px rgba(236,72,153,0.6);line-height:72px;text-align:center;font-size:40px;font-weight:800;color:#0a0118;letter-spacing:-2px;">X</div>
-              <h1 style="margin:24px 0 8px 0;font-size:30px;font-weight:800;letter-spacing:-0.5px;background:linear-gradient(to right,#C084FC,#F472B6,#FBBF24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;color:#F472B6;">Coda is live.</h1>
-              <p style="margin:0;font-size:16px;color:#d1d5db;">The whole community just got bigger.</p>
-            </td>
-          </tr>
-
-          <!-- INTRO -->
-          <tr>
-            <td style="padding:32px 40px 8px 40px;">
-              <p style="margin:0 0 16px 0;font-size:17px;line-height:1.6;color:#f3f4f6;">${greeting}</p>
-              <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
-                From day one, we promised early members would get everything we build. Today we're making good on that promise.
-              </p>
-              <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
-                <strong style="color:#ffffff;">Coda</strong> — the social home for dancers and cheerleaders — is officially live. Plus, the <strong style="color:#ffffff;">Studio Center</strong> for directors, coaches, and studio owners is open.
-              </p>
-              <p style="margin:0 0 0 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
-                And since we want every member to experience it on us, we added <strong style="color:#FBBF24;">a free credit to your account</strong> — good for one full analysis. Use it however you want.
-              </p>
-            </td>
-          </tr>
-
-          <!-- CODA FEATURES -->
-          <tr>
-            <td style="padding:28px 40px 8px 40px;">
-              <h2 style="margin:0 0 14px 0;font-size:20px;font-weight:700;color:#ffffff;">What's new in Coda</h2>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;width:48px;">
-                    <span style="display:inline-block;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);line-height:32px;text-align:center;font-size:16px;">🏆</span>
-                  </td>
-                  <td style="padding:12px 0 12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">Trophy Wall</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Every Gold, High Gold, Platinum, and Diamond you earn becomes a collectible trophy on your profile.</div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
-                    <span style="display:inline-block;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#C4B5FD,#67E8F9,#F0ABFC);line-height:32px;text-align:center;font-size:16px;">✨</span>
-                  </td>
-                  <td style="padding:12px 0 12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">Auras — not photos</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Every profile is represented by a gradient aura and glyph. No dancer photos anywhere. Identity is safer and the feed is gorgeous.</div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
-                    <span style="display:inline-block;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#A855F7,#EC4899);line-height:32px;text-align:center;font-size:16px;">💬</span>
-                  </td>
-                  <td style="padding:12px 0 12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">Direct messages + Dance Bonds</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Safe messaging with built-in safeguards, plus emoji bonds for studios, teammates, and rivals.</div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
-                    <span style="display:inline-block;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#FCD34D,#F59E0B);line-height:32px;text-align:center;font-size:16px;">🎯</span>
-                  </td>
-                  <td style="padding:12px 0 12px 14px;border-bottom:1px solid rgba(255,255,255,0.08);vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">Fair feed</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Everyone gets reach. No pay-to-win ranking — small studios show up next to the big ones.</div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:12px 0;vertical-align:top;">
-                    <span style="display:inline-block;width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#9333EA,#DB2777,#F472B6);line-height:32px;text-align:center;font-size:16px;">🏢</span>
-                  </td>
-                  <td style="padding:12px 0 12px 14px;vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">Studio Center</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.5;">Shared credit pool, music-collision protection, competition schedule builder, and team dashboards — built for directors and choreographers.</div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- CREDIT CALLOUT -->
-          <tr>
-            <td style="padding:24px 40px 8px 40px;">
-              <div style="padding:20px;border-radius:16px;background:linear-gradient(135deg,rgba(236,72,153,0.14),rgba(249,115,22,0.12),rgba(251,191,36,0.14));border:1px solid rgba(251,191,36,0.28);">
-                <div style="font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#FBBF24;margin-bottom:6px;">Thanks for being early</div>
-                <div style="font-size:17px;font-weight:700;color:#ffffff;line-height:1.5;">+1 free credit is on your account right now.</div>
-                <div style="font-size:14px;color:#d1d5db;margin-top:6px;line-height:1.5;">No code, no catch. Use it on a new routine, or burn it just to see your first Coda trophy land on your wall.</div>
-              </div>
-            </td>
-          </tr>
-
-          <!-- CTAs -->
-          <tr>
-            <td style="padding:28px 40px 8px 40px;text-align:center;">
-              <a href="https://routinex.org/coda" style="display:inline-block;padding:16px 32px;border-radius:14px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);color:#0a0118;text-decoration:none;font-weight:800;font-size:15px;letter-spacing:0.2px;box-shadow:0 16px 40px -12px rgba(236,72,153,0.5);margin:4px;">Open Coda →</a>
-              <a href="https://routinex.org/upload" style="display:inline-block;padding:16px 28px;border-radius:14px;background:rgba(255,255,255,0.06);color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;letter-spacing:0.2px;border:1px solid rgba(255,255,255,0.12);margin:4px;">Use my free credit</a>
-            </td>
-          </tr>
-
-          <!-- SIGNOFF -->
-          <tr>
-            <td style="padding:24px 40px 40px 40px;">
-              <p style="margin:0 0 12px 0;font-size:15px;line-height:1.7;color:#d1d5db;">
-                Questions? <strong style="color:#F472B6;">Bayda</strong>, our AI assistant, lives in the bottom-right on every page and can walk you through Coda and the Studio Center.
-              </p>
-              <p style="margin:16px 0 0 0;font-size:16px;line-height:1.7;color:#ffffff;font-weight:700;">— The RoutineX Team</p>
-            </td>
-          </tr>
-        </table>
-
-        <!-- FOOTER -->
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;margin-top:20px;">
-          <tr>
-            <td style="padding:16px 40px;text-align:center;color:#6b7280;font-size:12px;line-height:1.6;">
-              RoutineX · AI scoring + Coda for dancers and cheerleaders<br />
-              <a href="https://routinex.org" style="color:#9ca3af;text-decoration:none;">routinex.org</a>
-              &nbsp;·&nbsp;
-              <a href="https://routinex.org/coda" style="color:#9ca3af;text-decoration:none;">Coda</a>
-              &nbsp;·&nbsp;
-              <a href="https://routinex.org/dashboard" style="color:#9ca3af;text-decoration:none;">Dashboard</a>
-            </td>
-          </tr>
-        </table>
-
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
-  await sendCustomerEmail(customerEmail, subject, html, {
-    useFounderFrom: true,
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Coda welcome email — fires ~1 hour after a new user signs up
-// ---------------------------------------------------------------------------
-
-/**
- * Coda welcome email — the dedicated second-touch email for brand-new accounts
- * created AFTER Coda launched. Different from sendWelcomeEmail (which fires on
- * first purchase).
- *
- * Intent: bring a fresh sign-up into the community side of the product ~1 hour
- * after signup, once the cold-email rush is past and they're in "what is this
- * actually for" mode. This is the moment to point at Coda specifically.
- *
- * Idempotency is the caller's job (a `welcome_grants`-style audit row works
- * well, or a scheduled cron that picks users whose created_at is ~1hr old and
- * whose welcome_sent flag is false).
- */
-export async function sendCodaWelcomeEmail(
-  customerEmail: string,
-  firstName: string | null,
-) {
-  const firstNameClean =
-    firstName && firstName.trim().length > 0 ? firstName.split(" ")[0] : null;
-  const greeting = firstNameClean ? `Welcome in, ${firstNameClean}.` : "Welcome in.";
-
-  const subject = firstNameClean
-    ? `${firstNameClean}, your Coda profile is waiting`
-    : "Your Coda profile is waiting";
-
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Welcome to Coda</title>
-</head>
-<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
-  <div style="display:none;max-height:0;overflow:hidden;">Your Coda profile is ready. Here's how to claim your aura, post your first routine, and find your community.</div>
-
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 0;">
-    <tr>
-      <td align="center">
-
-        <!-- HERO -->
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:linear-gradient(135deg,#1a0b2e 0%,#2d0b3e 50%,#0a0118 100%);border-radius:24px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);">
-          <tr>
-            <td style="padding:48px 40px 24px 40px;text-align:center;background:linear-gradient(135deg,rgba(168,85,247,0.15),rgba(236,72,153,0.15),rgba(251,191,36,0.15));">
-              <div style="display:inline-block;width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);box-shadow:0 12px 40px -8px rgba(236,72,153,0.6);line-height:72px;text-align:center;font-size:40px;font-weight:800;color:#0a0118;letter-spacing:-2px;">X</div>
-              <h1 style="margin:24px 0 8px 0;font-size:30px;font-weight:800;letter-spacing:-0.5px;background:linear-gradient(to right,#C084FC,#F472B6,#FBBF24);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;color:#F472B6;">${greeting}</h1>
-              <p style="margin:0;font-size:16px;color:#d1d5db;">You're in Coda — the social home for dancers and cheerleaders.</p>
-            </td>
-          </tr>
-
-          <!-- INTRO -->
-          <tr>
-            <td style="padding:32px 40px 8px 40px;">
-              <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
-                Coda is where routine scores become trophies, where studios build their community, and where dancers and cheerleaders follow each other through an entire season.
-              </p>
-              <p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
-                No photos of dancers — anywhere. Identity lives in auras, glyphs, and score iconography. It's safer, it's fair, and it's the prettiest feed in the space.
-              </p>
-            </td>
-          </tr>
-
-          <!-- 3-STEP KICKSTART -->
-          <tr>
-            <td style="padding:24px 40px 8px 40px;">
-              <h2 style="margin:0 0 14px 0;font-size:20px;font-weight:700;color:#ffffff;">Three moves for your first day</h2>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td style="padding:14px 0;vertical-align:top;width:44px;">
-                    <span style="display:inline-block;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#EC4899,#F97316);line-height:32px;text-align:center;font-weight:800;color:#0a0118;font-size:15px;">1</span>
-                  </td>
-                  <td style="padding:14px 0 14px 14px;vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">Pick your aura</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.55;">Your gradient + glyph is your identity on Coda. Two taps and you're done.</div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:14px 0;vertical-align:top;">
-                    <span style="display:inline-block;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#A855F7,#EC4899);line-height:32px;text-align:center;font-weight:800;color:#0a0118;font-size:15px;">2</span>
-                  </td>
-                  <td style="padding:14px 0 14px 14px;vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">Run your first analysis</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.55;">Upload any routine — comp footage, practice, doesn't matter. Your score becomes your first trophy and lands on your Trophy Wall.</div>
-                  </td>
-                </tr>
-                <tr>
-                  <td style="padding:14px 0;vertical-align:top;">
-                    <span style="display:inline-block;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#FBBF24,#F59E0B);line-height:32px;text-align:center;font-weight:800;color:#0a0118;font-size:15px;">3</span>
-                  </td>
-                  <td style="padding:14px 0 14px 14px;vertical-align:top;">
-                    <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">Follow a few people</div>
-                    <div style="color:#d1d5db;font-size:14px;line-height:1.55;">Studios, teammates, dancers whose style you love. Coda's feed is fair — everyone gets reach, so even small accounts show up.</div>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <!-- VALUE LOOP -->
-          <tr>
-            <td style="padding:24px 40px 8px 40px;">
-              <div style="padding:20px;border-radius:16px;background:linear-gradient(135deg,rgba(168,85,247,0.12),rgba(236,72,153,0.10),rgba(251,191,36,0.12));border:1px solid rgba(255,255,255,0.08);">
-                <div style="font-size:12px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;margin-bottom:6px;">How Coda feels different</div>
-                <div style="font-size:15px;color:#e5e7eb;line-height:1.6;">
-                  Every score you earn becomes a collectible trophy. Your followers see your wins. You can run a whole season on Coda — comp lineups, Dance Bonds with teammates, safe DMs, and a feed that actually celebrates you.
-                </div>
-              </div>
-            </td>
-          </tr>
-
-          <!-- CTA -->
-          <tr>
-            <td style="padding:28px 40px 8px 40px;text-align:center;">
-              <a href="https://routinex.org/coda" style="display:inline-block;padding:16px 34px;border-radius:14px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);color:#0a0118;text-decoration:none;font-weight:800;font-size:15px;letter-spacing:0.2px;box-shadow:0 16px 40px -12px rgba(236,72,153,0.5);margin:4px;">Open Coda →</a>
-              <a href="https://routinex.org/upload" style="display:inline-block;padding:16px 28px;border-radius:14px;background:rgba(255,255,255,0.06);color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;letter-spacing:0.2px;border:1px solid rgba(255,255,255,0.12);margin:4px;">Run first analysis</a>
-            </td>
-          </tr>
-
-          <!-- SIGNOFF -->
-          <tr>
-            <td style="padding:24px 40px 40px 40px;">
-              <p style="margin:0 0 12px 0;font-size:15px;line-height:1.7;color:#d1d5db;">
-                Stuck anywhere? Tap <strong style="color:#F472B6;">Bayda</strong> — the AI assistant in the bottom-right corner. She can walk you through Coda.
-              </p>
-              <p style="margin:16px 0 0 0;font-size:16px;line-height:1.7;color:#ffffff;font-weight:700;">— The RoutineX Team</p>
-            </td>
-          </tr>
-        </table>
-
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;margin-top:20px;">
-          <tr>
-            <td style="padding:16px 40px;text-align:center;color:#6b7280;font-size:12px;line-height:1.6;">
-              RoutineX · AI scoring + Coda for dancers and cheerleaders<br />
-              <a href="https://routinex.org" style="color:#9ca3af;text-decoration:none;">routinex.org</a>
-              &nbsp;·&nbsp;
-              <a href="https://routinex.org/coda" style="color:#9ca3af;text-decoration:none;">Coda</a>
-            </td>
-          </tr>
-        </table>
-
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
-  await sendCustomerEmail(customerEmail, subject, html, {
-    useFounderFrom: true,
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Profile-completion nudge — fires 24h in if user hasn't finished onboarding
-// ---------------------------------------------------------------------------
-
-/**
- * Profile-completion nudge — fires 24h after signup for users who haven't
- * completed the key profile moves (handle, bio, aura, first analysis).
- *
- * The caller should only call this if the user has at least one checklist
- * item OPEN. We don't want to nag completers.
- */
-export async function sendProfileCompletionNudge(
-  customerEmail: string,
-  firstName: string | null,
-  missing: {
-    needsHandle: boolean;
-    needsBio: boolean;
-    needsAura: boolean;
-    needsAnalysis: boolean;
-  },
-) {
-  const firstNameClean =
-    firstName && firstName.trim().length > 0 ? firstName.split(" ")[0] : null;
-
-  const items: Array<{ label: string; detail: string; cta: string; href: string }> = [];
-  if (missing.needsHandle) {
-    items.push({
-      label: "Claim your @handle",
-      detail: "Your handle is how other dancers and studios tag you on Coda.",
-      cta: "Set handle",
-      href: "https://routinex.org/settings/profile",
-    });
-  }
-  if (missing.needsAura) {
-    items.push({
-      label: "Pick your aura",
-      detail: "Two taps. Your gradient + glyph = your identity on Coda.",
-      cta: "Choose aura",
-      href: "https://routinex.org/settings/profile",
-    });
-  }
-  if (missing.needsBio) {
-    items.push({
-      label: "Add a short bio",
-      detail: "One line — where you train, what style, who you root for. 280 chars max.",
-      cta: "Write bio",
-      href: "https://routinex.org/settings/profile",
-    });
-  }
-  if (missing.needsAnalysis) {
-    items.push({
-      label: "Run your first analysis",
-      detail: "Upload any routine and watch your first trophy land on your wall.",
-      cta: "Upload",
-      href: "https://routinex.org/upload",
-    });
-  }
-
-  if (items.length === 0) return; // nothing to nudge
-
-  const itemsHtml = items
-    .map(
-      (it, i) => `
-    <tr>
-      <td style="padding:14px 0;vertical-align:top;width:44px;">
-        <span style="display:inline-block;width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);line-height:32px;text-align:center;font-weight:800;color:#0a0118;font-size:15px;">${i + 1}</span>
-      </td>
-      <td style="padding:14px 0 14px 14px;vertical-align:top;">
-        <div style="font-weight:700;color:#ffffff;font-size:15px;margin-bottom:3px;">${it.label}</div>
-        <div style="color:#d1d5db;font-size:14px;line-height:1.55;margin-bottom:8px;">${it.detail}</div>
-        <a href="${it.href}" style="display:inline-block;padding:8px 14px;border-radius:10px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#F472B6;text-decoration:none;font-weight:700;font-size:13px;">${it.cta} →</a>
-      </td>
-    </tr>`,
-    )
-    .join("");
-
-  const subject = firstNameClean
-    ? `${firstNameClean}, finish setting up your Coda profile`
-    : "Finish setting up your Coda profile";
-
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Finish your Coda profile</title>
-</head>
-<body style="margin:0;padding:0;background:#09090B;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#f3f4f6;">
-  <div style="display:none;max-height:0;overflow:hidden;">A few steps left to finish your Coda profile.</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090B;padding:24px 0;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:linear-gradient(135deg,#1a0b2e 0%,#2d0b3e 50%,#0a0118 100%);border-radius:24px;overflow:hidden;box-shadow:0 30px 60px -20px rgba(0,0,0,0.6);border:1px solid rgba(255,255,255,0.06);">
-          <tr>
-            <td style="padding:44px 40px 20px 40px;text-align:center;background:linear-gradient(135deg,rgba(168,85,247,0.15),rgba(236,72,153,0.15),rgba(251,191,36,0.15));">
-              <div style="display:inline-block;width:64px;height:64px;border-radius:18px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);box-shadow:0 10px 32px -8px rgba(236,72,153,0.6);line-height:64px;text-align:center;font-size:34px;font-weight:800;color:#0a0118;letter-spacing:-2px;">X</div>
-              <h1 style="margin:20px 0 6px 0;font-size:26px;font-weight:800;letter-spacing:-0.5px;color:#ffffff;">${firstNameClean ? `${firstNameClean}, ` : ""}a few moves left</h1>
-              <p style="margin:0;font-size:15px;color:#d1d5db;">Finish your profile so the community can find you.</p>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:28px 40px 8px 40px;">
-              <p style="margin:0 0 12px 0;font-size:16px;line-height:1.7;color:#e5e7eb;">
-                Your Coda profile is almost there. Finishing these moves gets you a searchable presence, a Trophy Wall, and a better feed.
-              </p>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${itemsHtml}</table>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:24px 40px;text-align:center;">
-              <a href="https://routinex.org/coda" style="display:inline-block;padding:16px 32px;border-radius:14px;background:linear-gradient(135deg,#EC4899,#F97316,#FBBF24);color:#0a0118;text-decoration:none;font-weight:800;font-size:15px;letter-spacing:0.2px;box-shadow:0 16px 40px -12px rgba(236,72,153,0.5);">Finish on Coda →</a>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:8px 40px 40px 40px;">
-              <p style="margin:16px 0 0 0;font-size:16px;line-height:1.7;color:#ffffff;font-weight:700;">— The RoutineX Team</p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
-
-  await sendCustomerEmail(customerEmail, subject, html, {
-    useFounderFrom: true,
-  });
-}
-
-// cache bust Sun Mar 22 14:29:05 PDT 2026
-
-// ─────────────────────────────────────────────────────────────────────────
-// Referral program — user-to-user
-// ─────────────────────────────────────────────────────────────────────────
-import type { SupabaseClient as _SB } from "@supabase/supabase-js";
-
-/**
  * Send "Your friend joined RoutineX!" email to the referrer when a referred
  * user makes their first paid routine. Fire-and-forget — we never block the
  * webhook on email delivery.
@@ -1462,7 +1020,7 @@ import type { SupabaseClient as _SB } from "@supabase/supabase-js";
  * cannot be resolved.
  */
 export async function notifyReferralSuccess(
-  service: _SB,
+  service: SupabaseClient,
   referrerUserId: string
 ) {
   try {
@@ -1765,7 +1323,7 @@ export async function sendSampleWelcomeEmail(
           <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#C084FC;margin-bottom:4px;">How to do it</div>
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
             ${step(1, "Film the routine on your phone", "One full run-through, whole body in the shot, phone held sideways. Studio, practice clothes and no costume are all fine.")}
-            ${step(2, "Choose the video", "In the iPhone app tap Analyze. On routinex.org tap Upload a Routine. Then pick the style, age division and solo or group, and tap Analyze My Routine.")}
+            ${step(2, "Choose the video", "Tap Analyze at the bottom of the screen, in the iPhone app or on routinex.org. Then pick the style, solo or group and the age division, and tap Score my routine.")}
             ${step(3, "Read your sample report", "Stay on the screen for one to three minutes and it opens by itself: a score out of 300, the award level, all three judges, and the first moment circled on the frame. We email it to you too.")}
           </table>
         </td></tr>
@@ -1889,6 +1447,7 @@ export async function sendSeasonRecapEmail(
     seasonCount: number;
     dancers: RecapDancerLine[];
     bestScore: number;
+    stopUrl?: string | null;
   }
 ) {
   const subject =
@@ -1909,9 +1468,9 @@ export async function sendSeasonRecapEmail(
               : `<span style="color:#a1a1aa;font-weight:700;">&nbsp;&plusmn;0</span>`;
       return `<tr>
         <td style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
-          <div style="font-size:15px;font-weight:700;color:#FFFFFF;">${d.dancerName}</div>
-          <div style="font-size:13px;color:#71717A;margin-top:2px;">${d.routineName}</div>
-          ${d.openPriority ? `<div style="font-size:12px;color:#C084FC;margin-top:4px;">Working on: ${d.openPriority}</div>` : ""}
+          <div style="font-size:15px;font-weight:700;color:#FFFFFF;">${escapeHtml(d.dancerName)}</div>
+          <div style="font-size:13px;color:#71717A;margin-top:2px;">${escapeHtml(d.routineName)}</div>
+          ${d.openPriority ? `<div style="font-size:12px;color:#C084FC;margin-top:4px;">Working on: ${escapeHtml(d.openPriority)}</div>` : ""}
         </td>
         <td align="right" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.06);white-space:nowrap;">
           <span style="font-size:18px;font-weight:800;color:#FFFFFF;">${d.latestScore}</span><span style="font-size:12px;color:#71717A;">/300</span>${deltaHtml}
@@ -1944,7 +1503,7 @@ export async function sendSeasonRecapEmail(
         <tr><td style="padding:18px 34px 30px 34px;font-size:13px;line-height:1.6;color:#71717A;" align="center">
           Run this week's practice through the judges before the next competition does.
         </td></tr>
-        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org</td></tr>
+        <tr><td style="padding:0 34px 26px 34px;font-size:12px;color:#52525B;" align="center">RoutineX &middot; routinex.org${emailFooter(p.stopUrl)}</td></tr>
       </table>
     </td></tr>
   </table>
@@ -1953,7 +1512,7 @@ export async function sendSeasonRecapEmail(
 
   // true only when the email provider accepted it — the weekly job records a
   // recap as sent on that, not on the attempt.
-  return sendCustomerEmail(customerEmail, subject, html, { useFounderFrom: true });
+  return sendCustomerEmail(customerEmail, subject, html, { useFounderFrom: true, stopUrl: p.stopUrl });
 }
 
 

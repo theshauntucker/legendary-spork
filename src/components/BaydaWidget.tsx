@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { BAYDA_OPEN_EVENT } from "@/lib/bayda-open";
 
 type CtaKey = "signup" | "unlock" | "spotlight" | "sample" | "pricing" | "upload" | "season" | "studio" | "founder";
 
@@ -30,11 +32,11 @@ function baydaSessionKey(): string {
 const CTAS: Record<CtaKey, { label: string; href: string }> = {
   signup: { label: "Score my first routine free →", href: "/signup?utm_source=bayda" },
   // On a report page this jumps to the prices on that report (see ctaHref).
-  unlock: { label: "Unlock my full report →", href: "/dashboard" },
+  unlock: { label: "Open my full report →", href: "/dashboard" },
   spotlight: { label: "Get the Spotlight breakdown — $14.99 →", href: "/spotlight?utm_source=bayda" },
   sample: { label: "See a sample report →", href: "/sample-analysis" },
   pricing: { label: "See plans & pricing →", href: "/pricing#pricing" },
-  upload: { label: "Upload a routine →", href: "/upload" },
+  upload: { label: "Score a routine →", href: "/upload" },
   season: { label: "Become a Season Member — $4.99/mo →", href: "/pricing#pricing" },
   studio: { label: "Talk to us about Studio →", href: "/studio/signup" },
   founder: {
@@ -203,7 +205,15 @@ function trackCta(name: string) {
   }
 }
 
-export default function BaydaWidget() {
+/** Screens with one job. The floating bubble sat on top of their main button. */
+const NO_BUBBLE = ["/login", "/signup", "/forgot-password", "/reset-password", "/upload", "/processing", "/for", "/download", "/contact"];
+
+export default function BaydaWidget({ inIosApp = false }: { inIosApp?: boolean }) {
+  const pathname = usePathname() || "/";
+  // In the iPhone app Bayda lives in the header (AppChrome), so nothing floats
+  // over the screen. On the website the bubble stays, except on the screens
+  // above. openBayda() works everywhere.
+  const showBubble = !inIosApp && !NO_BUBBLE.some((p) => pathname === p || pathname.startsWith(p + "/"));
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([WELCOMES[0]]);
   const [input, setInput] = useState("");
@@ -212,6 +222,8 @@ export default function BaydaWidget() {
   const [isFirstUserMessage, setIsFirstUserMessage] = useState(true);
   const [showPulse, setShowPulse] = useState(true);
   const [teaser, setTeaser] = useState<string | null>(null);
+  const [aside, setAside] = useState(false);
+  const bubbleRef = useRef<HTMLButtonElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -220,9 +232,37 @@ export default function BaydaWidget() {
     setMessages([WELCOMES[Math.floor(Math.random() * WELCOMES.length)]]);
   }, []);
 
+  // The bubble never sits on top of a button somebody is about to press: when
+  // one scrolls under it, it fades out until the button has moved on.
+  useEffect(() => {
+    if (!showBubble || isOpen) return;
+    let queued = 0;
+    const look = () => {
+      queued = 0;
+      const r = bubbleRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const spots = [[r.left + 2, r.top + r.height / 2], [r.right - 2, r.top + r.height / 2], [r.left + r.width / 2, r.top + 2], [r.left + r.width / 2, r.bottom - 2], [r.left + r.width / 2, r.top + r.height / 2]];
+      setAside(spots.some(([x, y]) => document.elementsFromPoint(x, y).some((el) => !el.closest(".rx-float") && el.closest(".st-btn, .rx-btn, .rx-offer"))));
+    };
+    const soon = () => {
+      if (!queued) queued = requestAnimationFrame(look);
+    };
+    look();
+    const every = setInterval(look, 900);
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", soon);
+    return () => {
+      clearInterval(every);
+      cancelAnimationFrame(queued);
+      window.removeEventListener("scroll", soon);
+      window.removeEventListener("resize", soon);
+    };
+  }, [showBubble, isOpen, pathname]);
+
   // Teaser bubble: one gentle nudge per browser session, never auto-opens the
   // panel (auto-open caused the iOS zoom jump — see 2026-05-07 note).
   useEffect(() => {
+    if (!showBubble) return;
     let seen = false;
     try {
       seen = sessionStorage.getItem("bayda_teaser") === "1";
@@ -264,6 +304,14 @@ export default function BaydaWidget() {
       if (hide) clearTimeout(hide);
       if (onScroll) window.removeEventListener("scroll", onScroll);
     };
+    // Decided once, by the page the visit started on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const open = () => openChat();
+    window.addEventListener(BAYDA_OPEN_EVENT, open);
+    return () => window.removeEventListener(BAYDA_OPEN_EVENT, open);
   }, []);
 
   useEffect(() => {
@@ -380,14 +428,14 @@ export default function BaydaWidget() {
     <>
       {/* Floating Bubble — 52px gradient circle, bottom-right, inside the iOS
           safe area. Tap to expand into the full chat panel. */}
-      {!isOpen && (
+      {!isOpen && showBubble && (
         <>
           {teaser && (
             <div
-              className="fixed z-50 flex items-center gap-2 rounded-2xl rounded-br-md pl-3.5 pr-2 py-2 text-[13px] font-medium text-white shadow-2xl"
+              className="rx-float fixed z-50 flex items-center gap-2 rounded-2xl rounded-br-md pl-3.5 pr-2 py-2 text-[13px] font-medium text-white shadow-2xl"
               style={{
                 right: "16px",
-                bottom: "calc(env(safe-area-inset-bottom) + 78px)",
+                bottom: "calc(env(safe-area-inset-bottom) + var(--rx-tabbar, 0px) + 78px)",
                 maxWidth: "min(260px, calc(100vw - 32px))",
                 background: "rgba(24,24,27,0.92)",
                 border: "1px solid rgba(236,72,153,0.35)",
@@ -410,12 +458,14 @@ export default function BaydaWidget() {
             </div>
           )}
           <button
+            ref={bubbleRef}
+            data-aside={aside || undefined}
             onClick={openChat}
             aria-label="Ask Bayda"
-            className="fixed z-50 flex items-center justify-center rounded-full text-white shadow-2xl active:scale-95 hover:scale-105 transition-transform"
+            className="rx-float fixed z-50 flex items-center justify-center rounded-full text-white shadow-2xl active:scale-95 hover:scale-105"
             style={{
               right: "16px",
-              bottom: "calc(env(safe-area-inset-bottom) + 16px)",
+              bottom: "calc(env(safe-area-inset-bottom) + var(--rx-tabbar, 0px) + 16px)",
               width: "52px",
               height: "52px",
               background: "linear-gradient(135deg, #9333EA, #EC4899, #F59E0B)",
@@ -438,13 +488,11 @@ export default function BaydaWidget() {
       {/* Chat Panel */}
       {isOpen && (
         <div
-          className="fixed z-50 flex flex-col overflow-hidden rounded-2xl shadow-2xl"
+          role="dialog"
+          aria-label="Chat with Bayda"
+          className="fixed inset-x-0 bottom-0 z-[60] flex h-[min(92dvh,46rem)] flex-col overflow-hidden rounded-t-3xl shadow-2xl sm:inset-x-auto sm:bottom-4 sm:right-4 sm:h-[min(600px,calc(100dvh-110px))] sm:w-[390px] sm:rounded-2xl"
           style={{
-            right: "16px",
-            bottom: "calc(env(safe-area-inset-bottom) + 16px)",
-            width: "min(390px, calc(100vw - 32px))",
-            height: "min(600px, calc(100dvh - 110px))",
-            background: "#18181B",
+            background: "#131116",
             border: "1px solid rgba(255,255,255,0.1)",
             animation: "fadeInUp 0.3s ease-out",
           }}
@@ -598,7 +646,7 @@ export default function BaydaWidget() {
             </button>
           </form>
 
-          <div className="shrink-0 text-center py-1.5" style={{ background: "rgba(0,0,0,0.4)" }}>
+          <div className="shrink-0 text-center pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]" style={{ background: "rgba(0,0,0,0.4)" }}>
             <p className="text-zinc-500 text-[10px]">
               Rather talk to a human?{" "}
               <a href={CTAS.founder.href} className="underline hover:text-zinc-300">

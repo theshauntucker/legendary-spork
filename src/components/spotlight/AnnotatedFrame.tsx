@@ -1,6 +1,6 @@
-import { STATUS_COLOR, arcPath, momentPrimitives, type Primitive } from "@/lib/spotlight/annotations";
+import { STATUS_COLOR, arcPath, layoutLabels, momentPrimitives, type Primitive } from "@/lib/spotlight/annotations";
 import type { Annotation } from "@/lib/spotlight/types";
-import type { Pose } from "@/lib/spotlight/landmarks";
+import { FULL_FRAME, type Crop, type Pose } from "@/lib/spotlight/landmarks";
 import type { CSSProperties } from "react";
 
 /**
@@ -11,23 +11,30 @@ import type { CSSProperties } from "react";
  * trace in, in drawing order, when the frame scrolls into view (stage.css).
  * It only adds class names and a per-mark delay step — with no script, with
  * reduced motion, in print and in reports the frame is fully drawn.
+ *
+ * `crop` shows part of the frame (see dancerCrops): the picture and the lines
+ * share one coordinate system, so they stay locked together.
  */
 export default function AnnotatedFrame({
-  src, pose, annotations, w, h, className, skeleton = true, alt = "", draw = false,
+  src, pose, annotations, w, h, className, skeleton = true, alt = "", draw = false, crop = FULL_FRAME,
 }: {
-  src: string; pose: Pose | null; annotations: Annotation[]; w: number; h: number; className?: string; skeleton?: boolean; alt?: string; draw?: boolean;
+  src: string; pose: Pose | null; annotations: Annotation[]; w: number; h: number; className?: string; skeleton?: boolean; alt?: string; draw?: boolean; crop?: Crop;
 }) {
   const W = w || 1024, H = h || Math.round((w || 1024) * 9 / 16);
   const aspect = W / H;
   const prims: Primitive[] = pose ? momentPrimitives(pose, annotations, aspect, skeleton) : [];
-  const fs = Math.max(13, Math.min(18, W / 56));
-  const sw = W / 520;
+  // What is on screen, in the frame's own pixels. Type and strokes scale with it.
+  const vx = crop.x * W, vy = crop.y * H, vw = crop.w * W, vh = crop.h * H;
+  const zoomed = crop !== FULL_FRAME;
+  const fs = zoomed ? vw / 30 : Math.max(13, Math.min(18, W / 56));
+  const sw = zoomed ? vw / 430 : W / 520;
+  const boxes = layoutLabels(prims, { at: (p) => ({ x: p.x * W, y: p.y * H }), view: { x: vx, y: vy, w: vw, h: vh }, fontSize: fs });
   const ink = (i: number, extra = "") => (draw ? { className: `st-ink${extra}`, style: { "--i": i } as CSSProperties } : {});
   return (
-    <div className={`relative overflow-hidden bg-black ${draw ? "st-draw " : ""}${className ?? ""}`} style={{ aspectRatio: `${W} / ${H}` }}>
+    <div className={`relative overflow-hidden bg-black ${draw ? "st-draw " : ""}${className ?? ""}`} style={{ aspectRatio: `${Math.round(vw)} / ${Math.round(vh)}` }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} width={W} height={H} loading={draw ? "lazy" : undefined} decoding="async" className="absolute inset-0 h-full w-full object-cover" draggable={false} />
-      <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-hidden>
+      <img src={src} alt={alt} width={W} height={H} loading={draw ? "lazy" : undefined} decoding="async" className={zoomed ? "absolute max-w-none" : "absolute inset-0 h-full w-full object-cover"} style={zoomed ? { width: `${100 / crop.w}%`, height: `${100 / crop.h}%`, left: `${(-100 * crop.x) / crop.w}%`, top: `${(-100 * crop.y) / crop.h}%` } : undefined} draggable={false} />
+      <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} className="absolute inset-0 h-full w-full" preserveAspectRatio="none" aria-hidden>
         {prims.map((p, i) => {
           const col = STATUS_COLOR[p.status];
           switch (p.kind) {
@@ -60,10 +67,7 @@ export default function AnnotatedFrame({
               );
             }
             case "label": {
-              const tw = p.text.length * fs * 0.58 + 14;
-              let x = p.p.x * W, y = p.p.y * H + (p.dy ?? 0);
-              if (p.anchor === "middle") x -= tw / 2; else if (p.anchor === "end") x -= tw;
-              x = Math.max(6, Math.min(W - tw - 6, x)); y = Math.max(6, Math.min(H - fs - 14, y - fs / 2 - 6));
+              const { x, y, w: tw } = boxes[i];
               return (
                 <g key={i} {...ink(i + 4, " st-ink-label")}>
                   <rect x={x} y={y} width={tw} height={fs + 12} rx={6} fill="#09090B" opacity={0.84} />

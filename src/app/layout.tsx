@@ -5,7 +5,10 @@ import "./globals.css";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
 
+import { cookies } from "next/headers";
 import Navbar from "@/components/Navbar";
+import AppChrome from "@/components/app/AppChrome";
+import PageMain from "@/components/app/PageMain";
 import { AtmosphereProvider } from "@/components/AtmosphereProvider";
 import NativeIapBoot from "@/components/NativeIapBoot";
 import { isNativeIosShell } from "@/lib/native-shell";
@@ -29,10 +32,8 @@ export const viewport: Viewport = {
   // overflow; the right fix is to make the layout actually fit.)
   minimumScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FAF7F2" },
-    { media: "(prefers-color-scheme: dark)", color: "#09090B" },
-  ],
+  // The site is dark for everyone, so the browser bar is too.
+  themeColor: "#09090B",
 };
 
 export const metadata: Metadata = {
@@ -207,12 +208,15 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // When the page is served inside the native iOS Capacitor shell, strip
-  // all the marketing chrome (CountdownBanner, top Navbar, "coming soon"
-  // cues) so the WebView feels like a real app, not a website preview.
+  // When the page is served inside the native iOS Capacitor shell, swap the
+  // marketing chrome for the app's own header and tab bar.
   // Detection is via a User-Agent suffix appended by Capacitor —
   // see mobile/capacitor.config.ts and src/lib/native-shell.ts.
   const inIosApp = await isNativeIosShell();
+  // A session cookie is only a hint (it may have expired). It lets the header,
+  // tab bar and menu render right the first time instead of flickering in;
+  // the client follows the real session from there.
+  const signedIn = (await cookies()).getAll().some((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name) && c.value.length > 10);
 
   return (
     <html
@@ -245,30 +249,28 @@ export default async function RootLayout({
               first Buy click doesn't race the Capacitor bridge. No-op
               everywhere else. */}
           <NativeIapBoot />
-          {/* Top Navbar always renders (web + iOS shell). Apple's reviewer
-              must be able to reach Settings -> Delete Account, and the
-              Navbar is the only durable cross-surface nav. */}
-          <Navbar />
-          {/* Top padding is tightened inside the iOS shell via the
-              `[data-native-shell="ios"] main` rule in globals.css so
-              the hero isn't pushed ~250px down by stacked safe-area
-              + navbar + main padding. Web keeps the pt-24 spacing. */}
-          <main className="pt-24 pb-24 md:pb-0">
-            {children}
-          </main>
+          {/* The website gets the marketing Navbar. The iPhone app gets its own
+              header and tab bar instead (AppChrome), and signed-in people on a
+              phone get the tab bar on the website too. Apple's reviewer reaches
+              Delete Account through the Profile tab. */}
+          {!inIosApp && <Navbar signedIn={signedIn} />}
+          <AppChrome inIosApp={inIosApp} signedIn={signedIn} />
+          {/* Pages may render their own <main>; style .rx-main, never the bare tag. */}
+          <PageMain>{children}</PageMain>
         </AtmosphereProvider>
         {/* Bayda — the AI competition assistant. Was built and then never
             mounted anywhere (found Aug 2026), so no parent could reach her.
             Now global: she answers scoring questions on the marketing pages
             (closes the "what does Platinum mean / is this worth $1.99"
             objection) and competition-day questions once they're logged in. */}
-        <BaydaWidget />
+        <BaydaWidget inIosApp={inIosApp} />
         <Analytics />
         <SpeedInsights />
-        {/* Marketing / advertising pixels — public marketing pages only.
-            Gated by pathname inside the component so they never load on
-            logged-in surfaces (dashboard, upload, analysis, settings). */}
-        <MarketingPixels />
+        {/* Marketing / advertising pixels: public marketing pages of the
+            WEBSITE only. Never in the iPhone app — its App Store privacy label
+            says it does not track, and loading ad networks there would make
+            that untrue (they did load until Dec 24 2026). */}
+        {!inIosApp && <MarketingPixels />}
       </body>
     </html>
   );

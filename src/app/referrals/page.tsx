@@ -4,9 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import ReferralsClient from "./ReferralsClient";
 
 export const metadata: Metadata = {
-  title: "Invite friends — RoutineX",
-  description:
-    "Share RoutineX with a dance or cheer friend. You both earn a free credit when they sign up.",
+  title: "Invite a teammate — RoutineX",
+  description: "Share RoutineX with a dance or cheer teammate. You each get a full report when they buy their first one.",
   robots: { index: false, follow: false },
 };
 

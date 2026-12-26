@@ -2,10 +2,9 @@
 
 import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
-import { ArrowRight, Loader2, CheckCircle, Users } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import RoutineXLogo from "@/components/RoutineXLogo";
 
 /**
  * Join flow:
@@ -109,140 +108,39 @@ function JoinForm() {
     }, 1000);
   };
 
-  return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12">
-      <div className="fixed inset-0 -z-10">
-        <div className="absolute top-1/4 right-1/4 w-96 h-96 bg-accent-500/10 rounded-full blur-3xl" />
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="w-full max-w-md"
-      >
-        <div className="text-center mb-8">
-          <a href="/" className="inline-flex justify-center mb-4">
-            <RoutineXLogo size="md" />
-          </a>
-          <Users className="mx-auto h-8 w-8 text-primary-400 mb-3" />
-          <h1 className="text-3xl font-bold font-[family-name:var(--font-display)]">
-            Join Your Studio
-          </h1>
-          <p className="mt-2 text-surface-200 text-sm">
-            Enter the invite code from your studio owner.
-          </p>
+  if (success) {
+    return (
+      <div className="rx-screen">
+        <div className="rx-narrow rx-card rx-card-lit rx-pad text-center" role="status">
+          <CheckCircle className="mx-auto h-10 w-10 text-[#FCD34D]" aria-hidden />
+          <h1 className="rx-h2 mt-4">You&apos;re in</h1>
+          <p className="rx-sub mt-1.5">Opening your studio dashboard.</p>
         </div>
-
-        {success ? (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="glass rounded-3xl p-8 text-center"
-          >
-            <CheckCircle className="mx-auto h-12 w-12 text-green-400 mb-4" />
-            <h2 className="text-xl font-bold">You&apos;re in!</h2>
-            <p className="mt-2 text-surface-200 text-sm">Heading to your studio dashboard…</p>
-          </motion.div>
-        ) : (
-          <form onSubmit={handleSubmit} className="glass rounded-3xl p-6 sm:p-8 space-y-5">
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                Invite Code <span className="text-accent-400">*</span>
-              </label>
-              <input
-                type="text"
-                value={code}
-                onChange={(e) => setCode(e.target.value)}
-                placeholder="e.g. 4f2k-h8pz-r3xm"
-                required
-                className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors font-mono tracking-wide"
-              />
-            </div>
-
-            {sessionReady === false && (
-              <>
-                <div className="flex gap-2 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setMode("signin")}
-                    className={`flex-1 rounded-full py-2 transition-colors ${
-                      mode === "signin"
-                        ? "bg-primary-600 text-white"
-                        : "bg-white/5 text-surface-200 hover:bg-white/10"
-                    }`}
-                  >
-                    I have an account
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMode("signup")}
-                    className={`flex-1 rounded-full py-2 transition-colors ${
-                      mode === "signup"
-                        ? "bg-primary-600 text-white"
-                        : "bg-white/5 text-surface-200 hover:bg-white/10"
-                    }`}
-                  >
-                    Create one
-                  </button>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    Email <span className="text-accent-400">*</span>
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    required
-                    className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    Password <span className="text-accent-400">*</span>
-                  </label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={mode === "signup" ? "At least 6 characters" : "Your password"}
-                    required
-                    minLength={6}
-                    className="w-full rounded-xl bg-white/5 border border-white/10 px-4 py-3 text-sm text-white placeholder-surface-200/50 focus:outline-none focus:border-primary-500 transition-colors"
-                  />
-                </div>
-              </>
-            )}
-
-            {error && <p className="text-sm text-red-400 text-center">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={loading || sessionReady === null}
-              className="w-full flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-600 via-accent-500 to-gold-500 px-6 py-3.5 font-bold text-white hover:opacity-90 transition-opacity disabled:opacity-50"
-            >
-              {loading ? (
-                <Loader2 className="h-5 w-5 animate-spin" />
-              ) : (
-                <>
-                  Join Studio
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </button>
-          </form>
-        )}
-
-        <p className="mt-6 text-center text-sm text-surface-200">
-          Need to create your own studio?{" "}
-          <a href="/studio/signup" className="text-primary-400 hover:underline font-medium">
-            Contact us
-          </a>
-        </p>
-      </motion.div>
+      </div>
+    );
+  }
+  return (
+    <div className="rx-screen">
+      <div className="rx-narrow">
+        <h1 className="rx-h1">Join your studio</h1>
+        <p className="rx-sub mt-2">Use the invite code from your studio owner.</p>
+        <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+          <label className="block"><span className="rx-label mb-1.5 block">Invite code</span><input className="rx-field font-mono tracking-wide" required autoCapitalize="none" autoCorrect="off" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="4f2k-h8pz-r3xm" /></label>
+          {sessionReady === false && (
+            <>
+              <div className="rx-seg" role="group" aria-label="Account">
+                <button type="button" aria-pressed={mode === "signin"} onClick={() => setMode("signin")}>I have an account</button>
+                <button type="button" aria-pressed={mode === "signup"} onClick={() => setMode("signup")}>I&apos;m new here</button>
+              </div>
+              <label className="block"><span className="rx-label mb-1.5 block">Email</span><input className="rx-field" required type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+              <label className="block"><span className="rx-label mb-1.5 block">Password</span><input className="rx-field" required minLength={6} type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} placeholder={mode === "signup" ? "At least 6 characters" : undefined} value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+            </>
+          )}
+          {error && <p role="alert" className="rounded-2xl bg-rose-500/10 px-4 py-3 text-sm leading-relaxed text-rose-200">{error}</p>}
+          <button type="submit" disabled={loading || sessionReady === null} className="rx-btn rx-btn-main rx-block">{loading ? <Loader2 className="h-5 w-5 animate-spin" aria-label="Joining" /> : "Join the studio"}</button>
+        </form>
+        <p className="rx-sub mt-7 text-center text-[0.95rem]">Run a studio yourself? <Link href="/studio/signup" className="rx-link">See RoutineX Studio</Link></p>
+      </div>
     </div>
   );
 }

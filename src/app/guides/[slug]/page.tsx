@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ArrowLeft } from "lucide-react";
-import Footer from "@/components/Footer";
-import { GUIDES, getGuide } from "@/data/guides";
+import { ArrowLeft } from "lucide-react";
+import FinalCurtain from "@/components/stage/FinalCurtain";
+import ReadingCta from "@/components/stage/ReadingCta";
+import ScoreAcross from "@/components/stage/ScoreAcross";
+import { GUIDES, getGuide, type GuideSection } from "@/data/guides";
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || "https://routinex.org";
 
@@ -93,137 +95,78 @@ export default async function GuidePage({
     })),
   };
 
+  const crumbs = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Guides", item: `${BASE_URL}/guides` },
+      { "@type": "ListItem", position: 2, name: guide.title, item: canonical },
+    ],
+  };
+  // The awards guide is where most people arrive from search, and what they
+  // came for is the scores: the tool goes above the reading.
+  const awards = guide.slug === "dance-competition-award-levels-explained";
+  const [first, ...rest] = guide.sections;
+
   return (
-    <main>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }}
-      />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
-      />
+    <div data-stage-page>
+      {[articleLd, faqLd, crumbs].map((x, i) => <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(x) }} />)}
+      <article className="st-wrap max-w-3xl pb-20 pt-3 sm:pt-6">
+        <Link href="/guides" className="st-back"><ArrowLeft className="h-4 w-4" aria-hidden /> All guides</Link>
+        <h1 className="st-display mt-4 text-balance text-[2.3rem] sm:text-[3.25rem]">{guide.title}</h1>
+        <p className="mt-4 text-sm text-zinc-500">{guide.readingTime.replace("min read", "minute read")}</p>
 
-      <article className="min-h-screen py-16 sm:py-20 px-4">
-        <div className="mx-auto max-w-3xl">
-          {/* Breadcrumb */}
-          <Link
-            href="/guides"
-            className="inline-flex items-center gap-1.5 text-sm text-primary-400 hover:text-primary-300 transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            All guides
-          </Link>
-
-          {/* Title */}
-          <h1 className="mt-6 text-3xl sm:text-4xl font-bold font-[family-name:var(--font-display)] leading-tight">
-            {guide.title}
-          </h1>
-          <p className="mt-4 text-sm text-surface-200/70">{guide.readingTime}</p>
-
-          {/* Body */}
-          <div className="mt-10 space-y-10 text-surface-200 leading-relaxed">
-            {guide.sections.map((section, i) => (
-              <section key={i}>
-                {section.heading && (
-                  <h2 className="text-xl sm:text-2xl font-bold text-white mb-4">
-                    {section.heading}
-                  </h2>
-                )}
-                <div className="space-y-4">
-                  {section.paragraphs.map((para, j) => (
-                    <p key={j}>{para}</p>
-                  ))}
-                </div>
-                {section.list && (
-                  <ul className="mt-4 space-y-2">
-                    {section.list.map((item, k) => (
-                      <li key={k} className="flex items-start gap-2">
-                        <span className="text-primary-400 mt-1.5 shrink-0">
-                          &#x2022;
-                        </span>
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            ))}
+        {awards ? (
+          <div className="mt-7">
+            <p className="text-[1.08rem] leading-relaxed text-zinc-200">There is no shared scale. Platinum starts at 265.5 at StarQuest and 290 at NYCDA. Set a score and see what each competition calls it.</p>
+            <div className="mt-6"><ScoreAcross limit={8} more /></div>
           </div>
+        ) : (
+          <Link href={`/signup?ref=guide-${guide.slug}`} className="st-btn st-btn-sunset mt-6 w-full justify-center sm:w-auto">Score my first routine free</Link>
+        )}
 
-          {/* FAQ */}
-          <section className="mt-16">
-            <h2 className="text-2xl font-bold text-white mb-6">
-              Frequently Asked Questions
-            </h2>
-            <div className="space-y-4">
-              {guide.faq.map((item, i) => (
-                <div key={i} className="glass rounded-2xl p-5 sm:p-6">
-                  <h3 className="text-base font-semibold text-white">
-                    {item.q}
-                  </h3>
-                  <p className="mt-2 text-sm text-surface-200 leading-relaxed">
-                    {item.a}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Related guides */}
-          {related.length > 0 && (
-            <section className="mt-16">
-              <h2 className="text-xl font-bold text-white mb-5">
-                Keep reading
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {related.map((r) => (
-                  <Link
-                    key={r.slug}
-                    href={`/guides/${r.slug}`}
-                    className="group glass rounded-2xl p-5 flex flex-col transition-transform hover:-translate-y-0.5"
-                  >
-                    <h3 className="text-base font-semibold text-white leading-snug group-hover:text-primary-300 transition-colors">
-                      {r.title}
-                    </h3>
-                    <span className="mt-3 inline-flex items-center gap-1 text-xs text-primary-400 group-hover:gap-2 transition-all">
-                      Read guide
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Bottom CTA */}
-          <div className="mt-16 rounded-2xl bg-gradient-to-r from-primary-700/20 to-accent-600/20 border border-white/10 p-6 sm:p-8 text-center">
-            <h2 className="text-2xl font-bold text-white">
-              See where your routine stands
-            </h2>
-            <p className="mt-3 text-surface-200 leading-relaxed max-w-xl mx-auto">
-              Get an objective, competition-style score of a practice video with
-              specific, timestamped notes on what to polish — for both dance and
-              cheer. It is a friendly extra set of eyes between lessons, never a
-              replacement for your coach.
-            </p>
-            <div className="mt-6">
-              <Link
-                href="/signup"
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-primary-600 to-accent-500 px-6 py-3 font-semibold text-white hover:opacity-90 transition-opacity"
-              >
-                Score your first routine free
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-            <p className="mt-4 text-xs text-surface-200/60">
-              First routine free. Full reports $1.99 each, or $4.99/mo
-              for Season Member.
-            </p>
-          </div>
+        <div className="st-prose mt-10">
+          <Section s={first} />
         </div>
+        {awards && <div className="mt-12"><ReadingCta from={`guide-${guide.slug}`} title="See your number before awards do" line="Film a run-through on your phone. Get a score out of 300 in minutes, with the moments to fix circled." /></div>}
+        <div className="st-prose mt-10">
+          {rest.map((s, i) => <Section key={i} s={s} />)}
+        </div>
+
+        <section className="mt-16">
+          <h2 className="st-h2">Quick answers</h2>
+          <dl className="mt-6 divide-y divide-white/10 border-y border-white/10">
+            {guide.faq.map((x) => (
+              <div key={x.q} className="py-5">
+                <dt className="text-[1.08rem] font-semibold leading-snug text-white">{x.q}</dt>
+                <dd className="mt-2 text-[1rem] leading-relaxed text-zinc-300">{x.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        {!awards && <div className="mt-16"><ReadingCta from={`guide-${guide.slug}`} /></div>}
+
+        <nav className="mt-14" aria-label="Keep reading">
+          <h2 className="text-lg font-semibold text-white">Keep reading</h2>
+          <ul className="mt-3 divide-y divide-white/10 border-y border-white/10">
+            <li><Link href="/guides/scoring-by-company" className="flex min-h-14 items-center py-3 text-[1.02rem] text-zinc-200 hover:text-white">What does your score mean at each competition?</Link></li>
+            {related.map((r) => <li key={r.slug}><Link href={`/guides/${r.slug}`} className="flex min-h-14 items-center py-3 text-[1.02rem] text-zinc-200 hover:text-white">{r.title}</Link></li>)}
+            <li><Link href="/events" className="flex min-h-14 items-center py-3 text-[1.02rem] text-zinc-200 hover:text-white">2027 competition calendar</Link></li>
+          </ul>
+        </nav>
       </article>
-      <Footer />
-    </main>
+      <FinalCurtain lead="scoring" />
+    </div>
+  );
+}
+
+function Section({ s }: { s: GuideSection }) {
+  return (
+    <>
+      {s.heading && <h2>{s.heading}</h2>}
+      {s.paragraphs.map((p, i) => <p key={i}>{p}</p>)}
+      {s.list && <ul>{s.list.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+    </>
   );
 }
