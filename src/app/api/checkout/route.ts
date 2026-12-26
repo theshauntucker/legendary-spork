@@ -131,7 +131,7 @@ export async function POST(request: NextRequest) {
               currency: "usd",
               product_data: {
                 name: "RoutineX — Season Member",
-                description: "4 full dance or cheer reports a month, with practice plans and the Season Tracker. Renews monthly until you cancel, any time. Email us what was off and we credit your account.",
+                description: "4 full dance or cheer reports a month, with practice plans and the Season Tracker. Rate locked for as long as you stay subscribed. Renews monthly until you cancel, any time. Email us what was off and we credit your account.",
               },
               unit_amount: 499, // $4.99/month
               recurring: { interval: "month" },

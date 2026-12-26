@@ -12,7 +12,7 @@ export default function PrivacyPage() {
         <h1 className="rx-h1">Privacy Policy</h1>
 
         <div className="rx-legal">
-          <p><strong>Effective Date:</strong> December 24, 2026</p>
+          <p><strong>Effective Date:</strong> December 26, 2026</p>
 
           <h2>1. Information We Collect</h2>
           <p>
@@ -59,7 +59,7 @@ export default function PrivacyPage() {
             <strong>How we protect minors:</strong>
           </p>
           <ul>
-            <li>Before a video is scored, the person sending it confirms one of three things: that they are the performer&apos;s parent or legal guardian; that they are the performer, are 13 or older and, if under 18, have a parent or guardian&apos;s agreement; or that they are the coach and have permission from each performer&apos;s parent or guardian. We keep a record of that answer with the video&apos;s details.</li>
+            <li>We require a parent or guardian to affirm consent before any video of a minor is submitted for analysis. We keep a record of that answer with the video&apos;s details.</li>
             <li>Video frames sent to our AI provider are used solely for dance analysis and are not used for training AI models.</li>
             <li>Extracted frames are automatically deleted within 24 hours of analysis completion.</li>
             <li>Users can request immediate deletion of frames at any time from their analysis results page.</li>

@@ -33,7 +33,7 @@ const COPY: Record<"unlock" | "buy", Record<Offer, { title: string; detail: stri
   },
   buy: {
     single: { title: "One full report", detail: "One routine, scored in full. Never expires.", button: (p) => `Get one report for ${p}` },
-    subscription: { title: "Season Member", detail: "4 full reports a month, practice plans and the Season Tracker.", button: (p) => `Join for ${p} a month` },
+    subscription: { title: "Season Member", detail: "4 full reports a month, practice plans and the Season Tracker. Rate locked while you stay subscribed.", button: (p) => `Join for ${p} a month` },
     pack: { title: "Competition Pack", detail: "5 full reports for the season. They never expire.", button: (p) => `Get 5 reports for ${p}` },
   },
 };
