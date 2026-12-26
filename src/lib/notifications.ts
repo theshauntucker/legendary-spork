@@ -775,7 +775,7 @@ export async function sendWelcomeEmail(
   // src/lib/iap-products.ts and src/app/api/checkout/route.ts.
   const planLine =
     paymentType === "subscription"
-      ? "You're a <strong>Season Member</strong> — 4 full analyses every month, refreshed automatically, with Practice Plans included. Your membership is $4.99 a month and renews automatically until you cancel. To cancel, open your dashboard and tap Manage subscription (in the iPhone app: Settings, Apple Account, Subscriptions)."
+      ? "You're a <strong>Season Member</strong> — 4 full analyses every month, refreshed automatically, with Practice Plans included. Your membership is $4.99 a month and renews automatically until you cancel. To cancel, open your Profile and tap Manage (in the iPhone app: Settings, Apple Account, Subscriptions)."
       : paymentType === "video_analysis"
       ? "You grabbed the <strong>Competition Pack</strong> — 5 full analyses ready to use."
       : paymentType === "bogo"
