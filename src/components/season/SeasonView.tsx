@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, Lock, Plus, Star } from "lucide-react";
+import LocalDate from "@/components/app/LocalDate";
 import Fixes from "@/components/report/Fixes";
 import { AWARDS, awardFor, distanceLine } from "@/lib/award";
 
@@ -24,12 +25,6 @@ export interface SeasonEntry {
   nextFocus: string | null;
 }
 
-const day = (iso: string) => {
-  // A plain date ("2027-01-09") is that day everywhere; do not shift it by time zone.
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00`) : new Date(iso);
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-};
-
 function Chart({ entries }: { entries: SeasonEntry[] }) {
   // Drawn close to its size on a phone, so the labels stay readable there.
   const W = 360, H = 190, L = 16, GUTTER = 66, T = 26, B = 24;
@@ -42,7 +37,7 @@ function Chart({ entries }: { entries: SeasonEntry[] }) {
   const best = Math.max(...scores);
   const every = Math.max(1, Math.ceil(entries.length / 4));
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`Scores over time: ${entries.map((e) => `${e.score} on ${day(e.date)}`).join(", ")}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img" aria-label={`Scores over time, oldest first: ${scores.join(", ")}`}>
       <defs>
         <linearGradient id="sv-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#9333EA" /><stop offset=".5" stopColor="#EC4899" /><stop offset="1" stopColor="#FBBF24" /></linearGradient>
         <linearGradient id="sv-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#EC4899" stopOpacity=".26" /><stop offset="1" stopColor="#EC4899" stopOpacity="0" /></linearGradient>
@@ -64,7 +59,7 @@ function Chart({ entries }: { entries: SeasonEntry[] }) {
         <g key={e.videoId}>
           <circle cx={x(i)} cy={y(e.score)} r={e.score === best ? 5 : 3.6} fill={e.score === best ? "#FBBF24" : "#fff"} stroke="#120F14" strokeWidth="2" />
           {(entries.length <= 6 || i === last || i === 0 || e.score === best) && <text x={x(i)} y={y(e.score) - 10} textAnchor={i === 0 && entries.length > 1 ? "start" : "middle"} dx={i === 0 && entries.length > 1 ? -8 : 0} fontSize="13.5" fontWeight="700" fill="#fff">{e.score}</text>}
-          {((i % every === 0 && last - i >= every) || i === last) && <text x={x(i)} y={H - 5} textAnchor={i === 0 && entries.length > 1 ? "start" : "middle"} dx={i === 0 && entries.length > 1 ? -8 : 0} fontSize="11.5" fill="#A9A7B2">{day(e.date)}</text>}
+          {((i % every === 0 && last - i >= every) || i === last) && <text x={x(i)} y={H - 5} textAnchor={i === 0 && entries.length > 1 ? "start" : "middle"} dx={i === 0 && entries.length > 1 ? -8 : 0} fontSize="11.5" fill="#A9A7B2"><LocalDate iso={e.date} /></text>}
         </g>
       ))}
     </svg>
@@ -149,7 +144,7 @@ export default function SeasonView({ title, sub, entries, addHref }: { title: st
               <span className="w-[3.4rem] shrink-0 font-[family-name:var(--font-display)] text-[1.55rem] font-semibold leading-none tabular-nums">{e.score}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{e.competition || e.routineName}</span>
-                <span className="block truncate text-[0.84rem] text-[#A9A7B2]">{[awardFor(e.score), day(e.date), e.competition ? e.routineName : e.kind].filter(Boolean).join(" · ")}</span>
+                <span className="block truncate text-[0.84rem] text-[#A9A7B2]">{awardFor(e.score)} · <LocalDate iso={e.date} />{(e.competition ? e.routineName : e.kind) ? ` · ${e.competition ? e.routineName : e.kind}` : ""}</span>
               </span>
               {e.score === best && entries.length > 1 && <Star className="h-4 w-4 shrink-0 fill-[#FBBF24] text-[#FBBF24]" aria-label="Best score" />}
               {e.locked && <Lock className="h-4 w-4 shrink-0 text-[#FCD34D]" aria-label="Free sample" />}

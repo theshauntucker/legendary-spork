@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, ChevronRight, Loader2, Lock, Plus, Users } from "lucide-react";
 import GetTheApp from "@/components/app/GetTheApp";
+import { useReaderZone } from "@/components/app/LocalDate";
 import OfferPicker, { useOfferPrice } from "@/components/app/OfferPicker";
 import SpotlightUpsell from "@/components/spotlight/SpotlightUpsell";
 import { awardFor, distanceLine } from "@/lib/award";
+import { shortDay } from "@/lib/short-day";
 
 export interface DashProgression {
   isTracked?: boolean;
@@ -36,7 +38,6 @@ interface VideoRecord {
   }>;
 }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const isLocked = (v: VideoRecord) => !!v.analyses[0]?.is_sample && !v.analyses[0]?.unlocked_at;
 const scored = (v: VideoRecord) => v.status === "analyzed" && v.analyses.length > 0;
 
@@ -62,6 +63,7 @@ export default function DashboardClient({
   firstPrice?: boolean;
 }) {
   const router = useRouter();
+  const zone = useReaderZone();
   const [buying, setBuying] = useState(false);
   const [wanted, setWanted] = useState<"single" | "subscription" | "pack" | null>(null);
   const price = useOfferPrice();
@@ -184,7 +186,7 @@ export default function DashboardClient({
                   <span className="w-[3.4rem] shrink-0 font-[family-name:var(--font-display)] text-[1.55rem] font-semibold leading-none tabular-nums">{a.total_score}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{v.routine_name || "Routine"}</span>
-                    <span className="block truncate text-[0.84rem] text-[#A9A7B2]">{[v.dancer_name, awardFor(a.total_score), day(v.created_at)].filter(Boolean).join(" · ")}</span>
+                    <span className="block truncate text-[0.84rem] text-[#A9A7B2]">{[v.dancer_name, awardFor(a.total_score), shortDay(v.created_at, zone)].filter(Boolean).join(" · ")}</span>
                   </span>
                   {isLocked(v) ? <Lock className="h-4 w-4 shrink-0 text-[#FCD34D]" aria-label="Free sample" /> : <Delta p={a.progression} />}
                   <ChevronRight className="h-5 w-5 shrink-0 text-[#85838F]" aria-hidden />
@@ -239,12 +241,13 @@ function Delta({ p }: { p?: DashProgression | null }) {
 }
 
 function ReportCard({ v, href, cta, line, lockedCard }: { v: VideoRecord; href: string; cta: string; line: string | null; lockedCard?: boolean }) {
+  const zone = useReaderZone();
   const a = v.analyses[0];
   return (
     <Link href={href} data-rx-stage={lockedCard ? "sample-waiting" : undefined} className="rx-card rx-card-lit rx-pad mt-5 block">
       <span className="flex items-center justify-between gap-3 text-[0.9rem] text-[#C9C6D2]">
         <span className="min-w-0 truncate">{[v.routine_name, v.dancer_name].filter(Boolean).join(" · ")}</span>
-        {lockedCard ? <span className="rx-tag shrink-0">Free sample</span> : <span className="shrink-0">{day(v.created_at)}</span>}
+        {lockedCard ? <span className="rx-tag shrink-0">Free sample</span> : <span className="shrink-0">{shortDay(v.created_at, zone)}</span>}
       </span>
       <span className="mt-2 flex items-end justify-between gap-4">
         <span className="font-[family-name:var(--font-display)] text-[4.6rem] font-semibold leading-[0.95] tracking-[-0.04em] tabular-nums text-white">{a.total_score}</span>
