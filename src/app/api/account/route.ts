@@ -128,7 +128,7 @@ export async function DELETE() {
     // ── 2. Remove stored files (best effort) ──────────────────────────────
     const { data: videos } = await serviceClient
       .from("videos")
-      .select("storage_path, thumbnail_path, preprocessing_metadata")
+      .select("id, storage_path, thumbnail_path, preprocessing_metadata")
       .eq("user_id", user.id);
 
     const knownPaths: string[] = [];
@@ -159,11 +159,28 @@ export async function DELETE() {
       serviceClient.from("payments").select("amount_cents").eq("user_id", user.id).eq("status", "completed"),
     ]);
 
+    // Scoring test runs hold written feedback and have no link to the account,
+    // so they do not cascade with it.
+    const videoIds = (videos ?? []).map((v) => v.id as string);
+    for (let i = 0; i < videoIds.length; i += 100) {
+      const { error: shadowErr } = await serviceClient.from("scoring_shadow_runs").delete().in("video_id", videoIds.slice(i, i + 100));
+      if (shadowErr) console.error("Account deletion: scoring test runs not removed", shadowErr.message);
+    }
+
     // ── 3. Delete the user ────────────────────────────────────────────────
     const { error } = await serviceClient.auth.admin.deleteUser(user.id);
 
     if (error) {
       console.error("Account deletion failed:", error.message);
+      const stuckEmail = user.email || user.id;
+      const stuckError = error.message.slice(0, 600);
+      runAfter("account deletion failed alert", () =>
+        notifyCritical(
+          "A customer could not delete their account",
+          "Their web subscription (if any) was cancelled and their stored files were removed, but the account itself could not be deleted. They were asked to try again. Delete it for them in Supabase.",
+          { customer: stuckEmail, user_id: user.id, error: stuckError }
+        )
+      );
       return NextResponse.json(
         { error: "Failed to delete account" },
         { status: 500 }

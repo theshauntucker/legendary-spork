@@ -13,9 +13,10 @@ export default async function SettingsPage() {
   if (!user) redirect("/login");
 
   const svc = await createServiceClient();
-  const [credits, { data: sub }] = await Promise.all([
+  const [credits, { data: sub }, { data: videos }] = await Promise.all([
     getUserCredits(svc, user.id, user.email),
     svc.from("subscriptions").select("status, current_period_end, cancel_at_period_end, stripe_subscription_id").eq("user_id", user.id).maybeSingle(),
+    svc.from("videos").select("id, routine_name, dancer_name, style, created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
   ]);
 
   // Web members have a row in `subscriptions`; iPhone members only have a
@@ -38,6 +39,12 @@ export default async function SettingsPage() {
       sampleNext={sampleNext}
       studio={credits.source === "studio"}
       membership={membership}
+      routines={(videos ?? []).map((v) => ({
+        id: v.id as string,
+        name: (v.routine_name as string | null) || (v.style as string | null) || "Routine",
+        detail: v.dancer_name && v.dancer_name !== "Dancer" ? (v.dancer_name as string) : "",
+        createdAt: v.created_at as string,
+      }))}
     />
   );
 }

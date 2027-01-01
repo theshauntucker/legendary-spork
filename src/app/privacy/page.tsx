@@ -48,7 +48,7 @@ export default function PrivacyPage() {
 
           <h2>5. Data Retention</h2>
           <p>
-            We retain your account data and analysis results for as long as your account is active. You may request deletion of your account and all associated data at any time by contacting us. Routine-scoring frames are retained for a maximum of 24 hours after analysis, then permanently deleted. Frames shown in a Spotlight report are kept with that report until you delete it; all other account data is deleted upon account deletion or request.
+            We retain your account data and analysis results for as long as your account is active. You can delete a single routine, with its frames, score and notes, from the end of its report or from Profile, and you can delete your whole account from Profile. You may also ask us to do either by contacting us. Routine-scoring frames are retained for a maximum of 24 hours after analysis, then permanently deleted. Frames shown in a Spotlight report are kept with that report until you delete it; all other account data is deleted upon account deletion or request.
           </p>
 
           <h2>6. Children&apos;s Privacy</h2>
@@ -62,12 +62,12 @@ export default function PrivacyPage() {
             <li>We require a parent or guardian to affirm consent before any video of a minor is submitted for analysis. We keep a record of that answer with the video&apos;s details.</li>
             <li>Video frames sent to our AI provider are used solely for dance analysis and are not used for training AI models.</li>
             <li>Extracted frames are automatically deleted within 24 hours of analysis completion.</li>
-            <li>Users can request immediate deletion of frames at any time from their analysis results page.</li>
+            <li>Users can delete the frames, or the whole routine and its report, at any time from their analysis results page.</li>
             <li>We do not knowingly collect personal information from children under 13 without parental consent.</li>
             <li>Dancer and studio names are anonymized before being sent to the AI provider for analysis.</li>
           </ul>
           <p>
-            <strong>Parental rights:</strong> Parents or guardians may review, request deletion of, or refuse further collection of their child&apos;s information at any time by contacting us at{" "}
+            <strong>Parental rights:</strong> Parents or guardians may delete a routine or the whole account themselves in the app, and may review, request deletion of, or refuse further collection of their child&apos;s information at any time by contacting us at{" "}
             <a href="mailto:danceroutinex@gmail.com">danceroutinex@gmail.com</a>.
           </p>
           <p>

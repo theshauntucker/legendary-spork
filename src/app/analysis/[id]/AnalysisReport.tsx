@@ -7,8 +7,10 @@ import AppStoreReviewLink from "@/components/AppStoreReviewLink";
 import MilestoneCelebration from "@/components/MilestoneCelebration";
 import RateReportPrompt from "@/components/RateReportPrompt";
 import SampleUnlock, { SampleUnlockBar, goToUnlock } from "@/components/SampleUnlock";
+import DeleteRoutine from "@/components/app/DeleteRoutine";
 import JudgeRows from "@/components/app/JudgeRows";
 import ScoreScale from "@/components/app/ScoreScale";
+import Sheet from "@/components/app/Sheet";
 import Fixes from "@/components/report/Fixes";
 import Moments, { Blurred, OpenMoment, matchFrames } from "@/components/report/Moments";
 import ReportActions from "@/components/report/ReportActions";
@@ -238,6 +240,7 @@ export default function AnalysisReport({ analysis: a }: { analysis: AnalysisData
 
       {!a.demo && <AppStoreReviewLink />}
       {!a.demo && <DeleteFrames videoId={a.id} />}
+      {!a.demo && <DeleteThisRoutine videoId={a.id} name={a.routineName} />}
       <p className="rx-note mt-6 text-center">AI practice score, not an official competition score.</p>
 
       {locked && <SampleUnlockBar creditsRemaining={a.creditsRemaining ?? 0} first={a.firstPrice} />}
@@ -271,14 +274,13 @@ function NextRow({ href, icon, title, line }: { href: string; icon: React.ReactN
 /** Frames go on their own after 24 hours; this is for anyone who wants them gone now. */
 function DeleteFrames({ videoId }: { videoId: string }) {
   const [state, setState] = useState<"idle" | "sure" | "busy" | "gone">("idle");
+  const [failed, setFailed] = useState(false);
   const run = async () => {
     setState("busy");
-    try {
-      const res = await fetch(`/api/delete-frames?videoId=${videoId}`, { method: "DELETE" });
-      setState(res.ok ? "gone" : "sure");
-    } catch {
-      setState("sure");
-    }
+    setFailed(false);
+    const ok = await fetch(`/api/delete-frames?videoId=${videoId}`, { method: "DELETE" }).then((r) => r.ok, () => false);
+    setFailed(!ok);
+    setState(ok ? "gone" : "sure");
   };
   return (
     <div className="mt-6 text-center text-[0.86rem] text-[#A9A7B2]" data-print-hide>
@@ -289,6 +291,7 @@ function DeleteFrames({ videoId }: { videoId: string }) {
       ) : (
         <div>
           <p>Delete the still frames for good? Your scores and notes stay.</p>
+          {failed && <p role="alert" className="mt-2 text-rose-200">That didn&apos;t go through. Try again.</p>}
           <div className="mt-3 flex justify-center gap-2.5">
             <button type="button" onClick={run} disabled={state === "busy"} className="rx-btn rx-btn-quiet rx-btn-sm">{state === "busy" ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Deleting" /> : "Delete them"}</button>
             <button type="button" onClick={() => setState("idle")} className="rx-btn rx-btn-quiet rx-btn-sm">Keep them</button>
@@ -296,6 +299,32 @@ function DeleteFrames({ videoId }: { videoId: string }) {
         </div>
       )}
       {state === "idle" && <p className="rx-note">They&apos;re deleted automatically within 24 hours.</p>}
+    </div>
+  );
+}
+
+/** The whole routine: frames, score, notes. Anyone can take their dancer's report down without asking us. */
+function DeleteThisRoutine({ videoId, name }: { videoId: string; name: string }) {
+  const [state, setState] = useState<"closed" | "ask" | "gone">("closed");
+  return (
+    <div className="mt-3 text-center text-[0.86rem] text-[#A9A7B2]" data-print-hide>
+      <button type="button" onClick={() => setState("ask")} className="min-h-10 text-rose-200 underline decoration-rose-200/30 underline-offset-4">Delete this whole routine</button>
+      <Sheet open={state !== "closed"} onClose={() => state === "ask" && setState("closed")} title={state === "gone" ? "Routine deleted" : "Delete this routine?"}>
+        {state === "gone" ? (
+          <p className="rx-sub" role="status">The frames, the score and the notes are gone. Taking you back to your reports.</p>
+        ) : (
+          <DeleteRoutine
+            videoId={videoId}
+            name={name}
+            onKeep={() => setState("closed")}
+            onDeleted={() => {
+              setState("gone");
+              // replace: Back must not land on a report that is gone.
+              setTimeout(() => window.location.replace("/dashboard"), 1500);
+            }}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }

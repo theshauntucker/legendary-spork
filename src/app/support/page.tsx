@@ -43,6 +43,10 @@ const FAQ: Array<{ q: string; a: string }> = [
     a: "On the log in screen, tap Forgot password and enter your email. We send a link to set a new one.",
   },
   {
+    q: "How do I delete a routine?",
+    a: "Open the report, scroll to the end and tap Delete this whole routine. Or go to Profile, then Delete a routine. It removes the frames, the score and every note for good. Your account and your other routines stay.",
+  },
+  {
     q: "How do I delete my account?",
     a: "Profile, then Delete account. It removes your login, your reports and everything on the account for good.",
   },
