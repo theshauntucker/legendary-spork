@@ -50,7 +50,10 @@ export async function DELETE(request: NextRequest) {
         .remove(paths);
 
       if (deleteError) {
+        // Never say "deleted" when it wasn't. The list of frames also has to stay
+        // on the row, or the hourly cleanup can no longer find these files.
         console.error("Frame deletion error:", deleteError);
+        return NextResponse.json({ error: "Failed to delete frames" }, { status: 500 });
       }
     }
 

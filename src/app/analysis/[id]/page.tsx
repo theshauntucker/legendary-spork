@@ -179,7 +179,8 @@ export default async function AnalysisPage({
         creditsRemaining,
         justUnlocked: !locked && query.unlocked === "1",
         framesExpireAt: analysis.created_at
-          ? new Date(new Date(analysis.created_at).getTime() + 24 * 60 * 60 * 1000).toISOString()
+          ? // The hourly cleanup takes frames from 23 hours on, so never promise longer.
+            new Date(new Date(analysis.created_at).getTime() + 23 * 60 * 60 * 1000).toISOString()
           : null,
       };
 

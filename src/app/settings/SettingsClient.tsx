@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, CreditCard, FileText, LifeBuoy, Loader2, LogOut, MessageCircle, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
+import DeleteRoutine from "@/components/app/DeleteRoutine";
 import GetTheApp from "@/components/app/GetTheApp";
 import { useReaderZone } from "@/components/app/LocalDate";
 import Sheet from "@/components/app/Sheet";
@@ -18,6 +19,13 @@ export interface Membership {
   ending: boolean;
 }
 
+export interface RoutineItem {
+  id: string;
+  name: string;
+  detail: string;
+  createdAt: string;
+}
+
 const longDay = (iso: string, timeZone: string | undefined) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone });
 
 /** The Profile tab: who you are, what you have, invites, help, and the way out. */
@@ -29,6 +37,7 @@ export default function SettingsClient({
   sampleNext,
   studio,
   membership,
+  routines: savedRoutines,
 }: {
   email: string;
   createdAt: string;
@@ -39,6 +48,7 @@ export default function SettingsClient({
   sampleNext: boolean;
   studio: boolean;
   membership: Membership | null;
+  routines: RoutineItem[];
 }) {
   const zone = useReaderZone();
   const [app, setApp] = useState(false);
@@ -47,6 +57,10 @@ export default function SettingsClient({
   const [note, setNote] = useState("");
   const [deleting, setDeleting] = useState<"closed" | "confirm" | "working" | "done">("closed");
   const [deleteError, setDeleteError] = useState("");
+  const [routines, setRoutines] = useState(savedRoutines);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<RoutineItem | null>(null);
+  const [routineNote, setRoutineNote] = useState("");
 
   useEffect(() => setApp(isIosShell()), []);
 
@@ -186,10 +200,50 @@ export default function SettingsClient({
 
       <div className="rx-list mt-6">
         <Row onClick={signOut} icon={LogOut} spin={busy === "out"} title="Log out" />
+        {(routines.length > 0 || picking) && (
+          <Row
+            onClick={() => {
+              setPicked(null);
+              setRoutineNote("");
+              setPicking(true);
+            }}
+            icon={Trash2}
+            title="Delete a routine"
+            detail="Remove one report and its frames. Your account stays."
+          />
+        )}
         <Row onClick={() => setDeleting("confirm")} icon={Trash2} title="Delete account" danger />
       </div>
 
       <p className="rx-note mt-6 text-center">Member since {new Date(createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: zone })}</p>
+
+      <Sheet open={picking} onClose={() => setPicking(false)} title={picked ? "Delete this routine?" : "Delete a routine"}>
+        {picked ? (
+          <DeleteRoutine
+            key={picked.id}
+            videoId={picked.id}
+            name={picked.name}
+            onKeep={() => setPicked(null)}
+            onDeleted={() => {
+              setRoutines((all) => all.filter((r) => r.id !== picked.id));
+              setRoutineNote(`${picked.name} is deleted.`);
+              setPicked(null);
+            }}
+          />
+        ) : (
+          <>
+            {routineNote && <p role="status" className="mb-3 text-[0.95rem] text-[#E3E1E9]">{routineNote}</p>}
+            <p className="rx-sub">{routines.length ? "Pick the one to remove. You confirm on the next step." : "There are no routines on your account."}</p>
+            {routines.length > 0 && (
+              <div className="rx-list mt-4 max-h-[50vh] !overflow-y-auto">
+                {routines.map((r) => (
+                  <Row key={r.id} onClick={() => setPicked(r)} icon={Trash2} title={r.name} detail={[r.detail, longDay(r.createdAt, zone)].filter(Boolean).join(" · ")} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </Sheet>
 
       <Sheet open={deleting !== "closed"} onClose={() => deleting === "confirm" && setDeleting("closed")} title={deleting === "done" ? "Account deleted" : "Delete this account?"}>
         {deleting === "done" ? (

@@ -7,7 +7,7 @@ export const maxDuration = 120;
 
 /**
  * GET /api/cron/cleanup-frames
- * Hourly cron job that auto-deletes video frames older than 24 hours.
+ * Hourly cron job that auto-deletes video frames before they are 24 hours old.
  * COPPA compliance: ensures no frames persist beyond the retention window.
  *
  * Auth: Bearer CRON_SECRET, matching the pattern used by the other three
@@ -24,8 +24,9 @@ export async function GET(request: NextRequest) {
   try {
     const serviceClient = await createServiceClient();
 
-    // Find videos that are analyzed and older than 24 hours with frames still present
-    const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    // The promise is "deleted within 24 hours" and this runs once an hour, so it
+    // has to start at 23: a 24-hour cutoff really deleted at 24 to 25 hours.
+    const cutoff = new Date(Date.now() - 23 * 60 * 60 * 1000).toISOString();
 
     // Analyzed videos: 24h after the report. Failed or stuck uploads: 24h after
     // upload (retry-errored only retries inside that window). Until Nov 17 2026
